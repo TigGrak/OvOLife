@@ -122,6 +122,7 @@ object UpdateDownloader {
             .setContentText("点击安装新版本")
             .setAutoCancel(true)
             .setContentIntent(installPendingIntent(context))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
         manager.notify(DONE_ID, notification)
     }
@@ -156,6 +157,7 @@ object UpdateDownloader {
         File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FILE_NAME)
 
     fun install(context: Context) {
+        context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE).edit().putBoolean("pending_install", true).apply()
         val manager = context.getSystemService(DownloadManager::class.java)
         val id = context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE).getLong("download_id", -1L)
         val downloadUri = if (id > 0) runCatching { manager.getUriForDownloadedFile(id) }.getOrNull() else null
@@ -220,6 +222,8 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
         }
     }
 }
+
+
 
 
 

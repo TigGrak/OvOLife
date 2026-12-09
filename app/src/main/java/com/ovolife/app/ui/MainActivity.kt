@@ -112,6 +112,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.sztu.life.notification.ReminderScheduler.reschedule(this)
+        val updatePrefs = getSharedPreferences("ovolife_update", MODE_PRIVATE)
+        if (updatePrefs.getBoolean("pending_install", false)) {
+            updatePrefs.edit().putBoolean("pending_install", false).apply()
+            com.ovolife.app.ui.util.UpdateDownloader.install(this)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -287,9 +292,12 @@ fun MainScreen(
         AppDialog(
             show = true,
             title = "发现新版本",
-            summary = info.changelog.take(300).ifBlank { "有新的版本可用" },
+            summary = null,
             onDismissRequest = { updateInfo = null },
         ) {
+            com.ovolife.app.ui.util.MarkdownText(
+                markdown = info.changelog.ifBlank { "有新的版本可用" },
+            )
             AppDialogActions(
                 confirmText = "更新",
                 onConfirm = {
@@ -459,6 +467,9 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
+
 
 
 

@@ -22,7 +22,7 @@ class SettingsRepositoryImpl : SettingsRepository {
         set(value) { updateChannel = if (value) 1 else 0 }
 
     override var updateChannel: Int
-        get() = prefs.getInt("update_channel", if (prefs.getBoolean("check_update", true)) 1 else 0)
+        get() = prefs.getInt("update_channel", 2)
         set(value) = prefs.edit {
             putInt("update_channel", value)
             putBoolean("check_update", value != 0)
@@ -84,6 +84,7 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getFloat("page_scale", 1.0f)
         set(value) = prefs.edit { putFloat("page_scale", value) }
 }
+
 
 
 
