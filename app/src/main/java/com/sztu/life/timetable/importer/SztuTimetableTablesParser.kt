@@ -184,9 +184,18 @@ object SztuTimetableTablesParser {
             rows.push(row);
           }
           var body = document.body ? document.body.innerText : '';
+          var now = new Date();
+          var y = now.getFullYear();
+          var m = now.getMonth() + 1;
+          var base = (m === 1) ? y - 1 : y;
+          var expected = (m >= 8 || m === 1)
+              ? base + '-' + (base + 1) + '-1'
+              : (y - 1) + '-' + y + '-2';
           var termMatch = body.match(/20\d{2}-20\d{2}-[12]/);
-          return JSON.stringify({ term: termMatch ? termMatch[0] : '', rows: rows });
+          var term = body.indexOf(expected) >= 0 ? expected : (termMatch ? termMatch[0] : expected);
+          return JSON.stringify({ term: term, rows: rows });
         })();
     """.trimIndent()
 }
+
 

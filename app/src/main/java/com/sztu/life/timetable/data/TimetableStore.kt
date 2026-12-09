@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.datetime.LocalDate
 
 /** JSON-backed timetable storage. One snapshot, no partial writes. */
 class TimetableStore(context: Context) {
@@ -21,7 +22,7 @@ class TimetableStore(context: Context) {
     val timetable: StateFlow<Timetable> = _timetable.asStateFlow()
 
     fun save(value: Timetable) {
-        val stamped = value.copy(
+        val stamped = normalizeTerm(value).copy(
             revision = value.revision + 1,
             updatedAt = System.currentTimeMillis(),
         )
@@ -40,7 +41,20 @@ class TimetableStore(context: Context) {
 
     private fun read(): Timetable {
         val raw = prefs.getString(KEY_TIMETABLE, null) ?: return Timetable()
-        return runCatching { json.decodeFromString(Timetable.serializer(), raw) }.getOrDefault(Timetable())
+        val decoded = runCatching { json.decodeFromString(Timetable.serializer(), raw) }.getOrDefault(Timetable())
+        return normalizeTerm(decoded)
+    }
+
+    private fun normalizeTerm(value: Timetable): Timetable {
+        if (value.firstMonday.isBlank()) return value
+        val date = runCatching { LocalDate.parse(value.firstMonday) }.getOrNull() ?: return value
+        val year = date.year
+        val expected = when {
+            date.monthNumber == 1 -> "${year - 1}-$year-1"
+            date.monthNumber >= 8 -> "$year-${year + 1}-1"
+            else -> "${year - 1}-$year-2"
+        }
+        return if (value.term == expected) value else value.copy(term = expected)
     }
 
     private companion object {
@@ -48,3 +62,4 @@ class TimetableStore(context: Context) {
         const val KEY_TIMETABLE = "snapshot"
     }
 }
+
