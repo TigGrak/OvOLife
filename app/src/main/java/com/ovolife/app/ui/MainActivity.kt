@@ -38,9 +38,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import com.ovolife.app.BuildConfig
 import com.ovolife.app.ui.util.LatestVersionInfo
+import com.ovolife.app.ui.util.UpdateDownloader
 import com.ovolife.app.ui.util.checkNewVersion
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
@@ -218,6 +220,7 @@ fun MainScreen(
     onPageChanged: (Int) -> Unit = {},
     pendingPage: MutableStateFlow<Int> = MutableStateFlow(-1),
 ) {
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     var updateInfo by remember { mutableStateOf<LatestVersionInfo?>(null) }
     LaunchedEffect(Unit) {
@@ -265,7 +268,7 @@ fun MainScreen(
                 confirmText = "前往下载",
                 onConfirm = {
                     updateInfo = null
-                    uriHandler.openUri(info.downloadUrl)
+                    UpdateDownloader.start(context, info.downloadUrl)
                 },
                 dismissText = "稍后",
                 onDismiss = { updateInfo = null },
@@ -430,6 +433,8 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
 
 
 
