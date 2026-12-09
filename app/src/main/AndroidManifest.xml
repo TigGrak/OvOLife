@@ -50,6 +50,11 @@
             android:theme="@style/Theme.OvOLife"
             android:windowSoftInputMode="adjustResize" />
 
+        <service
+            android:name="com.ovolife.app.ui.util.UpdateDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <receiver
             android:name="com.ovolife.app.ui.util.UpdateDownloadReceiver"
             android:exported="false">
