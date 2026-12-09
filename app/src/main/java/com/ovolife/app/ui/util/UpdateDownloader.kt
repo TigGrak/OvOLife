@@ -52,6 +52,7 @@ object UpdateDownloader {
             Toast.makeText(context, "下载启动失败", Toast.LENGTH_LONG).show()
             return
         }
+        context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE).edit().putLong("download_id", id).apply()
         Toast.makeText(context, "已开始下载，可在通知栏查看进度", Toast.LENGTH_SHORT).show()
     }
 
@@ -155,6 +156,13 @@ object UpdateDownloader {
         File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FILE_NAME)
 
     fun install(context: Context) {
+        val manager = context.getSystemService(DownloadManager::class.java)
+        val id = context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE).getLong("download_id", -1L)
+        val downloadUri = if (id > 0) runCatching { manager.getUriForDownloadedFile(id) }.getOrNull() else null
+        if (downloadUri != null) {
+            installUri(context, downloadUri)
+            return
+        }
         val apk = file(context)
         if (!apk.exists() || apk.length() == 0L) {
             Toast.makeText(context, "安装包不存在，请重新下载", Toast.LENGTH_SHORT).show()
@@ -177,7 +185,26 @@ object UpdateDownloader {
         val uri = runCatching {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
         }.getOrNull() ?: return
+        installUri(context, uri)
+    }
+
+    fun installUri(context: Context, uri: Uri) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            Toast.makeText(context, "请允许安装未知来源应用后重试", Toast.LENGTH_LONG).show()
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}"),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            return
+        }
         runCatching { context.startActivity(installerIntent(uri)) }
+            .onFailure { Toast.makeText(context, "无法调起安装器", Toast.LENGTH_LONG).show() }
     }
 
     private fun installerIntent(uri: Uri): Intent =
@@ -193,6 +220,7 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
         }
     }
 }
+
 
 
 
