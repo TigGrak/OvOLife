@@ -281,8 +281,16 @@ fun MainScreen(
         }
     }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (campusSession != null && featureServices.accounts.username(com.sztu.life.account.AccountKind.CAMPUS_CARD) != null) {
-            campusSession.startLogin()
+        val state = featureServices.campusCard.state.value
+        val hasAccount = featureServices.accounts.username(com.sztu.life.account.AccountKind.CAMPUS_CARD) != null
+        if (!featureServices.campusStartupRefreshDone &&
+            hasAccount &&
+            state !is com.sztu.life.campuscard.CampusCardState.Ready &&
+            state !is com.sztu.life.campuscard.CampusCardState.Loading &&
+            state !is com.sztu.life.campuscard.CampusCardState.LoginRequired
+        ) {
+            featureServices.campusStartupRefreshDone = true
+            campusSession?.startLogin()
         }
     }
     val enableBlur = LocalEnableBlur.current
