@@ -192,6 +192,7 @@ private fun CampusCardBody(
         if (loginTrigger > handledTrigger) {
             handledTrigger = loginTrigger
             showLoginDialog = true
+            com.ovolife.app.templateApp.services.campusLoginTrigger.value = 0
         }
     }
 
@@ -498,7 +499,7 @@ private fun CampusLoginDialog(
                     strokeWidth = 2.dp,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("正在加载验证码…", fontSize = 13.sp, color = colors.onSurfaceVariant)
+                Text("正在登录…", fontSize = 13.sp, color = colors.onSurfaceVariant)
             }
             AppDialogActions(
                 confirmText = "关闭",
@@ -680,6 +681,7 @@ private fun ReadyCardMiuix(
         }
     }
 }
+
 
 
 
