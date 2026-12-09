@@ -10,6 +10,7 @@ import kotlinx.datetime.LocalDate
 
 /** JSON-backed timetable storage. One snapshot, no partial writes. */
 class TimetableStore(context: Context) {
+    private val appContext = context.applicationContext
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val json = Json {
@@ -28,11 +29,13 @@ class TimetableStore(context: Context) {
         )
         prefs.edit().putString(KEY_TIMETABLE, json.encodeToString(Timetable.serializer(), stamped)).apply()
         _timetable.value = stamped
+        com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext)
     }
 
     fun clear() {
         prefs.edit().remove(KEY_TIMETABLE).apply()
         _timetable.value = Timetable()
+        com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext)
     }
 
     fun reload() {
@@ -62,4 +65,5 @@ class TimetableStore(context: Context) {
         const val KEY_TIMETABLE = "snapshot"
     }
 }
+
 

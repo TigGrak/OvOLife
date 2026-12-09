@@ -100,7 +100,12 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         val showTomorrow = prefs.getBoolean("show_tomorrow", false)
         val timetable = TimetableStore(context).timetable.value
         val featurePrefs = FeaturePreferencesStore(context).values.value
-        val courses = coursesFor(timetable.courses, showTomorrow, featurePrefs.showWeekends, timetable.firstMonday)
+        val courses = coursesFor(
+            timetable.courses,
+            showTomorrow,
+            featurePrefs.showWeekends,
+            if (featurePrefs.semesterStart.isNotBlank()) featurePrefs.semesterStart else timetable.firstMonday,
+        )
         views.setTextViewText(
             R.id.widget_title,
             if (showTomorrow) "明日课程" else "今日课程",
@@ -250,6 +255,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
 
 
 
