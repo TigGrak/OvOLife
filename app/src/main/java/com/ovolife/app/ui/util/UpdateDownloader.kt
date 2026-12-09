@@ -38,7 +38,10 @@ object UpdateDownloader {
             !context.packageManager.canRequestPackageInstalls()
         ) {
             context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE)
-                .edit().putString("pending_download_url", url).apply()
+                .edit()
+                .putString("pending_download_url", url)
+                .putLong("pending_download_time", System.currentTimeMillis())
+                .apply()
             Toast.makeText(context, "请允许安装未知应用，返回后自动继续下载", Toast.LENGTH_LONG).show()
             runCatching {
                 context.startActivity(
@@ -50,6 +53,8 @@ object UpdateDownloader {
             }
             return
         }
+        context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE)
+            .edit().remove("pending_download_url").remove("pending_download_time").apply()
         UpdateDownloadService.start(context, url)
         Toast.makeText(context, "已开始下载，可在通知栏查看进度", Toast.LENGTH_SHORT).show()
     }
@@ -119,6 +124,7 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
         }
     }
 }
+
 
 
 
