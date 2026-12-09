@@ -1,0 +1,26 @@
+package com.sztu.life
+
+import android.content.Context
+import com.sztu.life.account.SecureAccountStore
+import com.sztu.life.campuscard.CampusCardController
+import com.sztu.life.timetable.data.FeaturePreferencesStore
+import com.sztu.life.timetable.data.TimetableStore
+import kotlinx.coroutines.CoroutineScope
+
+/** Application-scoped feature services. Appearance settings live in the UI Kit's repository. */
+class SztuServices(
+    context: Context,
+    scope: CoroutineScope,
+) {
+    val timetableStore = TimetableStore(context)
+    val featurePreferences = FeaturePreferencesStore(context)
+    val accounts = SecureAccountStore(context)
+    val campusCard = CampusCardController(accountStore = accounts, scope = scope)
+    val campusLoginTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val timetableLoginTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
+    var campusStartupRefreshDone = false
+}
+
+
+
+

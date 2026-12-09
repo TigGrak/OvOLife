@@ -1,0 +1,670 @@
+package com.sztu.life.timetable.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.ovolife.app.ui.LocalUiMode
+import com.ovolife.app.ui.UiMode
+import com.sztu.life.timetable.data.FeaturePreferences
+import com.sztu.life.timetable.domain.WeekMath
+import com.sztu.life.timetable.model.Course
+import com.sztu.life.timetable.model.Timetable
+import com.sztu.life.ui.AppDialog
+import com.sztu.life.ui.AppDialogActions
+import com.sztu.life.ui.PageColors
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+
+private val courseColors = listOf(
+    Color(0xFF3B82F6),
+    Color(0xFF10B981),
+    Color(0xFF8B5CF6),
+    Color(0xFFF59E0B),
+    Color(0xFFEC4899),
+    Color(0xFF06B6D4),
+    Color(0xFF84CC16),
+    Color(0xFFF97316),
+)
+
+@Composable
+fun TimetableContent(
+    timetable: Timetable,
+    preferences: FeaturePreferences,
+    colors: PageColors,
+    onImport: () -> Unit,
+    onRefresh: () -> Unit,
+    refreshing: Boolean,
+    contentBottomPadding: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val today = remember { WeekMath.today() }
+    val firstMonday = WeekMath.parseDate(preferences.semesterStart)
+        ?: WeekMath.parseDate(timetable.firstMonday)
+    val currentWeek = WeekMath.weekNumber(firstMonday, today).let { if (it <= 0) 1 else it }
+    val maxWeek = remember(timetable) {
+        timetable.courses.flatMap { it.weeks }.maxOfOrNull { it.end }?.coerceAtLeast(1) ?: 16
+    }
+    val weekPagerState = rememberPagerState(
+        initialPage = (currentWeek - 1).coerceIn(0, maxWeek - 1),
+        pageCount = { maxWeek },
+    )
+    val week = weekPagerState.currentPage + 1
+    val scope = rememberCoroutineScope()
+    val visibleDays = if (preferences.showWeekends) 7 else 5
+    val defaultDay = (today.dayOfWeek.ordinal + 1).coerceIn(1, visibleDays)
+    var selectedDay by rememberSaveable { mutableIntStateOf(defaultDay) }
+    var showWeekPicker by remember { mutableStateOf(false) }
+    var selectedCourse by remember { mutableStateOf<Course?>(null) }
+
+    LaunchedEffect(timetable.revision) {
+        weekPagerState.scrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1))
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.pageBackground)
+            .padding(horizontal = 12.dp)
+            .padding(bottom = contentBottomPadding),
+    ) {
+        TimetableHeader(
+            week = week,
+            rangeLabel = WeekMath.rangeLabel(WeekMath.datesOfWeek(firstMonday, week)),
+            colors = colors,
+            isCurrentWeek = week == currentWeek,
+            hasTimetable = !timetable.isEmpty,
+            refreshing = refreshing,
+            onWeekClick = { showWeekPicker = true },
+            onRefresh = onRefresh,
+            onJumpToCurrentWeek = {
+                scope.launch { weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1)) }
+            },
+        )
+        Spacer(Modifier.height(4.dp))
+        if (timetable.isEmpty) {
+            TimetableEmptyState(colors = colors, onImport = onImport, modifier = Modifier.fillMaxSize())
+        } else {
+            HorizontalPager(
+                state = weekPagerState,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                beyondViewportPageCount = 1,
+            ) { page ->
+                val pageWeek = page + 1
+                WeekGrid(
+                    dates = WeekMath.datesOfWeek(firstMonday, pageWeek),
+                    today = today,
+                    showWeekends = preferences.showWeekends,
+                    courses = timetable.courses.filter { it.activeIn(pageWeek) },
+                    selectedDay = selectedDay.coerceIn(1, visibleDays),
+                    colors = colors,
+                    onSelectDay = { selectedDay = it },
+                    onCourseClick = { selectedCourse = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+
+    WeekPickerDialog(
+        show = showWeekPicker,
+        currentWeek = currentWeek,
+            maxWeek = maxWeek,
+            selectedWeek = week,
+            colors = colors,
+            onDismiss = { showWeekPicker = false },
+            onSelect = { selected ->
+                showWeekPicker = false
+                scope.launch {
+                    weekPagerState.animateScrollToPage((selected - 1).coerceIn(0, maxWeek - 1))
+                }
+            },
+        )
+
+    var lastCourse by remember { mutableStateOf<Course?>(null) }
+    LaunchedEffect(selectedCourse) {
+        if (selectedCourse != null) lastCourse = selectedCourse
+    }
+    lastCourse?.let { course ->
+        CourseDetailDialog(
+            show = selectedCourse != null,
+            course = course,
+            term = timetable.term,
+            colors = colors,
+            onDismiss = { selectedCourse = null },
+        )
+    }
+}
+
+@Composable
+private fun TimetableHeader(
+    week: Int,
+    rangeLabel: String,
+    colors: PageColors,
+    isCurrentWeek: Boolean,
+    hasTimetable: Boolean,
+    refreshing: Boolean,
+    onWeekClick: () -> Unit,
+    onRefresh: () -> Unit,
+    onJumpToCurrentWeek: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(58.dp)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(enabled = hasTimetable, onClick = onWeekClick)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = if (hasTimetable) "$week 周" else "课表",
+                    fontSize = 21.sp,
+                    lineHeight = 25.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onBackground,
+                )
+            }
+            if (hasTimetable) {
+                Text(
+                    text = rangeLabel,
+                    fontSize = 11.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = !isCurrentWeek,
+            enter = fadeIn() + scaleIn(initialScale = 0.7f),
+            exit = fadeOut() + scaleOut(targetScale = 0.7f),
+        ) {
+            IconButton(onClick = onJumpToCurrentWeek) {
+                Icon(
+                    imageVector = Icons.Rounded.MyLocation,
+                    contentDescription = "回到本周",
+                    tint = colors.primary,
+                )
+            }
+        }
+        if (hasTimetable) {
+            if (refreshing) {
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = colors.primary,
+                        strokeWidth = 2.dp,
+                    )
+                }
+            } else {
+                IconButton(onClick = onRefresh) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "刷新课表",
+                        tint = colors.onBackground,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekGrid(
+    dates: List<LocalDate>,
+    today: LocalDate,
+    showWeekends: Boolean,
+    courses: List<Course>,
+    selectedDay: Int,
+    colors: PageColors,
+    onSelectDay: (Int) -> Unit,
+    onCourseClick: (Course) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isMaterial = LocalUiMode.current == UiMode.Material
+    val days = if (showWeekends) (1..7).toList() else (1..5).toList()
+    val periodCount = WeekMath.periods.size
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (isMaterial) 38.dp else 42.dp),
+        ) {
+            Spacer(Modifier.width(30.dp))
+            days.forEach { d ->
+                val date = dates[d - 1]
+                val isToday = date == today
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .padding(bottom = if (isMaterial) 3.dp else 0.dp)
+                        .clip(if (isMaterial) CircleShape else RoundedCornerShape(9.dp))
+                        .border(
+                            width = if (isToday && !isMaterial) 1.dp else 0.dp,
+                            color = if (isToday) colors.primary.copy(alpha = 0.60f) else Color.Transparent,
+                            shape = if (isMaterial) CircleShape else RoundedCornerShape(9.dp),
+                        )
+                        .background(
+                            when {
+                                d == selectedDay -> colors.primary.copy(alpha = 0.12f)
+                                isToday -> colors.primary.copy(alpha = 0.18f)
+                                else -> Color.Transparent
+                            },
+                        )
+                        .clickable { onSelectDay(d) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = WeekMath.weekdayShort[d - 1],
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isToday) colors.primary else colors.onSurfaceVariant,
+                    )
+                    Text(
+                        text = WeekMath.shortDate(date),
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
+                        color = if (isToday) colors.primary else colors.onSurfaceVariant,
+                    )
+                    if (isToday) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 1.dp)
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(colors.primary),
+                        )
+                    }
+                }
+            }
+        }
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) {
+            val rowHeight = maxHeight / periodCount
+            val columnWidth = (maxWidth - 30.dp) / days.size
+            val todayIndex = days.indexOfFirst { dates[it - 1] == today }
+            var nowTime by remember { mutableStateOf(WeekMath.now()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(30_000)
+                    nowTime = WeekMath.now()
+                }
+            }
+            val timePosition = WeekMath.rowPositionFor(nowTime)
+            val selectedIndex = days.indexOf(selectedDay)
+            if (selectedIndex >= 0 && selectedIndex != todayIndex) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = 30.dp + columnWidth * selectedIndex, y = 0.dp)
+                        .width(columnWidth)
+                        .fillMaxHeight()
+                        .background(colors.primary.copy(alpha = 0.06f)),
+                )
+            }
+            if (todayIndex >= 0) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = 30.dp + columnWidth * todayIndex, y = 0.dp)
+                        .width(columnWidth)
+                        .fillMaxHeight()
+                        .background(colors.primary.copy(alpha = 0.12f)),
+                )
+            }
+            Column(modifier = Modifier.fillMaxSize()) {
+                WeekMath.periods.forEach { period ->
+                    Row(modifier = Modifier.fillMaxWidth().height(rowHeight)) {
+                        Column(
+                            modifier = Modifier.width(30.dp).fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text("${period.index}", fontSize = 9.sp, lineHeight = 11.sp, color = colors.onSurfaceVariant)
+                            Text(period.start, fontSize = 7.sp, lineHeight = 9.sp, color = colors.onSurfaceVariant)
+                        }
+                        days.forEach { _ ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize()
+                                    .border(
+                                        width = if (isMaterial) 0.5.dp else 0.7.dp,
+                                        color = colors.outline.copy(alpha = if (isMaterial) 0.18f else 0.30f),
+                                    ),
+                            )
+                        }
+                    }
+                }
+            }
+            days.forEachIndexed { dayIndex, d ->
+                courses.filter { it.weekday == d }.forEach { course ->
+                    val color = courseColors[kotlin.math.abs(course.name.hashCode()) % courseColors.size]
+                    Box(
+                        modifier = Modifier
+                            .offset(
+                                x = 30.dp + (maxWidth - 30.dp) / days.size * dayIndex + 1.dp,
+                                y = rowHeight * WeekMath.rowOf(course.startPeriod) + 1.dp,
+                            )
+                            .width((maxWidth - 30.dp) / days.size - 2.dp)
+                            .height(
+                                rowHeight * (
+                                    (WeekMath.rowOf(course.endPeriod) - WeekMath.rowOf(course.startPeriod) + 1)
+                                        .coerceAtLeast(1)
+                                    ) - 2.dp,
+                            )
+                            .padding(1.dp)
+                            .clip(RoundedCornerShape(if (isMaterial) 12.dp else 8.dp))
+                            .background(color.copy(alpha = if (isMaterial) 0.16f else 0.22f))
+                            .then(
+                                if (isMaterial) {
+                                    Modifier
+                                } else {
+                                    Modifier.border(
+                                        0.9.dp,
+                                        color.copy(alpha = 0.65f),
+                                        RoundedCornerShape(8.dp),
+                                    )
+                                },
+                            )
+                            .clickable { onCourseClick(course) }
+                            .padding(4.dp),
+                    ) {
+                        Column {
+                            Text(
+                                text = course.name,
+                                fontSize = 10.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = if (isMaterial) FontWeight.Medium else FontWeight.SemiBold,
+                                color = colors.onBackground,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (course.room.isNotBlank()) {
+                                Text(
+                                    text = course.room,
+                                    fontSize = 8.sp,
+                                    color = colors.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+            if (timePosition != null && timePosition >= 0f && todayIndex >= 0) {
+                val lineY = rowHeight * timePosition
+                Box(
+                    modifier = Modifier
+                        .offset(x = 30.dp + columnWidth * todayIndex, y = lineY)
+                        .width(columnWidth)
+                        .height(2.dp)
+                        .background(colors.primary),
+                )
+                Box(
+                    modifier = Modifier
+                        .offset(x = 0.dp, y = lineY - 6.dp)
+                        .width(30.dp)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = buildString {
+                            append(nowTime.hour.toString().padStart(2, '0'))
+                            append(":")
+                            append(nowTime.minute.toString().padStart(2, '0'))
+                        },
+                        fontSize = 7.sp,
+                        lineHeight = 8.sp,
+                        color = colors.onPrimary,
+                        maxLines = 1,
+                    )
+                }
+            }            }
+        }
+    }
+}
+
+@Composable
+fun TimetableEmptyState(colors: PageColors, onImport: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(colors.pageBackground)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(60.dp)
+                    .clip(CircleShape)
+                    .background(colors.primaryContainer.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FileDownload,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("还没有课表", fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "登录教务系统后导入本学期课表",
+                fontSize = 13.sp,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = onImport) {
+                Text("登录并导入", color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekPickerDialog(
+    show: Boolean,
+    currentWeek: Int,
+    maxWeek: Int,
+    selectedWeek: Int,
+    colors: PageColors,
+    onDismiss: () -> Unit,
+    onSelect: (Int) -> Unit,
+) {
+    AppDialog(
+        show = show,
+        title = "选择教学周",
+        summary = "共 $maxWeek 周",
+        onDismissRequest = onDismiss,
+    ) {
+        val rows = (1..maxWeek).chunked(5)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            rows.forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    row.forEach { w ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(
+                                    when {
+                                        w == selectedWeek -> colors.primary
+                                        w == currentWeek -> colors.primaryContainer
+                                        else -> colors.primary.copy(alpha = 0.08f)
+                                    },
+                                )
+                                .border(
+                                    width = 0.5.dp,
+                                    color = if (w == selectedWeek) colors.primary else colors.outline.copy(alpha = 0.22f),
+                                    shape = RoundedCornerShape(9.dp),
+                                )
+                                .clickable { onSelect(w) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "$w",
+                                fontSize = 14.sp,
+                                color = when {
+                                    w == selectedWeek -> colors.onPrimary
+                                    w == currentWeek -> colors.onPrimaryContainer
+                                    else -> colors.onBackground
+                                },
+                            )
+                        }
+                    }
+                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        AppDialogActions(
+            confirmText = "关闭",
+            onConfirm = onDismiss,
+            onDismiss = null,
+            topPadding = 6.dp,
+        )
+    }
+}
+@Composable
+private fun CourseDetailDialog(
+    show: Boolean,
+    course: Course,
+    term: String,
+    colors: PageColors,
+    onDismiss: () -> Unit,
+) {
+    AppDialog(
+        show = show,
+        title = course.name,
+        summary = if (term.isNotBlank()) term else null,
+        onDismissRequest = onDismiss,
+    ) {
+        DetailRow("教师", course.teacher, colors)
+        DetailRow(
+            "时间",
+            buildString {
+                append("${WeekMath.weekdayNames[course.weekday - 1]} · 第${course.startPeriod}-${course.endPeriod}节")
+                val start = WeekMath.period(course.startPeriod)
+                val end = WeekMath.period(course.endPeriod)
+                if (start != null && end != null) append(" · ${start.start}-${end.end}")
+            },
+            colors,
+        )
+        DetailRow("地点", course.room, colors)
+        DetailRow("周次", course.weeksLabel(), colors)
+        if (course.note.isNotBlank()) DetailRow("备注", course.note, colors)
+        AppDialogActions(
+            confirmText = "知道了",
+            onConfirm = onDismiss,
+            onDismiss = null,
+        )
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String, colors: PageColors) {
+    if (value.isBlank()) return
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(label, fontSize = 11.sp, color = colors.onSurfaceVariant)
+        Text(value, fontSize = 14.sp, color = colors.onBackground)
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
