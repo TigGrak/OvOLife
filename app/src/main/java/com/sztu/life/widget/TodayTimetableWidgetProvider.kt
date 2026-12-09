@@ -34,10 +34,13 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_TOGGLE -> {
+                val now = System.currentTimeMillis()
+                if (now - lastToggleAt < 400L) return
+                lastToggleAt = now
                 val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
                 prefs.edit()
                     .putBoolean("show_tomorrow", !prefs.getBoolean("show_tomorrow", false))
-                    .apply()
+                    .commit()
                 val manager = AppWidgetManager.getInstance(context)
                 val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
                 val ids = manager.getAppWidgetIds(component)
@@ -213,6 +216,9 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
     )
 
     companion object {
+        @Volatile
+        private var lastToggleAt = 0L
+
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
@@ -229,6 +235,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
 
 
 
