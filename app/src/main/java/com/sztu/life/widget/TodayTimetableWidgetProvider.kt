@@ -174,7 +174,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
                 REQUEST_CAMPUS,
                 Intent(context, MainActivity::class.java)
                     .putExtra("page", 1)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             ),
         )
@@ -183,7 +183,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             REQUEST_OPEN,
             Intent(context, MainActivity::class.java)
                 .putExtra("page", 0)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         listOf(
@@ -255,6 +255,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
 
 
 

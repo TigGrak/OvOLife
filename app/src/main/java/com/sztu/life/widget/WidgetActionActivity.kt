@@ -30,9 +30,10 @@ class WidgetCampusActivity : Activity() {
         startActivity(
             Intent(this, MainActivity::class.java)
                 .putExtra("page", 1)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )
         finish()
     }
 }
+
 
