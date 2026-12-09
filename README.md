@@ -56,16 +56,6 @@ app/
 gradle/                            Wrapper 与版本目录
 ```
 
-## 检查更新
-
-设置页提供「检查更新」开关，默认开启。开启时启动会请求：
-
-```
-https://api.github.com/repos/TigGrak/OvOLife/releases/latest
-```
-
-当 Release 中的 APK 版本号高于当前安装版本时，会提示下载。
-
 ## 隐私
 
 应用不上传任何个人数据。学号、密码仅保存在本机 SharedPreferences；课表与校园卡数据仅在本机处理。仓库不包含账号、密钥或签名文件。
@@ -73,3 +63,7 @@ https://api.github.com/repos/TigGrak/OvOLife/releases/latest
 ## 许可证
 
 GPL-3.0，详见 [LICENSE](LICENSE)。
+
+---
+
+AI真好用（

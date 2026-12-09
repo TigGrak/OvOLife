@@ -26,6 +26,7 @@ class SettingsViewModel(
     fun refresh() {
         viewModelScope.launch {
             val checkUpdate = repo.checkUpdate
+            val checkPrerelease = repo.checkPrerelease
             val themeMode = repo.themeMode
             val miuixMonet = repo.miuixMonet
             val keyColor = repo.keyColor
@@ -44,6 +45,7 @@ class SettingsViewModel(
                 it.copy(
                     uiMode = uiMode,
                     checkUpdate = checkUpdate,
+                    checkPrerelease = checkPrerelease,
                     themeMode = themeMode,
                     miuixMonet = miuixMonet,
                     keyColor = keyColor,
@@ -64,6 +66,11 @@ class SettingsViewModel(
     fun setCheckUpdate(enabled: Boolean) {
         repo.checkUpdate = enabled
         _uiState.update { it.copy(checkUpdate = enabled) }
+    }
+
+    fun setCheckPrerelease(enabled: Boolean) {
+        repo.checkPrerelease = enabled
+        _uiState.update { it.copy(checkPrerelease = enabled) }
     }
 
     fun setUiMode(mode: String) {
@@ -177,4 +184,5 @@ class SettingsViewModel(
     }
 
 }
+
 

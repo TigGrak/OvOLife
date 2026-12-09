@@ -21,6 +21,10 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getBoolean("check_update", true)
         set(value) = prefs.edit { putBoolean("check_update", value) }
 
+    override var checkPrerelease: Boolean
+        get() = prefs.getBoolean("check_prerelease", false)
+        set(value) = prefs.edit { putBoolean("check_prerelease", value) }
+
     override var themeMode: Int
         get() = prefs.getInt("color_mode", 0)
         set(value) = prefs.edit { putInt("color_mode", value) }
@@ -73,4 +77,5 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getFloat("page_scale", 1.0f)
         set(value) = prefs.edit { putFloat("page_scale", value) }
 }
+
 

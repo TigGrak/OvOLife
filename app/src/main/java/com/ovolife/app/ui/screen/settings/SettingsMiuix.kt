@@ -149,6 +149,12 @@ fun SettingPagerMiuix(
                             checked = uiState.checkUpdate,
                             onCheckedChange = actions.onSetCheckUpdate,
                         )
+                        SwitchPreference(
+                            title = stringResource(id = R.string.settings_check_prerelease),
+                            summary = stringResource(id = R.string.settings_check_prerelease_summary),
+                            checked = uiState.checkPrerelease,
+                            onCheckedChange = actions.onSetCheckPrerelease,
+                        )
                     }
 
                     Card(
@@ -195,6 +201,7 @@ fun SettingPagerMiuix(
         loadingDialog = loadingDialog,
     )
 }
+
 
 
 

@@ -3,6 +3,7 @@ package com.ovolife.app.data.repository
 interface SettingsRepository {
     var uiMode: String
     var checkUpdate: Boolean
+    var checkPrerelease: Boolean
     var themeMode: Int
     var miuixMonet: Boolean
     var keyColor: Int
@@ -17,4 +18,5 @@ interface SettingsRepository {
     var navigationRailExpanded: Boolean
     var pageScale: Float
 }
+
 

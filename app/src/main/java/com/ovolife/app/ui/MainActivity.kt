@@ -225,7 +225,10 @@ fun MainScreen(
     var updateInfo by remember { mutableStateOf<LatestVersionInfo?>(null) }
     LaunchedEffect(Unit) {
         if (SettingsRepositoryImpl().checkUpdate) {
-            val info = withContext(Dispatchers.IO) { runCatching { checkNewVersion() }.getOrNull() }
+            val includePrerelease = SettingsRepositoryImpl().checkPrerelease
+            val info = withContext(Dispatchers.IO) {
+                runCatching { checkNewVersion(includePrerelease) }.getOrNull()
+            }
             if (info != null && info.versionCode > BuildConfig.VERSION_CODE) updateInfo = info
         }
     }
@@ -433,6 +436,7 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
 
 
 

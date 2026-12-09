@@ -120,6 +120,14 @@ fun SettingPagerMaterial(
                         )
                     },
                     {
+                        SegmentedSwitchItem(
+                            title = stringResource(id = R.string.settings_check_prerelease),
+                            summary = stringResource(id = R.string.settings_check_prerelease_summary),
+                            checked = uiState.checkPrerelease,
+                            onCheckedChange = actions.onSetCheckPrerelease,
+                        )
+                    },
+                    {
                         SegmentedListItem(
                             onClick = { showBottomSheet = true },
                             headlineContent = { Text(stringResource(id = R.string.send_log)) },
@@ -172,6 +180,7 @@ private fun TopBar(
         scrollBehavior = scrollBehavior
     )
 }
+
 
 
 
