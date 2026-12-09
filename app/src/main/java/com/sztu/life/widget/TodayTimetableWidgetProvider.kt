@@ -65,14 +65,16 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             button = 0xFFE8EEFF.toInt(),
         )
 
-        views.setInt(R.id.widget_root, "setBackgroundColor", colors.background)
+        views.setInt(
+            R.id.widget_root,
+            "setBackgroundResource",
+            if (night) R.drawable.widget_bg_dark else R.drawable.widget_bg_light,
+        )
         views.setTextColor(R.id.widget_title, colors.title)
         views.setTextColor(R.id.widget_subtitle, colors.subtitle)
         views.setTextColor(R.id.widget_footer, colors.subtitle)
-        views.setInt(R.id.widget_toggle, "setBackgroundColor", colors.button)
-        views.setInt(R.id.widget_qr, "setBackgroundColor", colors.button)
-        views.setInt(R.id.widget_toggle, "setColorFilter", colors.accent)
-        views.setInt(R.id.widget_qr, "setColorFilter", colors.accent)
+        views.setInt(R.id.widget_toggle, "setColorFilter", colors.title)
+        views.setInt(R.id.widget_qr, "setColorFilter", colors.title)
 
         val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
         val showTomorrow = prefs.getBoolean("show_tomorrow", false)
@@ -146,16 +148,20 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             ),
         )
-        views.setOnClickPendingIntent(
-            R.id.widget_header,
-            PendingIntent.getActivity(
-                context,
-                REQUEST_OPEN,
-                Intent(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            ),
+        val openApp = PendingIntent.getActivity(
+            context,
+            REQUEST_OPEN,
+            Intent(context, MainActivity::class.java)
+                .putExtra("page", 0)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        listOf(
+            R.id.widget_title,
+            R.id.widget_subtitle,
+            R.id.widget_courses,
+            R.id.widget_footer,
+        ).forEach { views.setOnClickPendingIntent(it, openApp) }
         return views
     }
 
@@ -210,4 +216,6 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
+
 
