@@ -32,7 +32,7 @@ class HomeViewModel : ViewModel() {
             val baseState = withContext(Dispatchers.IO) { buildState() }
             _uiState.update { baseState }
             if (baseState.checkUpdateEnabled) {
-                val latestVersionInfo = withContext(Dispatchers.IO) { checkNewVersion() }
+                val latestVersionInfo = withContext(Dispatchers.IO) { checkNewVersion(1) ?: LatestVersionInfo() }
                 _uiState.update { it.copy(latestVersionInfo = latestVersionInfo) }
             }
         }
@@ -54,4 +54,5 @@ class HomeViewModel : ViewModel() {
         )
     }
 }
+
 

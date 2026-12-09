@@ -18,8 +18,10 @@ class SztuServices(
     val campusCard = CampusCardController(accountStore = accounts, scope = scope)
     val campusLoginTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     val timetableLoginTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val updateCheckTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     var campusStartupRefreshDone = false
 }
+
 
 
 

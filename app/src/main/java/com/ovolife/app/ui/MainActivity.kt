@@ -44,6 +44,7 @@ import com.ovolife.app.BuildConfig
 import com.ovolife.app.ui.util.LatestVersionInfo
 import com.ovolife.app.ui.util.UpdateDownloader
 import com.ovolife.app.ui.util.checkNewVersion
+import com.ovolife.app.ui.util.isNewerVersion
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
 import kotlinx.coroutines.Dispatchers
@@ -229,12 +230,29 @@ fun MainScreen(
             val info = withContext(Dispatchers.IO) {
                 runCatching { checkNewVersion(channel) }.getOrNull()
             }
-            if (info != null && info.versionCode > BuildConfig.VERSION_CODE) updateInfo = info
+            if (info != null && isNewerVersion(info.versionName, BuildConfig.VERSION_NAME)) updateInfo = info
         }
     }
     val navController = LocalNavigator.current
     val featureContext = androidx.compose.ui.platform.LocalContext.current
     val featureServices = templateApp.services
+    val updateTrigger by featureServices.updateCheckTrigger.collectAsState()
+    LaunchedEffect(updateTrigger) {
+        if (updateTrigger == 0) return@LaunchedEffect
+        val channel = SettingsRepositoryImpl().updateChannel
+        if (channel == 0) {
+            android.widget.Toast.makeText(context, "已关闭更新检查", android.widget.Toast.LENGTH_SHORT).show()
+            return@LaunchedEffect
+        }
+        val info = withContext(Dispatchers.IO) {
+            runCatching { checkNewVersion(channel) }.getOrNull()
+        }
+        if (info != null && isNewerVersion(info.versionName, BuildConfig.VERSION_NAME)) {
+            updateInfo = info
+        } else {
+            android.widget.Toast.makeText(context, "已是最新版本", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     val featureActivity = featureContext as? androidx.activity.ComponentActivity
     val campusSession = remember(featureActivity, featureServices) {
         featureActivity?.let { com.sztu.life.campuscard.CampusCardSession(it, featureServices.campusCard) }
@@ -436,6 +454,11 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
+
+
+
 
 
 

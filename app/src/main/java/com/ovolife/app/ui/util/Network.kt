@@ -19,3 +19,4 @@ fun isNetworkAvailable(context: Context): Boolean {
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
+
