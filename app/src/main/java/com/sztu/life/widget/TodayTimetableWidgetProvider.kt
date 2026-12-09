@@ -48,33 +48,43 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
 
     private fun buildViews(context: Context): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_ovolife)
-        val night = (context.resources.configuration.uiMode and
+        val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val themeMode = settings.getInt("color_mode", 0)
+        val systemNight = (context.resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val colors = if (night) Palette(
-            background = 0xFF1C1C1E.toInt(),
-            title = 0xFFFFFFFF.toInt(),
-            subtitle = 0xFFA8A8B0.toInt(),
-            accent = 0xFF7EA6FF.toInt(),
-            button = 0xFF2A2F3A.toInt(),
-        ) else Palette(
-            background = 0xFFFFFFFF.toInt(),
-            title = 0xFF1B1B1F.toInt(),
-            subtitle = 0xFF5A5A63.toInt(),
-            accent = 0xFF3B6FD4.toInt(),
-            button = 0xFFE8EEFF.toInt(),
+        val dark = themeMode == 2 || themeMode == 3 || (themeMode == 0 && systemNight)
+        val seed = settings.getInt("key_color", 0).takeIf { it != 0 } ?: 0xFF3B82F6.toInt()
+        val scheme = com.materialkolor.scheme.SchemeTonalSpot(
+            com.materialkolor.hct.Hct.fromInt(seed),
+            dark,
+            0.0,
+        )
+        val mdc = com.materialkolor.dynamiccolor.MaterialDynamicColors()
+        val colors = Palette(
+            background = mdc.surface().getArgb(scheme),
+            title = mdc.onSurface().getArgb(scheme),
+            subtitle = mdc.onSurfaceVariant().getArgb(scheme),
+            accent = mdc.primary().getArgb(scheme),
+            button = mdc.primaryContainer().getArgb(scheme),
         )
 
+        views.setImageViewBitmap(R.id.widget_bg, roundedBackground(colors.background))
         views.setInt(
-            R.id.widget_root,
+            R.id.widget_toggle,
             "setBackgroundResource",
-            if (night) R.drawable.widget_bg_dark else R.drawable.widget_bg_light,
+            if (dark) R.drawable.widget_button_bg_dark else R.drawable.widget_button_bg_light,
+        )
+        views.setInt(
+            R.id.widget_qr,
+            "setBackgroundResource",
+            if (dark) R.drawable.widget_button_bg_dark else R.drawable.widget_button_bg_light,
         )
         views.setTextColor(R.id.widget_title, colors.title)
         views.setTextColor(R.id.widget_subtitle, colors.subtitle)
         views.setTextColor(R.id.widget_footer, colors.subtitle)
-        views.setInt(R.id.widget_toggle, "setColorFilter", colors.title)
-        views.setInt(R.id.widget_qr, "setColorFilter", colors.title)
+        views.setInt(R.id.widget_toggle, "setColorFilter", colors.accent)
+        views.setInt(R.id.widget_qr, "setColorFilter", colors.accent)
 
         val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
         val showTomorrow = prefs.getBoolean("show_tomorrow", false)
@@ -162,6 +172,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             R.id.widget_courses,
             R.id.widget_footer,
         ).forEach { views.setOnClickPendingIntent(it, openApp) }
+        views.setOnClickPendingIntent(R.id.widget_root, openApp)
         return views
     }
 
@@ -201,6 +212,16 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         return palette[abs(course.name.hashCode()) % palette.size]
     }
 
+    private fun roundedBackground(color: Int): android.graphics.Bitmap {
+        val size = 320
+        val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        val rect = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
+        canvas.drawRoundRect(rect, 40f, 40f, paint)
+        return bitmap
+    }
+
     private data class Palette(
         val background: Int,
         val title: Int,
@@ -216,6 +237,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
 
 
 
