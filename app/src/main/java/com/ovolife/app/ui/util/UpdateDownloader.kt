@@ -57,7 +57,8 @@ object UpdateDownloader {
         File(context.cacheDir, "updates/$FILE_NAME")
 
     fun install(context: Context) {
-        context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE).edit().putBoolean("pending_install", true).apply()
+        val prefs = context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("pending_install", false).apply()
         val apk = file(context)
         if (!apk.exists() || apk.length() == 0L) {
             Toast.makeText(context, "安装包不存在，请重新下载", Toast.LENGTH_SHORT).show()
@@ -66,6 +67,7 @@ object UpdateDownloader {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
         ) {
+            prefs.edit().putBoolean("pending_install", true).apply()
             Toast.makeText(context, "请允许安装未知来源应用后重试", Toast.LENGTH_LONG).show()
             runCatching {
                 context.startActivity(
@@ -84,9 +86,11 @@ object UpdateDownloader {
     }
 
     fun installUri(context: Context, uri: Uri) {
+        val prefs = context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
         ) {
+            prefs.edit().putBoolean("pending_install", true).apply()
             Toast.makeText(context, "请允许安装未知来源应用后重试", Toast.LENGTH_LONG).show()
             runCatching {
                 context.startActivity(
@@ -115,6 +119,7 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
         }
     }
 }
+
 
 
 
