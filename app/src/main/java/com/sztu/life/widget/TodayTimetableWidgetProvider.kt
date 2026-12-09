@@ -100,12 +100,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         val showTomorrow = prefs.getBoolean("show_tomorrow", false)
         val timetable = TimetableStore(context).timetable.value
         val featurePrefs = FeaturePreferencesStore(context).values.value
-        val courses = coursesFor(
-            timetable.courses,
-            showTomorrow,
-            featurePrefs.showWeekends,
-            if (featurePrefs.semesterStart.isNotBlank()) featurePrefs.semesterStart else timetable.firstMonday,
-        )
+        val courses = WidgetData.courses(context, showTomorrow)
         views.setTextViewText(
             R.id.widget_title,
             if (showTomorrow) "明日课程" else "今日课程",
@@ -123,41 +118,17 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
                 else -> R.drawable.ic_chevron_right_black
             },
         )
-
-        views.removeAllViews(R.id.widget_courses)
-        val nowMinutes = WeekMath.now().let { it.hour * 60 + it.minute }
-        var completed = 0
-        courses.forEach { course ->
-            val row = RemoteViews(context.packageName, R.layout.widget_course_item)
-            row.setTextViewText(R.id.course_name, course.name)
-            row.setTextViewText(
-                R.id.course_time,
-                "${WeekMath.period(course.startPeriod)?.start.orEmpty()} · ${course.room}",
-            )
-            row.setTextColor(R.id.course_name, colors.title)
-            row.setTextColor(R.id.course_time, colors.subtitle)
-            val end = WeekMath.period(course.endPeriod)?.end.orEmpty()
-            val done = !showTomorrow && end.isNotBlank() && nowMinutes >= toMinutes(end)
-            if (done) completed++
-            row.setInt(
-                R.id.course_bar,
-                "setBackgroundColor",
-                if (done) Color.GRAY else courseColor(course),
-            )
-            row.setViewVisibility(R.id.course_badge, if (done) View.VISIBLE else View.GONE)
-            views.addView(R.id.widget_courses, row)
-        }
-        if (courses.isEmpty()) {
-            val empty = RemoteViews(context.packageName, R.layout.widget_empty_item)
-            empty.setTextViewText(R.id.empty_text, "没有课程")
-            empty.setTextColor(R.id.empty_text, colors.subtitle)
-            views.addView(R.id.widget_courses, empty)
-        }
+        views.setRemoteAdapter(
+            R.id.widget_courses,
+            android.content.Intent(context, WidgetCourseService::class.java),
+        )
+        views.setEmptyView(R.id.widget_courses, R.id.widget_empty)
+        views.setTextColor(R.id.widget_empty, colors.subtitle)
+        val completed = if (showTomorrow) 0 else courses.count { WidgetData.isCompleted(it, false) }
         views.setTextViewText(
             R.id.widget_footer,
             if (showTomorrow) "明天 ${courses.size} 节课" else "还剩 ${courses.size - completed} 节",
         )
-
         views.setOnClickPendingIntent(
             R.id.widget_toggle,
             PendingIntent.getBroadcast(
@@ -192,6 +163,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             R.id.widget_courses,
             R.id.widget_footer,
         ).forEach { views.setOnClickPendingIntent(it, openApp) }
+        views.setPendingIntentTemplate(R.id.widget_courses, openApp)
         views.setOnClickPendingIntent(R.id.widget_root, openApp)
         return views
     }
@@ -255,6 +227,8 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
+
 
 
 

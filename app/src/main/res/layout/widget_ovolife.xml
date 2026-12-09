@@ -71,12 +71,28 @@
                 android:src="@drawable/ic_qr_code" />
         </LinearLayout>
 
-        <LinearLayout
-            android:id="@+id/widget_courses"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="vertical" />
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="4dp">
+
+            <ListView
+                android:id="@+id/widget_courses"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="@null"
+                android:dividerHeight="0dp"
+                android:scrollbars="none" />
+
+            <TextView
+                android:id="@+id/widget_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="8dp"
+                android:text="没有课程"
+                android:textSize="13sp" />
+        </FrameLayout>
 
         <TextView
             android:id="@+id/widget_footer"
@@ -87,3 +103,4 @@
             android:textSize="10sp" />
     </LinearLayout>
 </FrameLayout>
+
