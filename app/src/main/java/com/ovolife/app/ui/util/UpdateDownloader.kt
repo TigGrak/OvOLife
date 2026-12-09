@@ -34,6 +34,22 @@ object UpdateDownloader {
             Toast.makeText(context, "未找到下载地址", Toast.LENGTH_SHORT).show()
             return
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE)
+                .edit().putString("pending_download_url", url).apply()
+            Toast.makeText(context, "请允许安装未知应用，返回后自动继续下载", Toast.LENGTH_LONG).show()
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}"),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            return
+        }
         val target = file(context)
         target.parentFile?.mkdirs()
         if (target.exists()) target.delete()
@@ -222,6 +238,7 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
         }
     }
 }
+
 
 
 
