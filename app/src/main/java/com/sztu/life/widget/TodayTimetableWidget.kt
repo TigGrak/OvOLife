@@ -159,8 +159,7 @@ private fun WidgetContent(
             .fillMaxSize()
             .background(colors.surface)
             .cornerRadius(20.dp)
-            .padding(12.dp)
-            .clickable(actionStartActivity<MainActivity>()),
+            .padding(12.dp),
     ) {
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
@@ -174,33 +173,42 @@ private fun WidgetContent(
                     fontWeight = FontWeight.Bold,
                 ),
                 maxLines = 1,
-                modifier = GlanceModifier.defaultWeight(),
+                modifier = GlanceModifier.defaultWeight()
+                    .clickable(actionStartActivity<MainActivity>()),
             )
-            Image(
-                provider = ImageProvider(
-                    if (showTomorrow) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right,
-                ),
-                contentDescription = if (showTomorrow) "回到今天" else "查看明天",
+            Box(
                 modifier = GlanceModifier
                     .size(36.dp)
                     .clickable(actionRunCallback<ToggleTomorrowAction>())
                     .cornerRadius(18.dp)
-                    .background(colors.primaryContainer)
-                    .padding(6.dp),
-                colorFilter = ColorFilter.tint(colors.primary),
-            )
+                    .background(colors.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    provider = ImageProvider(
+                        if (showTomorrow) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right,
+                    ),
+                    contentDescription = if (showTomorrow) "回到今天" else "查看明天",
+                    modifier = GlanceModifier.size(22.dp),
+                    colorFilter = ColorFilter.tint(colors.primary),
+                )
+            }
             Spacer(GlanceModifier.width(4.dp))
-            Image(
-                provider = ImageProvider(R.drawable.ic_qr_code),
-                contentDescription = "校园码",
+            Box(
                 modifier = GlanceModifier
                     .size(36.dp)
                     .clickable(actionRunCallback<OpenCampusAction>())
                     .cornerRadius(18.dp)
-                    .background(colors.primaryContainer)
-                    .padding(6.dp),
-                colorFilter = ColorFilter.tint(colors.primary),
-            )
+                    .background(colors.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_qr_code),
+                    contentDescription = "校园码",
+                    modifier = GlanceModifier.size(22.dp),
+                    colorFilter = ColorFilter.tint(colors.primary),
+                )
+            }
         }
         Text(
             text = if (timetable.term.isBlank()) "OvOLife" else timetable.term,
@@ -286,6 +294,8 @@ private fun courseColor(course: Course): Color {
     )
     return palette[kotlin.math.abs(course.name.hashCode()) % palette.size]
 }
+
+
 
 
 
