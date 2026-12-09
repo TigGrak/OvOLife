@@ -69,7 +69,11 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             button = mdc.primaryContainer().getArgb(scheme),
         )
 
-        views.setImageViewBitmap(R.id.widget_bg, roundedBackground(colors.background))
+        views.setInt(
+            R.id.widget_root,
+            "setBackgroundResource",
+            if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light,
+        )
         views.setInt(
             R.id.widget_toggle,
             "setBackgroundResource",
@@ -83,8 +87,14 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         views.setTextColor(R.id.widget_title, colors.title)
         views.setTextColor(R.id.widget_subtitle, colors.subtitle)
         views.setTextColor(R.id.widget_footer, colors.subtitle)
-        views.setInt(R.id.widget_toggle, "setColorFilter", colors.accent)
-        views.setInt(R.id.widget_qr, "setColorFilter", colors.accent)
+        views.setImageViewResource(
+            R.id.widget_toggle,
+            if (dark) R.drawable.ic_chevron_right else R.drawable.ic_chevron_right_black,
+        )
+        views.setImageViewResource(
+            R.id.widget_qr,
+            if (dark) R.drawable.ic_qr_code else R.drawable.ic_qr_code_black,
+        )
 
         val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
         val showTomorrow = prefs.getBoolean("show_tomorrow", false)
@@ -101,7 +111,12 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         )
         views.setImageViewResource(
             R.id.widget_toggle,
-            if (showTomorrow) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right,
+            when {
+                showTomorrow && dark -> R.drawable.ic_chevron_left
+                showTomorrow -> R.drawable.ic_chevron_left_black
+                dark -> R.drawable.ic_chevron_right
+                else -> R.drawable.ic_chevron_right_black
+            },
         )
 
         views.removeAllViews(R.id.widget_courses)
@@ -212,16 +227,6 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         return palette[abs(course.name.hashCode()) % palette.size]
     }
 
-    private fun roundedBackground(color: Int): android.graphics.Bitmap {
-        val size = 320
-        val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bitmap)
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        val rect = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
-        canvas.drawRoundRect(rect, 40f, 40f, paint)
-        return bitmap
-    }
-
     private data class Palette(
         val background: Int,
         val title: Int,
@@ -231,12 +236,22 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
     )
 
     companion object {
+        fun refreshAll(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
+            manager.getAppWidgetIds(component).forEach { id ->
+                manager.updateAppWidget(id, TodayTimetableWidgetProvider().buildViews(context))
+            }
+        }
+
         private const val ACTION_TOGGLE = "com.sztu.life.widget.TOGGLE_TOMORROW"
         private const val REQUEST_TOGGLE = 100
         private const val REQUEST_CAMPUS = 101
         private const val REQUEST_OPEN = 102
     }
 }
+
+
 
 
 

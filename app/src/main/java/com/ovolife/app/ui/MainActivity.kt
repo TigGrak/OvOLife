@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.sztu.life.notification.ReminderScheduler.reschedule(this)
+        runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(this) }
         val updatePrefs = getSharedPreferences("ovolife_update", MODE_PRIVATE)
         if (updatePrefs.getBoolean("pending_install", false)) {
             updatePrefs.edit().putBoolean("pending_install", false).apply()
@@ -467,6 +468,7 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
 
 
 
