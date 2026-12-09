@@ -135,7 +135,7 @@ fun SettingPagerMiuix(
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
-                        SwitchPreference(
+                        OverlayDropdownPreference(
                             title = stringResource(id = R.string.settings_check_update),
                             summary = stringResource(id = R.string.settings_check_update_summary),
                             startAction = {
@@ -146,14 +146,9 @@ fun SettingPagerMiuix(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            checked = uiState.checkUpdate,
-                            onCheckedChange = actions.onSetCheckUpdate,
-                        )
-                        SwitchPreference(
-                            title = stringResource(id = R.string.settings_check_prerelease),
-                            summary = stringResource(id = R.string.settings_check_prerelease_summary),
-                            checked = uiState.checkPrerelease,
-                            onCheckedChange = actions.onSetCheckPrerelease,
+                            items = listOf("不更新", "仅正式版", "包括预览版"),
+                            selectedIndex = uiState.updateChannel.coerceIn(0, 2),
+                            onSelectedIndexChange = actions.onSetUpdateChannel,
                         )
                     }
 
@@ -201,6 +196,8 @@ fun SettingPagerMiuix(
         loadingDialog = loadingDialog,
     )
 }
+
+
 
 
 

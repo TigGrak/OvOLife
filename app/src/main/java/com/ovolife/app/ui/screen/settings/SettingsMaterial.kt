@@ -111,20 +111,13 @@ fun SettingPagerMaterial(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 content = listOf(
                     {
-                        SegmentedSwitchItem(
+                        SegmentedDropdownItem(
                             icon = Icons.Filled.Update,
                             title = stringResource(id = R.string.settings_check_update),
                             summary = stringResource(id = R.string.settings_check_update_summary),
-                            checked = uiState.checkUpdate,
-                            onCheckedChange = actions.onSetCheckUpdate,
-                        )
-                    },
-                    {
-                        SegmentedSwitchItem(
-                            title = stringResource(id = R.string.settings_check_prerelease),
-                            summary = stringResource(id = R.string.settings_check_prerelease_summary),
-                            checked = uiState.checkPrerelease,
-                            onCheckedChange = actions.onSetCheckPrerelease,
+                            items = listOf("不更新", "仅正式版", "包括预览版"),
+                            selectedIndex = uiState.updateChannel.coerceIn(0, 2),
+                            onItemSelected = actions.onSetUpdateChannel,
                         )
                     },
                     {
@@ -180,6 +173,8 @@ private fun TopBar(
         scrollBehavior = scrollBehavior
     )
 }
+
+
 
 
 

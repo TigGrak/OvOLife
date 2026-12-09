@@ -9,6 +9,7 @@ import com.ovolife.app.ui.UiMode
 data class SettingsUiState(
     val uiMode: String = UiMode.DEFAULT_VALUE,
     val checkUpdate: Boolean = true,
+    val updateChannel: Int = 1,
     val checkPrerelease: Boolean = false,
     val themeMode: Int = 0,
     val miuixMonet: Boolean = false,
@@ -28,9 +29,11 @@ data class SettingsUiState(
 data class SettingsScreenActions(
     val onSetCheckUpdate: (Boolean) -> Unit,
     val onSetCheckPrerelease: (Boolean) -> Unit,
+    val onSetUpdateChannel: (Int) -> Unit,
     val onOpenTheme: () -> Unit,
     val onSetUiModeIndex: (Int) -> Unit,
     val onOpenAbout: () -> Unit,
 )
+
 
 

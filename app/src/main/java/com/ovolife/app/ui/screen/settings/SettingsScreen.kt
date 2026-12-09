@@ -28,6 +28,7 @@ fun SettingPager(
     val actions = SettingsScreenActions(
         onSetCheckUpdate = viewModel::setCheckUpdate,
         onSetCheckPrerelease = viewModel::setCheckPrerelease,
+        onSetUpdateChannel = viewModel::setUpdateChannel,
         onOpenTheme = { navigator.push(Route.ColorPalette) },
         onSetUiModeIndex = { index ->
             viewModel.setUiMode(if (index == 0) UiMode.Miuix.value else UiMode.Material.value)
@@ -40,5 +41,6 @@ fun SettingPager(
         UiMode.Material -> SettingPagerMaterial(uiState, actions, bottomInnerPadding)
     }
 }
+
 
 

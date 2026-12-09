@@ -5,7 +5,7 @@
 <h1 align="center">OvOLife</h1>
 
 <p align="center">
-  面向深圳技术大学的校园生活应用
+  鸡蛋生活
 </p>
 
 <p align="center">

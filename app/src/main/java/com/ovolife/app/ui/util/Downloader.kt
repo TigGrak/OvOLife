@@ -3,7 +3,9 @@ package com.ovolife.app.ui.util
 import com.ovolife.app.templateApp
 import okhttp3.Request
 
-fun checkNewVersion(includePrerelease: Boolean = false): LatestVersionInfo {
+fun checkNewVersion(channel: Int = 0): LatestVersionInfo {
+    if (channel == 0) return LatestVersionInfo()
+    val includePrerelease = channel >= 2
     if (!isNetworkAvailable(templateApp)) return LatestVersionInfo()
     val url = if (includePrerelease) {
         "https://api.github.com/repos/TigGrak/OvOLife/releases?per_page=30"
@@ -50,3 +52,5 @@ private fun parseRelease(json: org.json.JSONObject): LatestVersionInfo? {
     }
     return null
 }
+
+

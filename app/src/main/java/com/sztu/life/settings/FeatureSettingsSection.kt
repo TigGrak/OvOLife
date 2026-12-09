@@ -5,6 +5,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -169,7 +175,11 @@ fun FeatureSettingsCardMiuix() {
                 ReminderScheduler.reschedule(context)
             },
         )
-        if (features.notificationsEnabled) {
+        AnimatedVisibility(
+            visible = features.notificationsEnabled,
+            enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(220)),
+            exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150)),
+        ) {
             OverlayDropdownPreference(
                 title = "提前提醒",
                 summary = "上课前多久发送通知",
@@ -331,7 +341,12 @@ fun FeatureSettingsColumnMaterial() {
                 )
             }
             add {
-                SegmentedDropdownItem(
+                AnimatedVisibility(
+                    visible = features.notificationsEnabled,
+                    enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(220)),
+                    exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150)),
+                ) {
+                    SegmentedDropdownItem(
                     icon = Icons.Rounded.NotificationsActive,
                     title = "提前提醒",
                     summary = "上课前多久发送通知",
@@ -342,6 +357,7 @@ fun FeatureSettingsColumnMaterial() {
                         ReminderScheduler.reschedule(context)
                     },
                 )
+                }
             }
             add {
                 SegmentedListItem(
@@ -527,6 +543,7 @@ private fun SemesterStartDialog(
     }
     }
 }
+
 
 
 

@@ -224,10 +224,10 @@ fun MainScreen(
     val uriHandler = LocalUriHandler.current
     var updateInfo by remember { mutableStateOf<LatestVersionInfo?>(null) }
     LaunchedEffect(Unit) {
-        if (SettingsRepositoryImpl().checkUpdate) {
-            val includePrerelease = SettingsRepositoryImpl().checkPrerelease
+        val channel = SettingsRepositoryImpl().updateChannel
+        if (channel != 0) {
             val info = withContext(Dispatchers.IO) {
-                runCatching { checkNewVersion(includePrerelease) }.getOrNull()
+                runCatching { checkNewVersion(channel) }.getOrNull()
             }
             if (info != null && info.versionCode > BuildConfig.VERSION_CODE) updateInfo = info
         }
@@ -436,6 +436,8 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
 
 
 
