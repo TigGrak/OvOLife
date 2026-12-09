@@ -112,8 +112,9 @@ fun SettingPagerMaterial(
                 content = listOf(
                     {
                         SegmentedSwitchItem(
-                            title = "检查更新",
-                            summary = "启动时检查 GitHub Releases",
+                            icon = Icons.Filled.Update,
+                            title = stringResource(id = R.string.settings_check_update),
+                            summary = stringResource(id = R.string.settings_check_update_summary),
                             checked = uiState.checkUpdate,
                             onCheckedChange = actions.onSetCheckUpdate,
                         )
@@ -171,6 +172,8 @@ private fun TopBar(
         scrollBehavior = scrollBehavior
     )
 }
+
+
 
 
 

@@ -132,12 +132,20 @@ fun SettingPagerMiuix(
 
                     Card(
                         modifier = Modifier
-                            .padding(vertical = 12.dp)
+                            .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
                         SwitchPreference(
-                            title = "检查更新",
-                            summary = "启动时检查 GitHub Releases",
+                            title = stringResource(id = R.string.settings_check_update),
+                            summary = stringResource(id = R.string.settings_check_update_summary),
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.Update,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = stringResource(id = R.string.settings_check_update),
+                                    tint = colorScheme.onBackground
+                                )
+                            },
                             checked = uiState.checkUpdate,
                             onCheckedChange = actions.onSetCheckUpdate,
                         )
@@ -145,7 +153,7 @@ fun SettingPagerMiuix(
 
                     Card(
                         modifier = Modifier
-                            .padding(vertical = 12.dp)
+                            .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
                         val about = stringResource(id = R.string.about)
@@ -187,6 +195,8 @@ fun SettingPagerMiuix(
         loadingDialog = loadingDialog,
     )
 }
+
+
 
 
 

@@ -9,20 +9,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TigGrak/OvOLife/releases"><img src="https://img.shields.io/github/v/release/TigGrak/OvOLife?label=Release&logo=github" alt="Release" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License" /></a>
-  <img src="https://img.shields.io/badge/Platform-Android%2031%2B-green.svg" alt="Platform" />
-  <img src="https://img.shields.io/badge/Kotlin-2.4-purple.svg" alt="Kotlin" />
-</p>
-
-<p align="center">
   <a href="https://github.com/TigGrak/OvOLife/releases">下载</a> ·
   <a href="#功能">功能</a> ·
   <a href="#构建">构建</a> ·
   <a href="#隐私">隐私</a>
 </p>
 
-OvOLife 提供课表、校园卡、课程提醒与桌面小组件，支持 Miuix 与 Material 3 Expressive 两套界面风格，并在启动时通过 GitHub Releases 检查更新。
+OvOLife 提供课表、校园卡、课程提醒与桌面小组件，支持 Miuix 与 Material 3 Expressive 两套界面风格。
 
 ## 功能
 
