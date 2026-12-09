@@ -16,6 +16,8 @@ import androidx.glance.currentState
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
+import androidx.glance.Button
+import androidx.glance.ButtonDefaults
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
@@ -54,8 +56,8 @@ class TodayTimetableWidget : GlanceAppWidget() {
         val preferences = FeaturePreferencesStore(context).values.value
         val timetable = TimetableStore(context).timetable.value
         provideContent {
-            val widgetState = currentState<androidx.datastore.preferences.core.Preferences>()
-            val showTomorrow = widgetState[SHOW_TOMORROW] ?: false
+            val showTomorrow = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
+                .getBoolean("show_tomorrow", false)
             val dayOffset = if (showTomorrow) 1 else 0
             GlanceTheme {
                 WidgetContent(
@@ -176,40 +178,27 @@ private fun WidgetContent(
                 modifier = GlanceModifier.defaultWeight()
                     .clickable(actionStartActivity<MainActivity>()),
             )
-            Box(
-                modifier = GlanceModifier
-                    .size(36.dp)
-                    .clickable(actionRunCallback<ToggleTomorrowAction>())
-                    .cornerRadius(18.dp)
-                    .background(colors.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    provider = ImageProvider(
-                        if (showTomorrow) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right,
-                    ),
-                    contentDescription = if (showTomorrow) "回到今天" else "查看明天",
-                    modifier = GlanceModifier.size(22.dp),
-                    colorFilter = ColorFilter.tint(colors.primary),
-                )
-            }
+            Button(
+                text = if (showTomorrow) "‹" else "›",
+                onClick = actionStartActivity<WidgetToggleActivity>(),
+                modifier = GlanceModifier.size(40.dp),
+                style = TextStyle(color = colors.primary, fontSize = 20.sp),
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = colors.primaryContainer,
+                    contentColor = colors.primary,
+                ),
+            )
             Spacer(GlanceModifier.width(4.dp))
-            Box(
-                modifier = GlanceModifier
-                    .size(36.dp)
-                    .clickable(actionRunCallback<OpenCampusAction>())
-                    .cornerRadius(18.dp)
-                    .background(colors.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    provider = ImageProvider(R.drawable.ic_qr_code),
-                    contentDescription = "校园码",
-                    modifier = GlanceModifier.size(22.dp),
-                    colorFilter = ColorFilter.tint(colors.primary),
-                )
-            }
-        }
+            Button(
+                text = "码",
+                onClick = actionStartActivity<WidgetCampusActivity>(),
+                modifier = GlanceModifier.size(40.dp),
+                style = TextStyle(color = colors.primary, fontSize = 13.sp),
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = colors.primaryContainer,
+                    contentColor = colors.primary,
+                ),
+            )        }
         Text(
             text = if (timetable.term.isBlank()) "OvOLife" else timetable.term,
             style = TextStyle(color = colors.onSurfaceVariant, fontSize = 10.sp),
@@ -294,6 +283,12 @@ private fun courseColor(course: Course): Color {
     )
     return palette[kotlin.math.abs(course.name.hashCode()) % palette.size]
 }
+
+
+
+
+
+
 
 
 
