@@ -9,8 +9,6 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.concurrent.thread
 
 class UpdateDownloadService : Service() {
@@ -41,11 +39,7 @@ class UpdateDownloadService : Service() {
         val target = UpdateDownloader.file(this)
         target.parentFile?.mkdirs()
         try {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.instanceFollowRedirects = true
-            conn.connectTimeout = 15000
-            conn.readTimeout = 30000
-            conn.setRequestProperty("User-Agent", "OvOLife")
+            val conn = openHttpConnection(url)
             conn.connect()
             if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
             val total = conn.contentLengthLong
@@ -162,4 +156,5 @@ private fun Context.ensureUpdateChannel() {
         )
     }
 }
+
 

@@ -1,7 +1,5 @@
 package com.ovolife.app.ui.util
 
-import java.net.HttpURLConnection
-import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -17,12 +15,9 @@ fun checkNewVersion(channel: Int = 0): LatestVersionInfo? {
         "https://api.github.com/repos/TigGrak/OvOLife/releases/latest"
     }
     return runCatching {
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val conn = openHttpConnection(url)
         conn.requestMethod = "GET"
         conn.setRequestProperty("Accept", "application/vnd.github+json")
-        conn.setRequestProperty("User-Agent", "OvOLife")
-        conn.connectTimeout = 10000
-        conn.readTimeout = 10000
         if (conn.responseCode != 200) return null
         val body = conn.inputStream.bufferedReader().use { it.readText() }
         if (channel >= 2) {
@@ -73,4 +68,5 @@ private fun compareVersion(a: String, b: String): Int {
     }
     return 0
 }
+
 

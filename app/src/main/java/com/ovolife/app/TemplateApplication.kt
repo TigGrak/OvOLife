@@ -49,6 +49,7 @@ class TemplateApplication : Application(), ViewModelStoreOwner {
         settings.enablePredictiveBack = true
         settings.enableFloatingBottomBar = true
         settings.enableFloatingBottomBarBlur = false
+        settings.updateChannel = 2
         meta.edit().putBoolean("first_run_defaults", true).apply()
     }
 
@@ -101,6 +102,7 @@ class TemplateApplication : Application(), ViewModelStoreOwner {
     override val viewModelStore: ViewModelStore
         get() = appViewModelStore
 }
+
 
 
 
