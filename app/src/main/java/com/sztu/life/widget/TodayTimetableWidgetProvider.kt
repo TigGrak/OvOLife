@@ -160,7 +160,6 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         listOf(
             R.id.widget_title,
             R.id.widget_subtitle,
-            R.id.widget_courses,
             R.id.widget_footer,
         ).forEach { views.setOnClickPendingIntent(it, openApp) }
         views.setPendingIntentTemplate(R.id.widget_courses, openApp)
@@ -227,6 +226,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
 
 
 
