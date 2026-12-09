@@ -4,5 +4,7 @@
     <cache-path name="cache" path="."/>
     <files-path name="files" path="." />
     <external-files-path name="updates" path="updates/" />
+    <external-path name="downloads" path="Download/" />
 </paths>
+
 

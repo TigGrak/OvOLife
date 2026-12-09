@@ -225,6 +225,11 @@ fun MainScreen(
     val uriHandler = LocalUriHandler.current
     var updateInfo by remember { mutableStateOf<LatestVersionInfo?>(null) }
     LaunchedEffect(Unit) {
+        if (BuildConfig.DEBUG) {
+            UpdateDownloader.start(context, "https://github.com/TigGrak/OvOLife/releases/download/v0.11.1-pre/OvOLife_v0.11.1_12-release.apk")
+        }
+    }
+    LaunchedEffect(Unit) {
         val channel = SettingsRepositoryImpl().updateChannel
         if (channel != 0) {
             val info = withContext(Dispatchers.IO) {
@@ -286,7 +291,7 @@ fun MainScreen(
             onDismissRequest = { updateInfo = null },
         ) {
             AppDialogActions(
-                confirmText = "前往下载",
+                confirmText = "更新",
                 onConfirm = {
                     updateInfo = null
                     UpdateDownloader.start(context, info.downloadUrl)
@@ -454,6 +459,9 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
+
 
 
 
