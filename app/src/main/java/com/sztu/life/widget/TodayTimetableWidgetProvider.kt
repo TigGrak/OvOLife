@@ -1,0 +1,213 @@
+package com.sztu.life.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.view.View
+import android.widget.RemoteViews
+import com.ovolife.app.R
+import com.ovolife.app.ui.MainActivity
+import com.sztu.life.timetable.data.FeaturePreferencesStore
+import com.sztu.life.timetable.data.TimetableStore
+import com.sztu.life.timetable.domain.WeekMath
+import com.sztu.life.timetable.model.Course
+import kotlin.math.abs
+import kotlinx.datetime.plus
+
+/**
+ * Classic RemoteViews widget. Native buttons + explicit PendingIntents are the
+ * only reliable combination across AOSP, MIUI and ColorOS.
+ */
+class TodayTimetableWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        ids.forEach { id -> manager.updateAppWidget(id, buildViews(context)) }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        when (intent.action) {
+            ACTION_TOGGLE -> {
+                val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
+                prefs.edit()
+                    .putBoolean("show_tomorrow", !prefs.getBoolean("show_tomorrow", false))
+                    .apply()
+                val manager = AppWidgetManager.getInstance(context)
+                val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
+                manager.getAppWidgetIds(component).forEach { id ->
+                    manager.updateAppWidget(id, buildViews(context))
+                }
+            }
+        }
+    }
+
+    private fun buildViews(context: Context): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_ovolife)
+        val night = (context.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val colors = if (night) Palette(
+            background = 0xFF1C1C1E.toInt(),
+            title = 0xFFFFFFFF.toInt(),
+            subtitle = 0xFFA8A8B0.toInt(),
+            accent = 0xFF7EA6FF.toInt(),
+            button = 0xFF2A2F3A.toInt(),
+        ) else Palette(
+            background = 0xFFFFFFFF.toInt(),
+            title = 0xFF1B1B1F.toInt(),
+            subtitle = 0xFF5A5A63.toInt(),
+            accent = 0xFF3B6FD4.toInt(),
+            button = 0xFFE8EEFF.toInt(),
+        )
+
+        views.setInt(R.id.widget_root, "setBackgroundColor", colors.background)
+        views.setTextColor(R.id.widget_title, colors.title)
+        views.setTextColor(R.id.widget_subtitle, colors.subtitle)
+        views.setTextColor(R.id.widget_footer, colors.subtitle)
+        views.setInt(R.id.widget_toggle, "setBackgroundColor", colors.button)
+        views.setInt(R.id.widget_qr, "setBackgroundColor", colors.button)
+        views.setInt(R.id.widget_toggle, "setColorFilter", colors.accent)
+        views.setInt(R.id.widget_qr, "setColorFilter", colors.accent)
+
+        val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
+        val showTomorrow = prefs.getBoolean("show_tomorrow", false)
+        val timetable = TimetableStore(context).timetable.value
+        val featurePrefs = FeaturePreferencesStore(context).values.value
+        val courses = coursesFor(timetable.courses, showTomorrow, featurePrefs.showWeekends, timetable.firstMonday)
+        views.setTextViewText(
+            R.id.widget_title,
+            if (showTomorrow) "明日课程" else "今日课程",
+        )
+        views.setTextViewText(
+            R.id.widget_subtitle,
+            timetable.term.ifBlank { "OvOLife" },
+        )
+        views.setImageViewResource(
+            R.id.widget_toggle,
+            if (showTomorrow) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right,
+        )
+
+        views.removeAllViews(R.id.widget_courses)
+        val nowMinutes = WeekMath.now().let { it.hour * 60 + it.minute }
+        var completed = 0
+        courses.forEach { course ->
+            val row = RemoteViews(context.packageName, R.layout.widget_course_item)
+            row.setTextViewText(R.id.course_name, course.name)
+            row.setTextViewText(
+                R.id.course_time,
+                "${WeekMath.period(course.startPeriod)?.start.orEmpty()} · ${course.room}",
+            )
+            row.setTextColor(R.id.course_name, colors.title)
+            row.setTextColor(R.id.course_time, colors.subtitle)
+            val end = WeekMath.period(course.endPeriod)?.end.orEmpty()
+            val done = !showTomorrow && end.isNotBlank() && nowMinutes >= toMinutes(end)
+            if (done) completed++
+            row.setInt(
+                R.id.course_bar,
+                "setBackgroundColor",
+                if (done) Color.GRAY else courseColor(course),
+            )
+            row.setViewVisibility(R.id.course_badge, if (done) View.VISIBLE else View.GONE)
+            views.addView(R.id.widget_courses, row)
+        }
+        if (courses.isEmpty()) {
+            val empty = RemoteViews(context.packageName, R.layout.widget_empty_item)
+            empty.setTextViewText(R.id.empty_text, "没有课程")
+            empty.setTextColor(R.id.empty_text, colors.subtitle)
+            views.addView(R.id.widget_courses, empty)
+        }
+        views.setTextViewText(
+            R.id.widget_footer,
+            if (showTomorrow) "明天 ${courses.size} 节课" else "还剩 ${courses.size - completed} 节",
+        )
+
+        views.setOnClickPendingIntent(
+            R.id.widget_toggle,
+            PendingIntent.getBroadcast(
+                context,
+                REQUEST_TOGGLE,
+                Intent(context, TodayTimetableWidgetProvider::class.java).setAction(ACTION_TOGGLE),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_qr,
+            PendingIntent.getActivity(
+                context,
+                REQUEST_CAMPUS,
+                Intent(context, MainActivity::class.java)
+                    .putExtra("page", 1)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_header,
+            PendingIntent.getActivity(
+                context,
+                REQUEST_OPEN,
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+        return views
+    }
+
+    private fun coursesFor(
+        all: List<Course>,
+        tomorrow: Boolean,
+        showWeekends: Boolean,
+        firstMonday: String,
+    ): List<Course> {
+        val target = WeekMath.today().plus(if (tomorrow) 1 else 0, kotlinx.datetime.DateTimeUnit.DAY)
+        val weekday = target.dayOfWeek.ordinal + 1
+        if (!showWeekends && weekday > 5) return emptyList()
+        val baseline = runCatching { kotlinx.datetime.LocalDate.parse(firstMonday) }.getOrNull()
+        val week = WeekMath.weekNumber(baseline, target)
+        return all.filter { it.weekday == weekday && (week < 1 || it.activeIn(week)) }
+            .sortedBy { it.startPeriod }
+            .take(5)
+    }
+
+    private fun toMinutes(value: String): Int {
+        val parts = value.split(":")
+        return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
+            (parts.getOrNull(1)?.toIntOrNull() ?: 0)
+    }
+
+    private fun courseColor(course: Course): Int {
+        val palette = intArrayOf(
+            0xFF3B82F6.toInt(),
+            0xFF10B981.toInt(),
+            0xFF8B5CF6.toInt(),
+            0xFFF59E0B.toInt(),
+            0xFFEC4899.toInt(),
+            0xFF06B6D4.toInt(),
+            0xFF84CC16.toInt(),
+            0xFFF97316.toInt(),
+        )
+        return palette[abs(course.name.hashCode()) % palette.size]
+    }
+
+    private data class Palette(
+        val background: Int,
+        val title: Int,
+        val subtitle: Int,
+        val accent: Int,
+        val button: Int,
+    )
+
+    companion object {
+        private const val ACTION_TOGGLE = "com.sztu.life.widget.TOGGLE_TOMORROW"
+        private const val REQUEST_TOGGLE = 100
+        private const val REQUEST_CAMPUS = 101
+        private const val REQUEST_OPEN = 102
+    }
+}
+

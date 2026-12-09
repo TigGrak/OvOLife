@@ -76,7 +76,7 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <receiver
-            android:name="com.sztu.life.widget.TodayTimetableWidgetReceiver"
+            android:name="com.sztu.life.widget.TodayTimetableWidgetProvider"
             android:exported="true"
             android:label="@string/widget_name">
             <intent-filter>
@@ -90,6 +90,7 @@
     </application>
 
 </manifest>
+
 
 
 
