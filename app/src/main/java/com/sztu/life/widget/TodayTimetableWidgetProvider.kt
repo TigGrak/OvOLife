@@ -27,6 +27,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { id -> manager.updateAppWidget(id, buildViews(context)) }
+        manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_courses)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -39,9 +40,9 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
                     .apply()
                 val manager = AppWidgetManager.getInstance(context)
                 val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
-                manager.getAppWidgetIds(component).forEach { id ->
-                    manager.updateAppWidget(id, buildViews(context))
-                }
+                val ids = manager.getAppWidgetIds(component)
+                ids.forEach { id -> manager.updateAppWidget(id, buildViews(context)) }
+                manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_courses)
             }
         }
     }
@@ -215,9 +216,11 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
-            manager.getAppWidgetIds(component).forEach { id ->
+            val ids = manager.getAppWidgetIds(component)
+            ids.forEach { id ->
                 manager.updateAppWidget(id, TodayTimetableWidgetProvider().buildViews(context))
             }
+            manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_courses)
         }
 
         private const val ACTION_TOGGLE = "com.sztu.life.widget.TOGGLE_TOMORROW"
@@ -226,6 +229,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
 
 
 
