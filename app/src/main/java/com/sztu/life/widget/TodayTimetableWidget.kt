@@ -159,7 +159,8 @@ private fun WidgetContent(
             .fillMaxSize()
             .background(colors.surface)
             .cornerRadius(20.dp)
-            .padding(12.dp),
+            .padding(12.dp)
+            .clickable(actionStartActivity<MainActivity>()),
     ) {
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
@@ -181,11 +182,11 @@ private fun WidgetContent(
                 ),
                 contentDescription = if (showTomorrow) "回到今天" else "查看明天",
                 modifier = GlanceModifier
-                    .size(30.dp)
-                    .cornerRadius(15.dp)
+                    .size(36.dp)
+                    .clickable(actionRunCallback<ToggleTomorrowAction>())
+                    .cornerRadius(18.dp)
                     .background(colors.primaryContainer)
-                    .padding(5.dp)
-                    .clickable(actionRunCallback<ToggleTomorrowAction>()),
+                    .padding(6.dp),
                 colorFilter = ColorFilter.tint(colors.primary),
             )
             Spacer(GlanceModifier.width(4.dp))
@@ -193,11 +194,11 @@ private fun WidgetContent(
                 provider = ImageProvider(R.drawable.ic_qr_code),
                 contentDescription = "校园码",
                 modifier = GlanceModifier
-                    .size(30.dp)
-                    .cornerRadius(15.dp)
+                    .size(36.dp)
+                    .clickable(actionRunCallback<OpenCampusAction>())
+                    .cornerRadius(18.dp)
                     .background(colors.primaryContainer)
-                    .padding(5.dp)
-                    .clickable(actionRunCallback<OpenCampusAction>()),
+                    .padding(6.dp),
                 colorFilter = ColorFilter.tint(colors.primary),
             )
         }
@@ -285,6 +286,8 @@ private fun courseColor(course: Course): Color {
     )
     return palette[kotlin.math.abs(course.name.hashCode()) % palette.size]
 }
+
+
 
 
 
