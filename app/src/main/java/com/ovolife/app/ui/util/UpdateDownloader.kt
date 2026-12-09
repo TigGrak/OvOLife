@@ -50,137 +50,14 @@ object UpdateDownloader {
             }
             return
         }
-        val target = file(context)
-        target.parentFile?.mkdirs()
-        if (target.exists()) target.delete()
-
-        val request = DownloadManager.Request(Uri.parse(url))
-            .setTitle("OvOLife 更新")
-            .setDescription("正在下载新版本…")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, FILE_NAME)
-            .setAllowedOverMetered(true)
-            .setAllowedOverRoaming(false)
-
-        val manager = context.getSystemService(DownloadManager::class.java)
-        val id = runCatching { manager.enqueue(request) }.getOrNull()
-        if (id == null) {
-            Toast.makeText(context, "下载启动失败", Toast.LENGTH_LONG).show()
-            return
-        }
-        context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE).edit().putLong("download_id", id).apply()
+        UpdateDownloadService.start(context, url)
         Toast.makeText(context, "已开始下载，可在通知栏查看进度", Toast.LENGTH_SHORT).show()
     }
-
-    private suspend fun poll(context: Context, manager: DownloadManager, id: Long) {
-        ensureChannel(context)
-        while (true) {
-            val (status, done, total) = query(manager, id)
-            when (status) {
-                DownloadManager.STATUS_SUCCESSFUL -> {
-                    notifyDone(context)
-                    install(context)
-                    return
-                }
-                DownloadManager.STATUS_FAILED -> {
-                    notifyFailed(context)
-                    return
-                }
-                else -> {
-                    val percent = if (total > 0) ((done * 100) / total).toInt() else 0
-                    notifyProgress(context, percent)
-                }
-            }
-            delay(600)
-        }
-    }
-
-    private fun query(manager: DownloadManager, id: Long): Triple<Int, Long, Long> {
-        manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
-            if (cursor != null && cursor.moveToFirst()) {
-                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                val done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                return Triple(status, done, total)
-            }
-        }
-        return Triple(DownloadManager.STATUS_PENDING, 0L, 0L)
-    }
-
-    private fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "应用更新", NotificationManager.IMPORTANCE_LOW),
-            )
-        }
-    }
-
-    private fun notifyProgress(context: Context, percent: Int) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("OvOLife 正在下载")
-            .setContentText("$percent%")
-            .setProgress(100, percent, false)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .build()
-        manager.notify(PROGRESS_ID, notification)
-    }
-
-    private fun notifyDone(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        manager.cancel(PROGRESS_ID)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("OvOLife 下载完成")
-            .setContentText("点击安装新版本")
-            .setAutoCancel(true)
-            .setContentIntent(installPendingIntent(context))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-        manager.notify(DONE_ID, notification)
-    }
-
-    private fun notifyFailed(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        manager.cancel(PROGRESS_ID)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_notify_error)
-            .setContentTitle("OvOLife 下载失败")
-            .setContentText("请检查网络后重试")
-            .setAutoCancel(true)
-            .build()
-        manager.notify(DONE_ID, notification)
-    }
-
-    private fun installPendingIntent(context: Context): PendingIntent {
-        val apk = file(context)
-        val uri = runCatching {
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
-        }.getOrNull() ?: Uri.EMPTY
-        val intent = installerIntent(uri)
-        return PendingIntent.getActivity(
-            context,
-            42,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
-
     fun file(context: Context): File =
-        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FILE_NAME)
+        File(context.cacheDir, "updates/$FILE_NAME")
 
     fun install(context: Context) {
         context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE).edit().putBoolean("pending_install", true).apply()
-        val manager = context.getSystemService(DownloadManager::class.java)
-        val id = context.getSharedPreferences("ovolife_update", Context.MODE_PRIVATE).getLong("download_id", -1L)
-        val downloadUri = if (id > 0) runCatching { manager.getUriForDownloadedFile(id) }.getOrNull() else null
-        if (downloadUri != null) {
-            installUri(context, downloadUri)
-            return
-        }
         val apk = file(context)
         if (!apk.exists() || apk.length() == 0L) {
             Toast.makeText(context, "安装包不存在，请重新下载", Toast.LENGTH_SHORT).show()
@@ -238,6 +115,7 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
         }
     }
 }
+
 
 
 

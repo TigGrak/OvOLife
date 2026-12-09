@@ -2,6 +2,9 @@ package com.ovolife.app.ui.util
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.ovolife.app.ui.LocalUiMode
+import com.ovolife.app.ui.UiMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
@@ -18,12 +21,21 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
     val text = rememberMarkdown(markdown)
-    Text(
-        text = text,
-        modifier = modifier,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    if (LocalUiMode.current == UiMode.Miuix) {
+        Text(
+            text = text,
+            modifier = modifier,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground,
+        )
+    } else {
+        Text(
+            text = text,
+            modifier = modifier,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable
@@ -101,3 +113,4 @@ private fun AnnotatedString.Builder.appendInline(line: String) {
         }
     }
 }
+
