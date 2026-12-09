@@ -18,8 +18,8 @@ class WidgetToggleActivity : Activity() {
         prefs.edit().putBoolean("show_tomorrow", next).apply()
         MainScope().launch {
             runCatching { TodayTimetableWidget().updateAll(this@WidgetToggleActivity) }
-            finish()
         }
+        finish()
     }
 }
 
@@ -35,3 +35,4 @@ class WidgetCampusActivity : Activity() {
         finish()
     }
 }
+
