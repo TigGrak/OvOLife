@@ -386,7 +386,7 @@ private fun ReadyCard(
             .verticalScroll(rememberScrollState())
             .then(
                 if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
-                    Modifier.overScrollVertical().scrollEndHaptic()
+                    Modifier.scrollEndHaptic().overScrollVertical()
                 } else {
                     Modifier
                 },
@@ -605,7 +605,7 @@ private fun ReadyCardMiuix(
             .verticalScroll(rememberScrollState())
             .then(
                 if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
-                    Modifier.overScrollVertical().scrollEndHaptic()
+                    Modifier.scrollEndHaptic().overScrollVertical()
                 } else {
                     Modifier
                 },
@@ -780,6 +780,7 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 
 
