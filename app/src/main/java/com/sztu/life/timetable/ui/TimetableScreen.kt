@@ -353,7 +353,7 @@ private fun WeekGrid(
                 val position = WeekMath.rowPositionFor(WeekMath.now())
                 if (position != null) {
                     val target = with(density) {
-                        (rowHeight * position - (viewport - bottomInset) / 2).toPx()
+                        (rowHeight * position - (viewport - bottomInset) / 2 + 80.dp).toPx()
                     }
                     val maxScroll = with(density) {
                         (rowHeight * periodCount + bottomInset + viewport / 2 - viewport).toPx()
@@ -681,6 +681,7 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
 
 
 
