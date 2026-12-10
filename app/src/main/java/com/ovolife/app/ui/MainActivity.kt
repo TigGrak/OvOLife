@@ -267,6 +267,13 @@ fun MainScreen(
     val navController = LocalNavigator.current
     val featureContext = androidx.compose.ui.platform.LocalContext.current
     val featureServices = templateApp.services
+    val pendingUpdate by featureServices.pendingUpdate.collectAsState()
+    LaunchedEffect(pendingUpdate) {
+        pendingUpdate?.let {
+            updateInfo = it
+            featureServices.pendingUpdate.value = null
+        }
+    }
     val updateTrigger by featureServices.updateCheckTrigger.collectAsState()
     LaunchedEffect(updateTrigger) {
         if (updateTrigger == 0) return@LaunchedEffect
@@ -518,6 +525,7 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
 
 
 

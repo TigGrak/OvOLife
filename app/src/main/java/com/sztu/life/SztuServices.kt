@@ -19,9 +19,11 @@ class SztuServices(
     val campusLoginTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     val timetableLoginTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     val updateCheckTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val pendingUpdate = kotlinx.coroutines.flow.MutableStateFlow<com.ovolife.app.ui.util.LatestVersionInfo?>(null)
     var campusStartupRefreshDone = false
     var updateCheckDone = false
 }
+
 
 
 
