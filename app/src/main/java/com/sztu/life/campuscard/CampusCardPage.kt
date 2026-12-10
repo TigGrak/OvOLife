@@ -3,6 +3,7 @@ package com.sztu.life.campuscard
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -399,7 +401,8 @@ private fun ReadyCard(
                         .fillMaxWidth(0.84f)
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White),
+                        .background(Color.White)
+                        .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (qr != null) {
@@ -411,22 +414,6 @@ private fun ReadyCard(
                         )
                     } else {
                         Text("暂未获取校园码", fontSize = 12.sp, color = colors.onSurfaceVariant)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.height(20.dp),
-                ) {
-                    if (data.refreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            color = colors.primary,
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("正在刷新…", fontSize = 11.sp, color = colors.onSurfaceVariant)
                     }
                 }
             }
@@ -619,7 +606,8 @@ private fun ReadyCardMiuix(
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(18.dp))
                         .background(Color.White)
-                        .padding(12.dp),
+                        .padding(12.dp)
+                        .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (qr != null) {
@@ -631,22 +619,6 @@ private fun ReadyCardMiuix(
                         )
                     } else {
                         Text("暂无校园码", fontSize = 12.sp, color = colorScheme.onBackgroundVariant)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.height(20.dp),
-                ) {
-                    if (data.refreshing) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            color = colorScheme.primary,
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("正在刷新…", fontSize = 11.sp, color = colorScheme.onBackgroundVariant)
                     }
                 }
             }
@@ -669,33 +641,75 @@ private fun CampusTopActions(
 ) {
     val colors = rememberPageColors()
     val ready = state as? CampusCardState.Ready
+    val isMiuix = LocalUiMode.current == UiMode.Miuix
+    val iconColor = if (isMiuix) {
+        top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackground
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
+
     AnimatedVisibility(
         visible = ready != null,
         enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.85f),
         exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.85f),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (ready?.data?.refreshing == true) {
+            androidx.compose.animation.AnimatedContent(
+                targetState = ready?.data?.refreshing == true,
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center,
+                transitionSpec = {
+                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)) +
+                        androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(150), initialScale = 0.8f)) togetherWith
+                        (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) +
+                            androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(120), targetScale = 0.8f)) using
+                        androidx.compose.animation.SizeTransform(clip = false)
+                },
+                label = "campus-refresh",
+            ) { loading ->
                 Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = colors.primary,
-                        strokeWidth = 2.dp,
-                    )
+                    if (loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = iconColor,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        com.sztu.life.ui.KitTopBarIconButton(
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = "刷新",
+                            onClick = { session.refreshData() },
+                            modifier = Modifier.size(48.dp),
+                        )
+                    }
                 }
-            } else {
-                com.sztu.life.ui.KitTopBarIconButton(
-                    icon = Icons.Rounded.Refresh,
-                    contentDescription = "刷新",
-                    onClick = { session.refreshData() },
-                )
             }
             com.sztu.life.ui.KitTopBarIconButton(
                 icon = Icons.Rounded.Logout,
                 contentDescription = "退出登录",
-                onClick = { controller.logout() },
+                onClick = { showLogoutConfirm = true },
             )
         }
     }
+
+    AppDialog(
+        show = showLogoutConfirm,
+        title = "退出校园卡登录",
+        summary = "退出后需要重新输入学号和验证码",
+        onDismissRequest = { showLogoutConfirm = false },
+    ) {
+        AppDialogActions(
+            confirmText = "退出登录",
+            onConfirm = {
+                showLogoutConfirm = false
+                controller.logout()
+            },
+            dismissText = "取消",
+            onDismiss = { showLogoutConfirm = false },
+        )
+    }
 }
+
+
 
