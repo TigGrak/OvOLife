@@ -620,16 +620,17 @@ private fun ReadyCardMiuix(
 ) {
     val qr by rememberQrImage(data.qrImageBase64)
     val colorScheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+    val scrollState = rememberScrollState()
     Column(
         modifier = modifier
             .then(
                 if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
-                    Modifier.scrollEndHaptic().overScrollVertical()
+                    Modifier.scrollEdgeHaptic(scrollState)
                 } else {
                     Modifier
                 },
             )
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(top = contentTopPadding + 12.dp, bottom = contentBottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -800,6 +801,7 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 
 
