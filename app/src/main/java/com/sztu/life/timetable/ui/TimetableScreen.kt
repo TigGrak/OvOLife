@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -54,6 +56,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -124,10 +127,14 @@ fun TimetableContent(
 
     val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
     val headerBackdrop = com.ovolife.app.ui.util.rememberBlurBackdrop(enableBlur)
+    val useHeaderBlur = headerBackdrop != null && LocalUiMode.current == UiMode.Miuix
     val isMaterial = LocalUiMode.current == UiMode.Material
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val weekdayHeight = if (isMaterial) 38.dp else 42.dp
     val headerHeight = statusTop + 58.dp + 4.dp + weekdayHeight
+    var measuredHeaderPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val headerInset = if (measuredHeaderPx > 0) with(density) { measuredHeaderPx.toDp() } else headerHeight
 
     Box(
         modifier = modifier
@@ -141,7 +148,7 @@ fun TimetableContent(
             HorizontalPager(
                 state = weekPagerState,
                 modifier = Modifier.fillMaxSize()
-                    .then(if (headerBackdrop != null) Modifier.layerBackdrop(headerBackdrop) else Modifier),
+                    .then(if (useHeaderBlur) Modifier.layerBackdrop(headerBackdrop!!) else Modifier),
                 beyondViewportPageCount = 1,
             ) { page ->
                 val pageWeek = page + 1
@@ -156,7 +163,7 @@ fun TimetableContent(
                     onCourseClick = { selectedCourse = it },
                     modifier = Modifier.fillMaxSize(),
                     bottomInset = if (LocalEnableFloatingBottomBar.current) contentBottomPadding else 0.dp,
-                    topInset = headerHeight,
+                    topInset = headerInset,
                 )
             }
         }
@@ -165,9 +172,9 @@ fun TimetableContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(headerHeight)
+                    .onGloballyPositioned { measuredHeaderPx = it.size.height }
                     .then(
-                        if (headerBackdrop != null) Modifier
+                        if (useHeaderBlur) Modifier
                         else Modifier.background(colors.pageBackground),
                     ),
             ) {
@@ -200,7 +207,7 @@ fun TimetableContent(
                 }
             }
         }
-        if (headerBackdrop != null) {
+        if (useHeaderBlur) {
             com.ovolife.app.ui.util.BlurredBar(headerBackdrop) { overlayHeader() }
         } else {
             overlayHeader()
@@ -248,7 +255,20 @@ private fun TimetableHeader(
     onWeekClick: () -> Unit,
     onRefresh: () -> Unit,
     onJumpToCurrentWeek: () -> Unit,
-) {
+) {    if (LocalUiMode.current == UiMode.Material) {
+        MaterialTimetableHeader(
+            week = week,
+            rangeLabel = rangeLabel,
+            colors = colors,
+            isCurrentWeek = isCurrentWeek,
+            hasTimetable = hasTimetable,
+            refreshing = refreshing,
+            onWeekClick = onWeekClick,
+            onRefresh = onRefresh,
+            onJumpToCurrentWeek = onJumpToCurrentWeek,
+        )
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -798,4 +818,81 @@ private fun WeekdayHeader(
 
 
 
+
+
+
+
+
+@Composable
+private fun MaterialTimetableHeader(
+    week: Int,
+    rangeLabel: String,
+    colors: PageColors,
+    isCurrentWeek: Boolean,
+    hasTimetable: Boolean,
+    refreshing: Boolean,
+    onWeekClick: () -> Unit,
+    onRefresh: () -> Unit,
+    onJumpToCurrentWeek: () -> Unit,
+) {
+    androidx.compose.material3.TopAppBar(
+        title = {
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(enabled = hasTimetable, onClick = onWeekClick)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = if (hasTimetable) "$week 周" else "课表",
+                    fontSize = 22.sp,
+                    lineHeight = 26.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onBackground,
+                )
+                if (hasTimetable) {
+                    Text(
+                        text = rangeLabel,
+                        fontSize = 11.sp,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        actions = {
+            if (!isCurrentWeek) {
+                com.sztu.life.ui.KitTopBarIconButton(
+                    icon = Icons.Rounded.MyLocation,
+                    contentDescription = "回到本周",
+                    onClick = onJumpToCurrentWeek,
+                )
+            }
+            if (hasTimetable) {
+                if (refreshing) {
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = colors.primary,
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                } else {
+                    com.sztu.life.ui.KitTopBarIconButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "刷新课表",
+                        onClick = onRefresh,
+                    )
+                }
+            }
+        },
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.pageBackground,
+            scrolledContainerColor = colors.pageBackground,
+        ),
+        windowInsets = WindowInsets.statusBars.only(
+            androidx.compose.foundation.layout.WindowInsetsSides.Top +
+                androidx.compose.foundation.layout.WindowInsetsSides.Horizontal,
+        ),
+    )
+}
 
