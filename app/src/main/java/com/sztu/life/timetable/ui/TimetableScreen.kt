@@ -422,21 +422,19 @@ private fun WeekGrid(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(
-                                text = "%02d:00".format(hour),
-                                fontSize = 7.sp,
-                                lineHeight = 9.sp,
-                                color = colors.onSurfaceVariant,
-                            )
                             val period = WeekMath.periods.firstOrNull {
                                 periodTimeStartMinutes(it) in hour * 60 until (hour + 1) * 60
                             }
                             if (period != null) {
+                                Text("${period.index}", fontSize = 9.sp, lineHeight = 11.sp, color = colors.onSurfaceVariant)
+                                Text(period.start, fontSize = 7.sp, lineHeight = 9.sp, color = colors.onSurfaceVariant)
+                                Text(period.end, fontSize = 6.sp, lineHeight = 7.sp, color = colors.onSurfaceVariant.copy(alpha = 0.65f))
+                            } else {
                                 Text(
-                                    text = "${period.index} · ${period.start}",
-                                    fontSize = 6.sp,
-                                    lineHeight = 7.sp,
-                                    color = colors.onSurfaceVariant.copy(alpha = 0.7f),
+                                    text = "%02d:00".format(hour),
+                                    fontSize = 7.sp,
+                                    lineHeight = 9.sp,
+                                    color = colors.onSurfaceVariant.copy(alpha = 0.65f),
                                 )
                             }
                         }
@@ -938,4 +936,5 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
 
