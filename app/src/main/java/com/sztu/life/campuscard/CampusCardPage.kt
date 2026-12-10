@@ -107,7 +107,14 @@ private fun CampusCardMiuix(
     contentBottomPadding: Dp,
     contentTopPadding: Dp = 0.dp,
 ) {
-    val state by controller.state.collectAsState()
+    val rawState by controller.state.collectAsState()
+    val debugReady = (androidx.compose.ui.platform.LocalContext.current as? android.app.Activity)
+        ?.intent?.getBooleanExtra("debug_campus_ready", false) == true
+    val state = if (debugReady) {
+        CampusCardState.Ready(CampusCardData(balance = "¥ 128.00", qrImageBase64 = ""))
+    } else {
+        rawState
+    }
     val colors = rememberPageColors()
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
@@ -137,15 +144,28 @@ private fun CampusCardMiuix(
             modifier = (if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
         ) {
-            CampusCardBody(
-                state = state,
-                controller = controller,
-                session = session,
-                loginTrigger = loginTrigger,
-                modifier = Modifier,
-                contentBottomPadding = contentBottomPadding + 16.dp,
-                contentTopPadding = innerPadding.calculateTopPadding(),
-            )
+            val baseHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+            val loggingHaptic = remember(baseHaptic) {
+                object : androidx.compose.ui.hapticfeedback.HapticFeedback {
+                    override fun performHapticFeedback(hapticFeedbackType: androidx.compose.ui.hapticfeedback.HapticFeedbackType) {
+                        android.util.Log.d("HapticTest", "campus haptic fired")
+                        baseHaptic.performHapticFeedback(hapticFeedbackType)
+                    }
+                }
+            }
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalHapticFeedback provides loggingHaptic,
+            ) {
+                CampusCardBody(
+                    state = state,
+                    controller = controller,
+                    session = session,
+                    loginTrigger = loginTrigger,
+                    modifier = Modifier,
+                    contentBottomPadding = contentBottomPadding + if (debugReady) 900.dp else 16.dp,
+                    contentTopPadding = innerPadding.calculateTopPadding(),
+                )
+            }
         }
     }
 }
@@ -780,6 +800,7 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 
 
