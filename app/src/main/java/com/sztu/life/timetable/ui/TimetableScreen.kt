@@ -354,23 +354,23 @@ private fun WeekGrid(
 ) {
     val isMaterial = LocalUiMode.current == UiMode.Material
     val days = if (showWeekends) (1..7).toList() else (1..5).toList()
-    val periodCount = WeekMath.periods.size
+    val hourCount = 24
     Box(modifier = modifier) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
         ) {
             val viewport = maxHeight
-            val rowHeight = 70.dp
+            val hourHeight = 54.dp
             val density = androidx.compose.ui.platform.LocalDensity.current
-            LaunchedEffect(viewport, periodCount) {
+            LaunchedEffect(viewport, hourCount) {
                 if (com.ovolife.app.templateApp.services.timetableAutoCentered) return@LaunchedEffect
-                val position = WeekMath.rowPositionFor(WeekMath.now())
+                val position = (WeekMath.now().hour * 60 + WeekMath.now().minute) / 60f
                 if (position != null) {
                     val target = with(density) {
-                        (topInset + rowHeight * position - (viewport - bottomInset) / 2).toPx()
+                        (topInset + hourHeight * position - (viewport - bottomInset) / 2).toPx()
                     }
                     val maxScroll = with(density) {
-                        (topInset + rowHeight * periodCount + bottomInset - viewport).toPx()
+                        (topInset + hourHeight * hourCount + bottomInset - viewport).toPx()
                     }
                     gridScroll.animateScrollTo(
                         target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)),
@@ -381,7 +381,7 @@ private fun WeekGrid(
             }
             Box(modifier = Modifier.fillMaxSize().verticalScroll(gridScroll)) {
                 BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().height(topInset + rowHeight * periodCount + bottomInset),
+                    modifier = Modifier.fillMaxWidth().height(topInset + hourHeight * hourCount + bottomInset),
                 ) {
                     val columnWidth = (maxWidth - 30.dp) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
@@ -392,14 +392,15 @@ private fun WeekGrid(
                     nowTime = WeekMath.now()
                 }
             }
-            val timePosition = WeekMath.rowPositionFor(nowTime)
+            val nowMinutes = nowTime.hour * 60 + nowTime.minute
+            val timePosition = nowMinutes / 60f
             val selectedIndex = days.indexOf(selectedDay)
             if (selectedIndex >= 0 && selectedIndex != todayIndex) {
                 Box(
                     modifier = Modifier
                         .offset(x = 30.dp + columnWidth * selectedIndex, y = topInset)
                         .width(columnWidth)
-                        .height(rowHeight * periodCount)
+                        .height(hourHeight * hourCount)
                         .background(colors.primary.copy(alpha = 0.06f)),
                 )
             }
@@ -408,22 +409,36 @@ private fun WeekGrid(
                     modifier = Modifier
                         .offset(x = 30.dp + columnWidth * todayIndex, y = topInset)
                         .width(columnWidth)
-                        .height(rowHeight * periodCount)
+                        .height(hourHeight * hourCount)
                         .background(colors.primary.copy(alpha = 0.12f)),
                 )
             }
             Column(modifier = Modifier.fillMaxSize()) {
                 Spacer(Modifier.height(topInset))
-                WeekMath.periods.forEach { period ->
-                    Row(modifier = Modifier.fillMaxWidth().height(rowHeight)) {
+                repeat(hourCount) { hour ->
+                    Row(modifier = Modifier.fillMaxWidth().height(hourHeight)) {
                         Column(
                             modifier = Modifier.width(30.dp).fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text("${period.index}", fontSize = 9.sp, lineHeight = 11.sp, color = colors.onSurfaceVariant)
-                            Text(period.start, fontSize = 7.sp, lineHeight = 9.sp, color = colors.onSurfaceVariant)
-                            Text(period.end, fontSize = 6.sp, lineHeight = 7.sp, color = colors.onSurfaceVariant.copy(alpha = 0.65f))
+                            Text(
+                                text = "%02d:00".format(hour),
+                                fontSize = 7.sp,
+                                lineHeight = 9.sp,
+                                color = colors.onSurfaceVariant,
+                            )
+                            val period = WeekMath.periods.firstOrNull {
+                                periodTimeStartMinutes(it) in hour * 60 until (hour + 1) * 60
+                            }
+                            if (period != null) {
+                                Text(
+                                    text = "${period.index} · ${period.start}",
+                                    fontSize = 6.sp,
+                                    lineHeight = 7.sp,
+                                    color = colors.onSurfaceVariant.copy(alpha = 0.7f),
+                                )
+                            }
                         }
                         days.forEach { _ ->
                             Box(
@@ -446,14 +461,12 @@ private fun WeekGrid(
                         modifier = Modifier
                             .offset(
                                 x = 30.dp + (maxWidth - 30.dp) / days.size * dayIndex + 1.dp,
-                                y = topInset + rowHeight * WeekMath.rowOf(course.startPeriod) + 1.dp,
+                                y = topInset + hourHeight * (periodStartMinutes(course) / 60f) + 1.dp,
                             )
                             .width((maxWidth - 30.dp) / days.size - 2.dp)
                             .height(
-                                rowHeight * (
-                                    (WeekMath.rowOf(course.endPeriod) - WeekMath.rowOf(course.startPeriod) + 1)
-                                        .coerceAtLeast(1)
-                                    ) - 2.dp,
+                                (hourHeight * ((periodEndMinutes(course) - periodStartMinutes(course)) / 60f))
+                                    .coerceAtLeast(24.dp) - 2.dp,
                             )
                             .padding(1.dp)
                             .clip(RoundedCornerShape(if (isMaterial) 12.dp else 8.dp))
@@ -511,7 +524,7 @@ private fun WeekGrid(
                 }
 
             if (timePosition != null && timePosition >= 0f && todayIndex >= 0) {
-                val lineY = rowHeight * timePosition
+                val lineY = hourHeight * timePosition
                 Box(
                     modifier = Modifier
                         .offset(x = 30.dp + columnWidth * todayIndex, y = topInset + lineY)
@@ -907,4 +920,22 @@ private fun MaterialTimetableHeader(
 
 
 
+
+
+
+private fun periodStartMinutes(course: Course): Int =
+    WeekMath.period(course.startPeriod)?.start?.let(::timeToMinutes) ?: 0
+
+private fun periodEndMinutes(course: Course): Int =
+    WeekMath.period(course.endPeriod)?.end?.let(::timeToMinutes)
+        ?: (periodStartMinutes(course) + 45)
+
+private fun periodTimeStartMinutes(period: com.sztu.life.timetable.domain.PeriodTime): Int =
+    timeToMinutes(period.start)
+
+private fun timeToMinutes(value: String): Int {
+    val parts = value.split(":")
+    return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
+        (parts.getOrNull(1)?.toIntOrNull() ?: 0)
+}
 
