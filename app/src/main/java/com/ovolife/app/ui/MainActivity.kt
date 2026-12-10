@@ -348,6 +348,7 @@ fun MainScreen(
             summary = null,
             onDismissRequest = { featureServices.pendingTimetableChanges.value = null },
         ) {
+            val pageColors = com.sztu.life.ui.rememberPageColors()
             androidx.compose.foundation.layout.Box(
                 modifier = androidx.compose.ui.Modifier
                     .fillMaxWidth()
@@ -357,7 +358,11 @@ fun MainScreen(
                     )
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()),
             ) {
-                Text(text = summaryText, fontSize = 13.sp)
+                Text(
+                    text = summaryText,
+                    fontSize = 13.sp,
+                    color = pageColors.onSurfaceVariant,
+                )
             }
             AppDialogActions(
                 confirmText = "知道了",
@@ -564,6 +569,8 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
 
 
 
