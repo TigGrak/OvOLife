@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,7 +43,8 @@ import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButton as MaterialThemeButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -320,20 +322,40 @@ private fun TimetableHeader(
             )
         }
         if (hasTimetable) {
-            if (refreshing) {
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = colors.primary,
-                        strokeWidth = 2.dp,
-                    )
-                }
+            val isMiuix = LocalUiMode.current == UiMode.Miuix
+            val refreshColor = if (isMiuix) {
+                top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackground
             } else {
-                com.sztu.life.ui.KitTopBarIconButton(
-                    icon = Icons.Rounded.Refresh,
-                    contentDescription = "刷新课表",
-                    onClick = onRefresh,
-                )
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            androidx.compose.animation.AnimatedContent(
+                targetState = refreshing,
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center,
+                transitionSpec = {
+                    (fadeIn(androidx.compose.animation.core.tween(150)) +
+                        scaleIn(androidx.compose.animation.core.tween(150), initialScale = 0.8f)) togetherWith
+                        (fadeOut(androidx.compose.animation.core.tween(120)) +
+                            scaleOut(androidx.compose.animation.core.tween(120), targetScale = 0.8f)) using
+                        androidx.compose.animation.SizeTransform(clip = false)
+                },
+                label = "timetable-refresh",
+            ) { loading ->
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    if (loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = refreshColor,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        com.sztu.life.ui.KitTopBarIconButton(
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = "刷新课表",
+                            onClick = onRefresh,
+                        )
+                    }
+                }
             }
         }
     }
@@ -946,6 +968,8 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
+
 
 
 
