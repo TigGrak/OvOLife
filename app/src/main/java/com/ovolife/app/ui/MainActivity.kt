@@ -2,10 +2,13 @@ package com.ovolife.app.ui
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -16,6 +19,9 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -54,6 +60,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigationevent.NavigationEventInfo
@@ -117,6 +124,14 @@ class MainActivity : ComponentActivity() {
         if (updatePrefs.getBoolean("pending_install", false)) {
             updatePrefs.edit().putBoolean("pending_install", false).apply()
             com.ovolife.app.ui.util.UpdateDownloader.install(this)
+        }
+        val pendingUrl = updatePrefs.getString("pending_download_url", null)
+        val pendingAt = updatePrefs.getLong("pending_download_time", 0L)
+        if (!pendingUrl.isNullOrBlank() && System.currentTimeMillis() - pendingAt < 5 * 60_000L &&
+            packageManager.canRequestPackageInstalls()
+        ) {
+            updatePrefs.edit().remove("pending_download_url").remove("pending_download_time").apply()
+            com.ovolife.app.ui.util.UpdateDownloader.start(this, pendingUrl)
         }
     }
 
@@ -230,6 +245,9 @@ fun MainScreen(
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     var updateInfo by remember { mutableStateOf<LatestVersionInfo?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
     LaunchedEffect(Unit) {
         if (BuildConfig.DEBUG) {
             UpdateDownloader.start(context, "https://github.com/TigGrak/OvOLife/releases/download/v0.11.1-pre/OvOLife_v0.11.1_12-release.apk")
@@ -304,13 +322,28 @@ fun MainScreen(
             summary = null,
             onDismissRequest = { updateInfo = null },
         ) {
-            com.ovolife.app.ui.util.MarkdownText(
-                markdown = info.changelog.ifBlank { "有新的版本可用" },
-            )
+            androidx.compose.foundation.layout.Box(
+                modifier = androidx.compose.ui.Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            ) {
+                com.ovolife.app.ui.util.MarkdownText(
+                    markdown = info.changelog.ifBlank { "有新的版本可用" },
+                )
+            }
             AppDialogActions(
                 confirmText = "更新",
                 onConfirm = {
                     updateInfo = null
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(
+                            context,
+                            android.Manifest.permission.POST_NOTIFICATIONS,
+                        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
                     UpdateDownloader.start(context, info.downloadUrl)
                 },
                 dismissText = "稍后",
@@ -476,6 +509,9 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
+
 
 
 

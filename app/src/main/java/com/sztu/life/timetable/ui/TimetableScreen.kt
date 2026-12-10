@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -340,8 +342,22 @@ private fun WeekGrid(
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) {
-            val rowHeight = maxHeight / periodCount
-            val columnWidth = (maxWidth - 30.dp) / days.size
+            val viewport = maxHeight
+            val rowHeight = 70.dp
+            val gridScroll = rememberScrollState()
+            LaunchedEffect(Unit) {
+                val position = WeekMath.rowPositionFor(WeekMath.now())
+                if (position != null) {
+                    val target = (rowHeight * position - viewport / 2).value
+                        .coerceIn(0f, (rowHeight * periodCount).value - viewport.value)
+                    gridScroll.scrollTo(target.toInt().coerceAtLeast(0))
+                }
+            }
+            Box(modifier = Modifier.fillMaxSize().verticalScroll(gridScroll)) {
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth().height(rowHeight * periodCount),
+                ) {
+                    val columnWidth = (maxWidth - 30.dp) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
             var nowTime by remember { mutableStateOf(WeekMath.now()) }
             LaunchedEffect(Unit) {
@@ -380,6 +396,7 @@ private fun WeekGrid(
                         ) {
                             Text("${period.index}", fontSize = 9.sp, lineHeight = 11.sp, color = colors.onSurfaceVariant)
                             Text(period.start, fontSize = 7.sp, lineHeight = 9.sp, color = colors.onSurfaceVariant)
+                            Text(period.end, fontSize = 6.sp, lineHeight = 7.sp, color = colors.onSurfaceVariant.copy(alpha = 0.65f))
                         }
                         days.forEach { _ ->
                             Box(
@@ -497,6 +514,8 @@ private fun WeekGrid(
                     )
                 }
             }            }
+                }
+            }
         }
     }
 }
@@ -653,6 +672,7 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
 
 
 

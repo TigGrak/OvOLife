@@ -84,6 +84,11 @@ class SettingsViewModel(
                 checkPrerelease = channel == 2,
             )
         }
+        if (channel != 0) {
+            runCatching {
+                com.ovolife.app.templateApp.services.updateCheckTrigger.value += 1
+            }
+        }
     }
 
     fun setUiMode(mode: String) {
