@@ -113,7 +113,7 @@ private fun CampusCardMiuix(
     val barColor = if (backdrop != null) Color.Transparent else colors.pageBackground
 
     MiuixScaffold(
-        modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
+        modifier = Modifier.fillMaxSize(),
         containerColor = colors.pageBackground,
         contentWindowInsets = WindowInsets.systemBars
             .add(WindowInsets.displayCutout)
@@ -161,7 +161,7 @@ private fun CampusCardMaterial(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
+        modifier = Modifier.fillMaxSize(),
         containerColor = colors.pageBackground,
         contentWindowInsets = WindowInsets.safeDrawing.only(
             WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
@@ -236,13 +236,13 @@ private fun CampusCardBody(
                     showLoginDialog = true
                     session.startLogin()
                 },
-                modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
+                modifier = Modifier.fillMaxSize(),
             )
             CampusCardState.Loading -> {
                 LoggedOutCard(
                     colors = colors,
                     onLogin = { showLoginDialog = true },
-                    modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
+                    modifier = Modifier.fillMaxSize(),
                     title = "正在登录校园卡",
                     subtitle = "请稍候…",
                 )
@@ -264,7 +264,7 @@ private fun CampusCardBody(
                 LoggedOutCard(
                     colors = colors,
                     onLogin = { showLoginDialog = true },
-                    modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
+                    modifier = Modifier.fillMaxSize(),
                     title = "需要登录校园卡",
                     subtitle = state.message ?: "请输入学号、密码与验证码",
                 )
@@ -311,7 +311,7 @@ private fun CampusCardBody(
                 message = state.message,
                 colors = colors,
                 onRetry = { session.startLogin() },
-                modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -647,7 +647,7 @@ private fun ReadyCardMiuix(
                         Image(
                             bitmap = qrBitmap,
                             contentDescription = "校园码",
-                            modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
+                            modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit,
                         )
                     } else {
@@ -764,6 +764,7 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 
 
