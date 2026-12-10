@@ -161,7 +161,7 @@ fun TimetableContent(
                     onSelectDay = { selectedDay = it },
                     onCourseClick = { selectedCourse = it },
                     modifier = Modifier.fillMaxSize(),
-                    bottomInset = 0.dp,
+                    bottomInset = if (LocalEnableFloatingBottomBar.current) 96.dp else 0.dp,
                 )
             }
         }
@@ -359,14 +359,14 @@ private fun WeekGrid(
                         (rowHeight * position - viewport / 2).toPx()
                     }
                     val maxScroll = with(density) {
-                        (rowHeight * periodCount - viewport).toPx()
+                        (rowHeight * periodCount + bottomInset - viewport).toPx()
                     }
                     gridScroll.scrollTo(target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)))
                 }
             }
             Box(modifier = Modifier.fillMaxSize().verticalScroll(gridScroll)) {
                 BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().height(rowHeight * periodCount),
+                    modifier = Modifier.fillMaxWidth().height(rowHeight * periodCount + bottomInset),
                 ) {
                     val columnWidth = (maxWidth - 30.dp) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
@@ -683,6 +683,7 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
 
 
 

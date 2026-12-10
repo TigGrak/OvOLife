@@ -14,17 +14,22 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.FlexibleBottomAppBar
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.ovolife.app.ui.util.BlurredBar
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.ovolife.app.R
 import com.ovolife.app.ui.LocalMainPagerState
 
 @Composable
-fun BottomBarMaterial() {
+fun BottomBarMaterial(blurBackdrop: LayerBackdrop?, modifier: Modifier = Modifier) {
     val mainPagerState = LocalMainPagerState.current
 
     val items = listOf(
@@ -64,4 +69,6 @@ fun BottomBarMaterial() {
         }
     }
 }
+
+
 

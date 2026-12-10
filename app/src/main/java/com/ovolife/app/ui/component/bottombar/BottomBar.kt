@@ -97,7 +97,7 @@ fun BottomBar(
 ) {
     when (LocalUiMode.current) {
         UiMode.Miuix -> BottomBarMiuix(blurBackdrop, backdrop, modifier)
-        UiMode.Material -> BottomBarMaterial()
+        UiMode.Material -> BottomBarMaterial(blurBackdrop, modifier)
     }
 }
 
@@ -110,4 +110,5 @@ fun SideRail(
         UiMode.Material -> NavigationRailMaterial(modifier)
     }
 }
+
 
