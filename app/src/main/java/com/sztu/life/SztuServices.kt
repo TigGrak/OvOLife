@@ -22,7 +22,9 @@ class SztuServices(
     val pendingUpdate = kotlinx.coroutines.flow.MutableStateFlow<com.ovolife.app.ui.util.LatestVersionInfo?>(null)
     var campusStartupRefreshDone = false
     var updateCheckDone = false
+    var timetableAutoCentered = false
 }
+
 
 
 

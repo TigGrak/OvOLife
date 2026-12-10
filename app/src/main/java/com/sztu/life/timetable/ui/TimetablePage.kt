@@ -64,11 +64,18 @@ private fun TimetableHost(
     services: SztuServices,
     loginTrigger: Int,
     contentBottomPadding: Dp,
-) {
+    ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val timetable by services.timetableStore.timetable.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(timetable.revision) {
+        if (timetable.revision > 0) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(context, services) }
+            }
+        }
+    }
     val preferences by services.featurePreferences.values.collectAsState()
     val colors = rememberPageColors()
-    val context = LocalContext.current
     val activity = context as? ComponentActivity
     val scope = rememberCoroutineScope()
     var showImport by remember { mutableStateOf(false) }
@@ -252,6 +259,9 @@ private fun EmptyTimetablePage(
         }
     }
 }
+
+
+
 
 
 

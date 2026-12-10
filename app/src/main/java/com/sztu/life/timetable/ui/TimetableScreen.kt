@@ -362,9 +362,8 @@ private fun WeekGrid(
             val viewport = maxHeight
             val rowHeight = 70.dp
             val density = androidx.compose.ui.platform.LocalDensity.current
-            var didCenter by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             LaunchedEffect(viewport, periodCount) {
-                if (didCenter) return@LaunchedEffect
+                if (com.ovolife.app.templateApp.services.timetableAutoCentered) return@LaunchedEffect
                 val position = WeekMath.rowPositionFor(WeekMath.now())
                 if (position != null) {
                     val target = with(density) {
@@ -377,7 +376,7 @@ private fun WeekGrid(
                         target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)),
                         animationSpec = androidx.compose.animation.core.tween(durationMillis = 550),
                     )
-                    didCenter = true
+                    com.ovolife.app.templateApp.services.timetableAutoCentered = true
                 }
             }
             Box(modifier = Modifier.fillMaxSize().verticalScroll(gridScroll)) {
@@ -903,6 +902,7 @@ private fun MaterialTimetableHeader(
         ),
     )
 }
+
 
 
 
