@@ -387,7 +387,7 @@ private fun WeekGrid(
                     .verticalScroll(gridScroll)
                     .then(
                         if (isMaterial) Modifier
-                        else Modifier.scrollEndHaptic().overScrollVertical(),
+                        else Modifier.overScrollVertical().scrollEndHaptic(),
                     ),
             ) {
                 BoxWithConstraints(
@@ -946,6 +946,7 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
 
 
 

@@ -62,7 +62,13 @@ object SztuExamImporter {
         """.trimIndent()
         view.evaluateJavascript(js) { result ->
             val raw = runCatching { JSONTokener(result).nextValue() as? String }.getOrNull()
-            callback(parse(raw.orEmpty(), firstMonday))
+            val parsed = parse(raw.orEmpty(), firstMonday)
+            android.util.Log.d(
+                "ExamImport",
+                "rows=" + runCatching { JSONArray(raw.orEmpty()).length() }.getOrDefault(0) +
+                    " courses=" + parsed.size,
+            )
+            callback(parsed)
         }
     }
 
@@ -151,4 +157,5 @@ object SztuExamImporter {
             (parts.getOrNull(1)?.toIntOrNull() ?: 0)
     }
 }
+
 
