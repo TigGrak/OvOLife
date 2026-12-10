@@ -380,7 +380,7 @@ private fun WeekGrid(
                     modifier = Modifier
                         .offset(x = 30.dp + columnWidth * selectedIndex, y = 0.dp)
                         .width(columnWidth)
-                        .fillMaxHeight()
+                        .height(rowHeight * periodCount)
                         .background(colors.primary.copy(alpha = 0.06f)),
                 )
             }
@@ -389,7 +389,7 @@ private fun WeekGrid(
                     modifier = Modifier
                         .offset(x = 30.dp + columnWidth * todayIndex, y = 0.dp)
                         .width(columnWidth)
-                        .fillMaxHeight()
+                        .height(rowHeight * periodCount)
                         .background(colors.primary.copy(alpha = 0.12f)),
                 )
             }
@@ -679,6 +679,7 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
 
 
 
