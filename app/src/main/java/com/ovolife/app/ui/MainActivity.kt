@@ -378,11 +378,19 @@ fun MainScreen(
                     )
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()),
             ) {
-                Text(
-                    text = summaryText,
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onBackground,
-                )
+                if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
+                    Text(
+                        text = summaryText,
+                        style = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.body2,
+                        color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackground,
+                    )
+                } else {
+                    Text(
+                        text = summaryText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             AppDialogActions(
                 confirmText = "知道了",
