@@ -45,6 +45,7 @@ class AutoImportRunner(
     private val timeout = Runnable { fail("自动登录超时，可能需要短信或扫码验证") }
 
     fun start() {
+        android.util.Log.d("AutoImport", "start")
         val view = createWebView()
         webView = view
         activity.addContentView(view, ViewGroup.LayoutParams(1, 1))
@@ -65,8 +66,12 @@ class AutoImportRunner(
         webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
+                android.util.Log.d("AutoImport", "page: $url")
                 when {
-                    url.contains("authcenter") || url.contains("Logon.do") -> tryLogin(view)
+                    url.contains("authcenter") || url.contains("Logon.do") -> {
+                        android.util.Log.d("AutoImport", "login page: $url")
+                        tryLogin(view)
+                    }
                     url.contains("xsMain.htmlx") -> {
                         if (!navigating) {
                             navigating = true
@@ -74,6 +79,7 @@ class AutoImportRunner(
                         }
                     }
                     url.contains("xskb_list.do") -> {
+                        android.util.Log.d("AutoImport", "timetable page")
                         if (!extracting) view.postDelayed({ capture(view) }, 1_200)
                     }
                     url.contains("xsksap_list") || url.contains("xsksap_query") -> {
@@ -169,6 +175,7 @@ class AutoImportRunner(
                     com.sztu.life.timetable.data.FeaturePreferencesStore(activity)
                         .values.value.semesterStart
                 }
+                extracting = false
                 view.loadUrl(EXAM_URL + "?xnxqid=" + android.net.Uri.encode(semester))
             }.onFailure { error ->
                 fail("课表解析失败：${error.message ?: "页面结构可能已变化"}")
@@ -177,6 +184,7 @@ class AutoImportRunner(
     }
 
     private fun captureExams(view: WebView) {
+        android.util.Log.d("AutoImport", "captureExams")
         view.evaluateJavascript(EXAM_EXTRACT_JS) { result ->
             val raw = runCatching { JSONTokener(result).nextValue() as? String }.getOrNull().orEmpty()
             val baseline = com.sztu.life.timetable.data.FeaturePreferencesStore(activity)
@@ -212,6 +220,7 @@ class AutoImportRunner(
     }
 
     private fun fail(message: String) {
+        android.util.Log.d("AutoImport", "fail: $message")
         if (finished) return
         finished = true
         finish()
@@ -258,6 +267,8 @@ class AutoImportRunner(
         """.trimIndent()
     }
 }
+
+
 
 
 
