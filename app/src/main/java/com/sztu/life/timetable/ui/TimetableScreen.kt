@@ -125,7 +125,7 @@ fun TimetableContent(
             .padding(horizontal = 12.dp)
             .padding(
                 bottom = contentBottomPadding +
-                    if (LocalEnableFloatingBottomBar.current) 16.dp else 0.dp,
+                    if (LocalEnableFloatingBottomBar.current) 0.dp else 0.dp,
             ),
     ) {
         TimetableHeader(
@@ -683,6 +683,7 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
 
 
 
