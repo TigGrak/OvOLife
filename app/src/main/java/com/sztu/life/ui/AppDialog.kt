@@ -45,7 +45,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -134,25 +136,59 @@ fun AppTextField(
 ) {
     if (password) {
         var visible by remember { mutableStateOf(false) }
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            label = { Text(label) },
-            enabled = enabled,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
-            visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = {
-                IconButton(onClick = { visible = !visible }) {
-                    Icon(
-                        imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = if (visible) "隐藏密码" else "显示密码",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        if (LocalUiMode.current == UiMode.Miuix) {
+            var textValue by remember { mutableStateOf(TextFieldValue(value)) }
+            LaunchedEffect(value) {
+                if (textValue.text != value) {
+                    textValue = TextFieldValue(value, selection = TextRange(value.length))
                 }
-            },
-        )
+            }
+            top.yukonga.miuix.kmp.basic.TextField(
+                value = textValue,
+                onValueChange = {
+                    textValue = it
+                    onValueChange(it.text)
+                },
+                label = label,
+                useLabelAsPlaceholder = true,
+                enabled = enabled,
+                modifier = Modifier
+                    .then(modifier)
+                    .padding(vertical = 4.dp),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { visible = !visible }) {
+                        Icon(
+                            imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = if (visible) "隐藏密码" else "显示密码",
+                            tint = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackgroundVariant,
+                        )
+                    }
+                },
+            )
+        } else {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                label = { Text(label) },
+                enabled = enabled,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+                visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { visible = !visible }) {
+                        Icon(
+                            imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = if (visible) "隐藏密码" else "显示密码",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+            )
+        }
         return
     }
     when (LocalUiMode.current) {
@@ -286,6 +322,10 @@ private object PasswordMask : OutputTransformation {
         replace(0, length, "•".repeat(length))
     }
 }
+
+
+
+
 
 
 
