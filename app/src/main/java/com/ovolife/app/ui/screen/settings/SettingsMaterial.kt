@@ -155,12 +155,16 @@ fun SettingPagerMaterial(
                         SegmentedListItem(
                             onClick = {
                                 runCatching {
-                                    context.startActivity(
-                                        android.content.Intent(
-                                            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                            android.net.Uri.parse("package:${context.packageName}"),
-                                        ),
-                                    )
+                                    context.startActivity(permissionManager.ignoreBatteryOptimizationIntent())
+                                }.onFailure {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(
+                                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                android.net.Uri.parse("package:${context.packageName}"),
+                                            ),
+                                        )
+                                    }
                                 }
                             },
                             headlineContent = { Text("忽略电池优化") },
@@ -229,6 +233,7 @@ private fun TopBar(
         scrollBehavior = scrollBehavior
     )
 }
+
 
 
 

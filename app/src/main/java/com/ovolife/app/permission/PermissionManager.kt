@@ -48,6 +48,16 @@ class PermissionManager(context: Context) {
     fun batteryWhitelistIntent(): Intent =
         Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
 
+    fun ignoreBatteryOptimizationIntent(): Intent {
+        val power = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return if (power.isIgnoringBatteryOptimizations(appContext.packageName)) {
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        } else {
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                .setData("package:${appContext.packageName}".toUri())
+        }
+    }
+
     fun overlaySettingsIntent(): Intent =
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply {
             data = "package:${appContext.packageName}".toUri()
@@ -70,4 +80,5 @@ class PermissionManager(context: Context) {
     private fun hasPermission(permission: String): Boolean =
         ContextCompat.checkSelfPermission(appContext, permission) == PermissionChecker.PERMISSION_GRANTED
 }
+
 

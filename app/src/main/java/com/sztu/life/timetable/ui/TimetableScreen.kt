@@ -428,24 +428,39 @@ private fun WeekGrid(
                             .clickable { onCourseClick(course) }
                             .padding(4.dp),
                     ) {
-                        Column {
-                            Text(
-                                text = course.name,
-                                fontSize = 10.sp,
-                                lineHeight = 13.sp,
-                                fontWeight = if (isMaterial) FontWeight.Medium else FontWeight.SemiBold,
-                                color = colors.onBackground,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (course.room.isNotBlank()) {
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val lineHeightDp = 13.dp
+                            val roomLineHeightDp = 11.dp
+                            val gap = 4.dp
+                            val available = (maxHeight - 6.dp).coerceAtLeast(lineHeightDp)
+                            val roomLines = if (course.room.isNotBlank()) {
+                                ((available * 0.32f) / roomLineHeightDp).toInt().coerceIn(1, 4)
+                            } else {
+                                0
+                            }
+                            val nameLines = (
+                                (available - roomLineHeightDp * roomLines - gap) / lineHeightDp
+                                ).toInt().coerceIn(2, 12)
+                            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                                 Text(
-                                    text = course.room,
-                                    fontSize = 8.sp,
-                                    color = colors.onSurfaceVariant,
-                                    maxLines = 1,
+                                    text = course.name,
+                                    fontSize = 10.sp,
+                                    lineHeight = 13.sp,
+                                    fontWeight = if (isMaterial) FontWeight.Medium else FontWeight.SemiBold,
+                                    color = colors.onBackground,
+                                    maxLines = nameLines,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                if (course.room.isNotBlank()) {
+                                    Text(
+                                        text = course.room,
+                                        fontSize = 8.sp,
+                                        lineHeight = 11.sp,
+                                        color = colors.onSurfaceVariant,
+                                        maxLines = roomLines,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
@@ -638,6 +653,8 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
+
 
 
 

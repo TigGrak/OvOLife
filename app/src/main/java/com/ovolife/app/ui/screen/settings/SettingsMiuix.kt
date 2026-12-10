@@ -198,7 +198,16 @@ fun SettingPagerMiuix(
                             },
                             onClick = {
                                 runCatching {
-                                    miuixContext.startActivity(permissionManager.batteryWhitelistIntent())
+                                    miuixContext.startActivity(permissionManager.ignoreBatteryOptimizationIntent())
+                                }.onFailure {
+                                    runCatching {
+                                        miuixContext.startActivity(
+                                            android.content.Intent(
+                                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                android.net.Uri.parse("package:${miuixContext.packageName}"),
+                                            ),
+                                        )
+                                    }
                                 }
                             },
                         )
@@ -248,6 +257,7 @@ fun SettingPagerMiuix(
         loadingDialog = loadingDialog,
     )
 }
+
 
 
 
