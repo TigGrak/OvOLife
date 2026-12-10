@@ -132,6 +132,29 @@ fun AppTextField(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    if (password) {
+        var visible by remember { mutableStateOf(false) }
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label) },
+            enabled = enabled,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+            visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { visible = !visible }) {
+                    Icon(
+                        imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = if (visible) "隐藏密码" else "显示密码",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+        )
+        return
+    }
     when (LocalUiMode.current) {
         UiMode.Miuix -> {
             val state = rememberTextFieldState(value)
