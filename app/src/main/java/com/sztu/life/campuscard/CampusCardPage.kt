@@ -155,6 +155,9 @@ private fun CampusCardMaterial(
     val state by controller.state.collectAsState()
     val colors = rememberPageColors()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
+    val backdrop = com.ovolife.app.ui.util.rememberBlurBackdrop(enableBlur)
+    val barColor = if (backdrop != null) androidx.compose.ui.graphics.Color.Transparent else colors.pageBackground
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -163,11 +166,12 @@ private fun CampusCardMaterial(
             WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
         ),
         topBar = {
+            com.ovolife.app.ui.util.BlurredBar(backdrop) {
             LargeFlexibleTopAppBar(
                 title = { Text("校园卡") },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.pageBackground,
-                    scrolledContainerColor = colors.pageBackground,
+                    containerColor = barColor,
+                    scrolledContainerColor = barColor,
                 ),
                 windowInsets = WindowInsets.safeDrawing.only(
                     WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
@@ -177,9 +181,13 @@ private fun CampusCardMaterial(
                     CampusTopActions(state, session, controller)
                 },
             )
+            }
         },
     ) { innerPadding ->
-        Box(modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)) {
+        Box(
+            modifier = (if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+        ) {
             CampusCardBody(
                 state = state,
                 controller = controller,
@@ -221,7 +229,7 @@ private fun CampusCardBody(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp)
-            .padding(bottom = contentBottomPadding + 24.dp),
+
     ) {
         when (state) {
             CampusCardState.LoggedOut -> LoggedOutCard(
@@ -285,6 +293,7 @@ private fun CampusCardBody(
                         onRefresh = { session.refreshData() },
                         onLogout = { showLogoutConfirm = true },
                         modifier = Modifier.fillMaxSize(),
+                        contentBottomPadding = contentBottomPadding,
                     )
                 } else {
                     ReadyCard(
@@ -293,6 +302,7 @@ private fun CampusCardBody(
                         onRefresh = { session.refreshData() },
                         onLogout = { showLogoutConfirm = true },
                         modifier = Modifier.fillMaxSize(),
+                        contentBottomPadding = contentBottomPadding,
                     )
                 }
             }
@@ -365,10 +375,13 @@ private fun ReadyCard(
     onRefresh: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    contentBottomPadding: Dp = 16.dp,
 ) {
     val qr by rememberQrImage(data.qrImageBase64)
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = contentBottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
@@ -573,11 +586,14 @@ private fun ReadyCardMiuix(
     onRefresh: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    contentBottomPadding: Dp = 16.dp,
 ) {
     val qr by rememberQrImage(data.qrImageBase64)
     val colorScheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = contentBottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         top.yukonga.miuix.kmp.basic.Card(modifier = Modifier.fillMaxWidth()) {
@@ -748,6 +764,8 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
+
 
 
 
