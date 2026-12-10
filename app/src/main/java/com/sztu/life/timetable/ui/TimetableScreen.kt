@@ -132,6 +132,7 @@ fun TimetableContent(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val weekdayHeight = if (isMaterial) 38.dp else 42.dp
     val headerHeight = statusTop + 58.dp + 4.dp + weekdayHeight
+    val sharedGridScroll = rememberScrollState()
     var measuredHeaderPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val headerInset = if (measuredHeaderPx > 0) with(density) { measuredHeaderPx.toDp() } else headerHeight
@@ -164,6 +165,7 @@ fun TimetableContent(
                     modifier = Modifier.fillMaxSize(),
                     bottomInset = if (LocalEnableFloatingBottomBar.current) contentBottomPadding else 0.dp,
                     topInset = headerInset,
+                    gridScroll = sharedGridScroll,
                 )
             }
         }
@@ -348,6 +350,7 @@ private fun WeekGrid(
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
     topInset: Dp = 0.dp,
+    gridScroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
 ) {
     val isMaterial = LocalUiMode.current == UiMode.Material
     val days = if (showWeekends) (1..7).toList() else (1..5).toList()
@@ -358,7 +361,6 @@ private fun WeekGrid(
         ) {
             val viewport = maxHeight
             val rowHeight = 70.dp
-            val gridScroll = rememberScrollState()
             val density = androidx.compose.ui.platform.LocalDensity.current
             var didCenter by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             LaunchedEffect(viewport, periodCount) {
@@ -901,6 +903,7 @@ private fun MaterialTimetableHeader(
         ),
     )
 }
+
 
 
 

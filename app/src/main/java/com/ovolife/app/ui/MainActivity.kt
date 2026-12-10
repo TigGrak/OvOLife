@@ -256,12 +256,6 @@ fun MainScreen(
     LaunchedEffect(Unit) {
         if (templateApp.services.updateCheckDone) return@LaunchedEffect
         templateApp.services.updateCheckDone = true
-        val autoPrefs = context.getSharedPreferences("ovolife_update", android.content.Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        if (now - autoPrefs.getLong("last_auto_check", 0L) < 6 * 60 * 60 * 1000L) {
-            return@LaunchedEffect
-        }
-        autoPrefs.edit().putLong("last_auto_check", now).apply()
         val channel = SettingsRepositoryImpl().updateChannel
         if (channel != 0) {
             val info = withContext(Dispatchers.IO) {

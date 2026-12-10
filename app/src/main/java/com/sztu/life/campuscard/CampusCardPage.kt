@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -128,7 +129,10 @@ private fun CampusCardMiuix(
             }
         },
     ) { innerPadding ->
-        Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+        Box(
+            modifier = (if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+        ) {
             CampusCardBody(
                 state = state,
                 controller = controller,
@@ -175,14 +179,16 @@ private fun CampusCardMaterial(
             )
         },
     ) { innerPadding ->
-        CampusCardBody(
-            state = state,
-            controller = controller,
-            session = session,
-            loginTrigger = loginTrigger,
-            modifier = Modifier.padding(innerPadding),
-            contentBottomPadding = contentBottomPadding + 16.dp,
-        )
+        Box(modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)) {
+            CampusCardBody(
+                state = state,
+                controller = controller,
+                session = session,
+                loginTrigger = loginTrigger,
+                modifier = Modifier.padding(innerPadding),
+                contentBottomPadding = contentBottomPadding + 16.dp,
+            )
+        }
     }
 }
 
@@ -742,6 +748,7 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 
 
