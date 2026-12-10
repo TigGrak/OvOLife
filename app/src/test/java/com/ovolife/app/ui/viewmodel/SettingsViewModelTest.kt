@@ -102,6 +102,8 @@ private class MemorySettingsRepository : SettingsRepository {
     private val defaults = SettingsUiState()
     override var uiMode = defaults.uiMode
     override var checkUpdate = defaults.checkUpdate
+    override var updateChannel = defaults.updateChannel
+    override var checkPrerelease = false
     override var themeMode = defaults.themeMode
     override var miuixMonet = defaults.miuixMonet
     override var keyColor = defaults.keyColor
@@ -116,4 +118,5 @@ private class MemorySettingsRepository : SettingsRepository {
     override var navigationRailExpanded = false
     override var pageScale = defaults.pageScale
 }
+
 

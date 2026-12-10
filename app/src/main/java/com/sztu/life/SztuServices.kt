@@ -20,10 +20,12 @@ class SztuServices(
     val timetableLoginTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     val updateCheckTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     val pendingUpdate = kotlinx.coroutines.flow.MutableStateFlow<com.ovolife.app.ui.util.LatestVersionInfo?>(null)
+    val pendingTimetableChanges = kotlinx.coroutines.flow.MutableStateFlow<com.sztu.life.timetable.data.TimetableChanges?>(null)
     var campusStartupRefreshDone = false
     var updateCheckDone = false
     var timetableAutoCentered = false
 }
+
 
 
 

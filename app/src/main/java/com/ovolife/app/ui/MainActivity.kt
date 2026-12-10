@@ -30,6 +30,7 @@ import androidx.compose.foundation.pager.PagerDefaults.flingBehavior
 import androidx.compose.foundation.pager.PagerDefaults.pageNestedScrollConnection
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -61,6 +62,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigationevent.NavigationEventInfo
@@ -270,6 +272,7 @@ fun MainScreen(
     val featureContext = androidx.compose.ui.platform.LocalContext.current
     val featureServices = templateApp.services
     val pendingUpdate by featureServices.pendingUpdate.collectAsState()
+    val pendingTimetableChanges by featureServices.pendingTimetableChanges.collectAsState()
     LaunchedEffect(pendingUpdate) {
         pendingUpdate?.let {
             updateInfo = it
@@ -330,6 +333,30 @@ fun MainScreen(
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
     val useNavigationRail = useNavigationRail(enableFloatingBottomBar)
+    pendingTimetableChanges?.let { changes ->
+        val summaryText = buildString {
+            if (changes.added.isNotEmpty()) appendLine("新增课程：${changes.added.joinToString("、")}")
+            if (changes.removed.isNotEmpty()) appendLine("移除课程：${changes.removed.joinToString("、")}")
+            if (changes.roomChanged.isNotEmpty()) appendLine("教室变更：${changes.roomChanged.joinToString("、")}")
+            if (changes.timeChanged.isNotEmpty()) appendLine("时间变更：${changes.timeChanged.joinToString("、")}")
+            if (changes.examAdded.isNotEmpty()) appendLine("新增考试：${changes.examAdded.joinToString("、")}")
+            if (changes.examRemoved.isNotEmpty()) appendLine("移除考试：${changes.examRemoved.joinToString("、")}")
+        }.trim()
+        AppDialog(
+            show = true,
+            title = "课表已更新",
+            summary = null,
+            onDismissRequest = { featureServices.pendingTimetableChanges.value = null },
+        ) {
+            Text(text = summaryText, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            AppDialogActions(
+                confirmText = "知道了",
+                onConfirm = { featureServices.pendingTimetableChanges.value = null },
+                dismissText = "关闭",
+                onDismiss = { featureServices.pendingTimetableChanges.value = null },
+            )
+        }
+    }
     updateInfo?.let { info ->
         AppDialog(
             show = true,
@@ -527,6 +554,8 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
 
 
 

@@ -1,0 +1,88 @@
+package com.sztu.life.timetable.data
+
+import com.sztu.life.timetable.model.Course
+import com.sztu.life.timetable.model.Timetable
+import com.sztu.life.timetable.model.WeekRange
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TimetableDiffTest {
+
+    private fun course(
+        name: String,
+        room: String = "C-101",
+        weekday: Int = 1,
+        start: Int = 1,
+        end: Int = 2,
+        note: String = "",
+    ) = Course(
+        id = "$name-$weekday-$start",
+        name = name,
+        teacher = "",
+        room = room,
+        weekday = weekday,
+        startPeriod = start,
+        endPeriod = end,
+        weeks = listOf(WeekRange(1, 20)),
+        colorIndex = 0,
+        note = note,
+    )
+
+    private fun timetable(vararg courses: Course, revision: Int = 1) =
+        Timetable(courses = courses.toList(), revision = revision)
+
+    @Test
+    fun noChangesWhenIdentical() {
+        val old = timetable(course("高数"))
+        val new = timetable(course("高数"), revision = 2)
+        assertFalse(TimetableDiff.compute(old, new).hasAny)
+    }
+
+    @Test
+    fun detectsRoomAndTimeChanges() {
+        val old = timetable(course("高数"), course("英语"))
+        val new = timetable(
+            course("高数", room = "C-202"),
+            course("英语", weekday = 2),
+            revision = 2,
+        )
+        val diff = TimetableDiff.compute(old, new)
+        assertEquals(listOf("高数"), diff.roomChanged)
+        assertEquals(listOf("英语"), diff.timeChanged)
+    }
+
+    @Test
+    fun detectsExamAdded() {
+        val old = timetable(course("高数"))
+        val new = timetable(
+            course("高数"),
+            course("[考试]高数", note = "考试", weekday = 5),
+            revision = 2,
+        )
+        val diff = TimetableDiff.compute(old, new)
+        assertEquals(listOf("高数"), diff.examAdded)
+        assertTrue(diff.added.isEmpty())
+    }
+
+    @Test
+    fun detectsExamRemoved() {
+        val old = timetable(
+            course("高数"),
+            course("[考试]高数", note = "考试", weekday = 5),
+        )
+        val new = timetable(course("高数"), revision = 2)
+        val diff = TimetableDiff.compute(old, new)
+        assertEquals(listOf("高数"), diff.examRemoved)
+    }
+
+    @Test
+    fun detectsAddedAndRemovedCourses() {
+        val old = timetable(course("高数"))
+        val new = timetable(course("大物"), revision = 2)
+        val diff = TimetableDiff.compute(old, new)
+        assertEquals(listOf("大物"), diff.added)
+        assertEquals(listOf("高数"), diff.removed)
+    }
+}

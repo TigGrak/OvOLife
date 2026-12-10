@@ -23,12 +23,19 @@ class TimetableStore(context: Context) {
     val timetable: StateFlow<Timetable> = _timetable.asStateFlow()
 
     fun save(value: Timetable) {
+        val before = _timetable.value
         val stamped = normalizeTerm(value).copy(
             revision = value.revision + 1,
             updatedAt = System.currentTimeMillis(),
         )
         prefs.edit().putString(KEY_TIMETABLE, json.encodeToString(Timetable.serializer(), stamped)).apply()
         _timetable.value = stamped
+        val changes = runCatching { TimetableDiff.compute(before, stamped) }.getOrDefault(TimetableChanges())
+        if (changes.hasAny) {
+            runCatching {
+                com.ovolife.app.templateApp.services.pendingTimetableChanges.value = changes
+            }
+        }
         com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext)
     }
 
@@ -65,5 +72,6 @@ class TimetableStore(context: Context) {
         const val KEY_TIMETABLE = "snapshot"
     }
 }
+
 
 
