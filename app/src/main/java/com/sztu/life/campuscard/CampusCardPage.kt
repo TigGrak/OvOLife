@@ -382,7 +382,7 @@ private fun ReadyCard(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(top = contentTopPadding, bottom = contentBottomPadding + 24.dp),
+            .padding(top = contentTopPadding + 12.dp, bottom = contentBottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
@@ -594,7 +594,7 @@ private fun ReadyCardMiuix(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(top = contentTopPadding, bottom = contentBottomPadding + 24.dp),
+            .padding(top = contentTopPadding + 12.dp, bottom = contentBottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         top.yukonga.miuix.kmp.basic.Card(modifier = Modifier.fillMaxWidth()) {
@@ -765,6 +765,7 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 
 
