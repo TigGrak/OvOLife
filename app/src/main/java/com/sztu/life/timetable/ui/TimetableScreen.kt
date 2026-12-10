@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBar
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
 import com.sztu.life.timetable.data.FeaturePreferences
@@ -157,6 +158,7 @@ fun TimetableContent(
                     onSelectDay = { selectedDay = it },
                     onCourseClick = { selectedCourse = it },
                     modifier = Modifier.fillMaxSize(),
+                    bottomInset = if (LocalEnableFloatingBottomBar.current) 88.dp else 0.dp,
                 )
             }
         }
@@ -278,6 +280,7 @@ private fun WeekGrid(
     onSelectDay: (Int) -> Unit,
     onCourseClick: (Course) -> Unit,
     modifier: Modifier = Modifier,
+    bottomInset: Dp = 0.dp,
 ) {
     val isMaterial = LocalUiMode.current == UiMode.Material
     val days = if (showWeekends) (1..7).toList() else (1..5).toList()
@@ -345,17 +348,23 @@ private fun WeekGrid(
             val viewport = maxHeight
             val rowHeight = 70.dp
             val gridScroll = rememberScrollState()
-            LaunchedEffect(Unit) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            LaunchedEffect(viewport, periodCount) {
                 val position = WeekMath.rowPositionFor(WeekMath.now())
                 if (position != null) {
-                    val target = (rowHeight * position - viewport / 2).value
-                        .coerceIn(0f, (rowHeight * periodCount).value - viewport.value)
-                    gridScroll.scrollTo(target.toInt().coerceAtLeast(0))
+                    val target = with(density) {
+                        (rowHeight * position - (viewport - bottomInset) / 2).toPx()
+                    }
+                    val maxScroll = with(density) {
+                        (rowHeight * periodCount + bottomInset + viewport / 2 - viewport).toPx()
+                    }
+                    gridScroll.scrollTo(target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)))
                 }
             }
             Box(modifier = Modifier.fillMaxSize().verticalScroll(gridScroll)) {
                 BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().height(rowHeight * periodCount),
+                    modifier = Modifier.fillMaxWidth()
+                        .height(rowHeight * periodCount + bottomInset + viewport / 2),
                 ) {
                     val columnWidth = (maxWidth - 30.dp) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
@@ -672,6 +681,12 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
+
+
+
+
+
 
 
 
