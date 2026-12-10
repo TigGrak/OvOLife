@@ -89,6 +89,7 @@ fun CampusCardPager(
     controller: CampusCardController,
     loginTrigger: Int,
     contentBottomPadding: Dp,
+    contentTopPadding: Dp = 0.dp,
 ) {
     when (LocalUiMode.current) {
         UiMode.Material -> CampusCardMaterial(session, controller, loginTrigger, contentBottomPadding)
@@ -102,6 +103,7 @@ private fun CampusCardMiuix(
     controller: CampusCardController,
     loginTrigger: Int,
     contentBottomPadding: Dp,
+    contentTopPadding: Dp = 0.dp,
 ) {
     val state by controller.state.collectAsState()
     val colors = rememberPageColors()
@@ -111,7 +113,7 @@ private fun CampusCardMiuix(
     val barColor = if (backdrop != null) Color.Transparent else colors.pageBackground
 
     MiuixScaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
         containerColor = colors.pageBackground,
         contentWindowInsets = WindowInsets.systemBars
             .add(WindowInsets.displayCutout)
@@ -138,8 +140,9 @@ private fun CampusCardMiuix(
                 controller = controller,
                 session = session,
                 loginTrigger = loginTrigger,
-                modifier = Modifier.padding(innerPadding),
+                modifier = Modifier,
                 contentBottomPadding = contentBottomPadding + 16.dp,
+                contentTopPadding = innerPadding.calculateTopPadding(),
             )
         }
     }
@@ -151,13 +154,14 @@ private fun CampusCardMaterial(
     controller: CampusCardController,
     loginTrigger: Int,
     contentBottomPadding: Dp,
+    contentTopPadding: Dp = 0.dp,
 ) {
     val state by controller.state.collectAsState()
     val colors = rememberPageColors()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
         containerColor = colors.pageBackground,
         contentWindowInsets = WindowInsets.safeDrawing.only(
             WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
@@ -185,8 +189,9 @@ private fun CampusCardMaterial(
                 controller = controller,
                 session = session,
                 loginTrigger = loginTrigger,
-                modifier = Modifier.padding(innerPadding),
+                modifier = Modifier,
                 contentBottomPadding = contentBottomPadding + 16.dp,
+                contentTopPadding = innerPadding.calculateTopPadding(),
             )
         }
     }
@@ -200,6 +205,7 @@ private fun CampusCardBody(
     loginTrigger: Int,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 16.dp,
+    contentTopPadding: Dp = 0.dp,
 ) {
     val colors = rememberPageColors()
     var showLoginDialog by remember { mutableStateOf(false) }
@@ -230,13 +236,13 @@ private fun CampusCardBody(
                     showLoginDialog = true
                     session.startLogin()
                 },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
             )
             CampusCardState.Loading -> {
                 LoggedOutCard(
                     colors = colors,
                     onLogin = { showLoginDialog = true },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
                     title = "正在登录校园卡",
                     subtitle = "请稍候…",
                 )
@@ -258,7 +264,7 @@ private fun CampusCardBody(
                 LoggedOutCard(
                     colors = colors,
                     onLogin = { showLoginDialog = true },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
                     title = "需要登录校园卡",
                     subtitle = state.message ?: "请输入学号、密码与验证码",
                 )
@@ -286,6 +292,7 @@ private fun CampusCardBody(
                         onLogout = { showLogoutConfirm = true },
                         modifier = Modifier.fillMaxSize(),
                         contentBottomPadding = contentBottomPadding,
+                        contentTopPadding = contentTopPadding,
                     )
                 } else {
                     ReadyCard(
@@ -295,6 +302,7 @@ private fun CampusCardBody(
                         onLogout = { showLogoutConfirm = true },
                         modifier = Modifier.fillMaxSize(),
                         contentBottomPadding = contentBottomPadding,
+                        contentTopPadding = contentTopPadding,
                     )
                 }
             }
@@ -303,7 +311,7 @@ private fun CampusCardBody(
                 message = state.message,
                 colors = colors,
                 onRetry = { session.startLogin() },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
             )
         }
     }
@@ -368,12 +376,13 @@ private fun ReadyCard(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 16.dp,
+    contentTopPadding: Dp = 0.dp,
 ) {
     val qr by rememberQrImage(data.qrImageBase64)
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(bottom = contentBottomPadding + 24.dp),
+            .padding(top = contentTopPadding, bottom = contentBottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
@@ -579,13 +588,14 @@ private fun ReadyCardMiuix(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 16.dp,
+    contentTopPadding: Dp = 0.dp,
 ) {
     val qr by rememberQrImage(data.qrImageBase64)
     val colorScheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(bottom = contentBottomPadding + 24.dp),
+            .padding(top = contentTopPadding, bottom = contentBottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         top.yukonga.miuix.kmp.basic.Card(modifier = Modifier.fillMaxWidth()) {
@@ -639,7 +649,7 @@ private fun ReadyCardMiuix(
                         Image(
                             bitmap = qrBitmap,
                             contentDescription = "校园码",
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
                             contentScale = ContentScale.Fit,
                         )
                     } else {
@@ -756,6 +766,8 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
+
 
 
 
