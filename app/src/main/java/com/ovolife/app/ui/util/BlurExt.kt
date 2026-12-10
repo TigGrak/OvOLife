@@ -10,12 +10,16 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.shader.isRenderEffectSupported
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import com.ovolife.app.ui.LocalUiMode
+import com.ovolife.app.ui.UiMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun rememberBlurBackdrop(enableBlur: Boolean): LayerBackdrop? {
     if (!enableBlur || !isRenderEffectSupported()) return null
-    val surfaceColor = MiuixTheme.colorScheme.surface
+    val surfaceColor = currentSurfaceColor()
     return rememberLayerBackdrop {
         drawRect(surfaceColor)
         drawContent()
@@ -36,7 +40,7 @@ fun BlurredBar(
                 blurRadius = 25f,
                 colors = BlurColors(
                     blendColors = listOf(
-                        BlendColorEntry(color = MiuixTheme.colorScheme.surface.copy(0.87f)),
+                        BlendColorEntry(color = currentSurfaceColor().copy(0.87f)),
                     ),
                 ),
             )
@@ -48,3 +52,11 @@ fun BlurredBar(
     }
 }
 
+
+@Composable
+private fun currentSurfaceColor(): Color =
+    if (LocalUiMode.current == UiMode.Material) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        MiuixTheme.colorScheme.surface
+    }

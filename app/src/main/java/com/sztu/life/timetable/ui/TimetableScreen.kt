@@ -337,7 +337,9 @@ private fun WeekGrid(
             val rowHeight = 70.dp
             val gridScroll = rememberScrollState()
             val density = androidx.compose.ui.platform.LocalDensity.current
+            var didCenter by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             LaunchedEffect(viewport, periodCount) {
+                if (didCenter) return@LaunchedEffect
                 val position = WeekMath.rowPositionFor(WeekMath.now())
                 if (position != null) {
                     val target = with(density) {
@@ -347,6 +349,7 @@ private fun WeekGrid(
                         (topInset + rowHeight * periodCount + bottomInset - viewport).toPx()
                     }
                     gridScroll.scrollTo(target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)))
+                    didCenter = true
                 }
             }
             Box(modifier = Modifier.fillMaxSize().verticalScroll(gridScroll)) {
@@ -790,6 +793,9 @@ private fun WeekdayHeader(
         }
     }
 }
+
+
+
 
 
 
