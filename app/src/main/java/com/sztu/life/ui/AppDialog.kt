@@ -137,6 +137,9 @@ fun AppTextField(
             val state = rememberTextFieldState(value)
             val latestValue by rememberUpdatedState(value)
             var visible by remember { mutableStateOf(false) }
+            LaunchedEffect(value) {
+                if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+            }
             LaunchedEffect(state) {
                 snapshotFlow { state.text.toString() }.collect { text ->
                     if (text != latestValue) onValueChange(text)
