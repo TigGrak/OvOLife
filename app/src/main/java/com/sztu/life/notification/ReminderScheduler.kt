@@ -32,7 +32,8 @@ object ReminderScheduler {
         val timetable = TimetableStore(context).timetable.value
         if (timetable.courses.isEmpty()) return
 
-        val firstMonday = WeekMath.parseDate(timetable.firstMonday)
+        val baseline = preferences.semesterStart.ifBlank { timetable.firstMonday }
+        val firstMonday = WeekMath.parseDate(baseline)
         val today = WeekMath.today()
         val week = WeekMath.weekNumber(firstMonday, today)
         val now = System.currentTimeMillis()
@@ -74,4 +75,5 @@ object ReminderScheduler {
             }
     }
 }
+
 

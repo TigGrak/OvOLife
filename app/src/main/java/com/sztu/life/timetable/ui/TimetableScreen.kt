@@ -417,14 +417,14 @@ private fun WeekGrid(
                             )
                             .padding(1.dp)
                             .clip(RoundedCornerShape(if (isMaterial) 12.dp else 8.dp))
-                            .background(color.copy(alpha = if (isMaterial) 0.16f else 0.22f))
+                            .background(color.copy(alpha = if (isMaterial) 0.26f else 0.32f))
                             .then(
                                 if (isMaterial) {
                                     Modifier
                                 } else {
                                     Modifier.border(
                                         0.9.dp,
-                                        color.copy(alpha = 0.65f),
+                                        color.copy(alpha = 0.85f),
                                         RoundedCornerShape(8.dp),
                                     )
                                 },
@@ -642,6 +642,7 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
 
 
 

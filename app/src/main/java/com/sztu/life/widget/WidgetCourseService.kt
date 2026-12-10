@@ -25,9 +25,12 @@ class WidgetCourseFactory(private val context: Context) : RemoteViewsService.Rem
     private fun refresh() {
         val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
         tomorrow = prefs.getBoolean("show_tomorrow", false)
-        night = (context.resources.configuration.uiMode and
+        val appPrefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val mode = appPrefs.getInt("color_mode", 0)
+        val systemNight = (context.resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
+        night = mode == 2 || mode == 3 || (mode == 0 && systemNight)
         courses = WidgetData.courses(context, tomorrow)
     }
 
@@ -68,3 +71,4 @@ class WidgetCourseFactory(private val context: Context) : RemoteViewsService.Rem
 
     override fun hasStableIds(): Boolean = false
 }
+

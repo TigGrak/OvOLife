@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -112,6 +114,26 @@ private fun CampusCardMiuix(
                     largeTitle = "校园卡",
                     color = barColor,
                     scrollBehavior = scrollBehavior,
+                    actions = {
+                        top.yukonga.miuix.kmp.basic.IconButton(
+                            onClick = { if (state is CampusCardState.Ready) session.refreshData() },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "刷新",
+                                tint = colors.onSurfaceVariant,
+                            )
+                        }
+                        top.yukonga.miuix.kmp.basic.IconButton(
+                            onClick = { controller.logout() },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Logout,
+                                contentDescription = "退出登录",
+                                tint = colors.onSurfaceVariant,
+                            )
+                        }
+                    },
                 )
             }
         },
@@ -157,6 +179,18 @@ private fun CampusCardMaterial(
                     WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
                 ),
                 scrollBehavior = scrollBehavior,
+                actions = {
+                    androidx.compose.material3.IconButton(
+                        onClick = { if (state is CampusCardState.Ready) session.refreshData() },
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "刷新", tint = colors.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.IconButton(
+                        onClick = { controller.logout() },
+                    ) {
+                        Icon(Icons.Rounded.Logout, contentDescription = "退出登录", tint = colors.onSurfaceVariant)
+                    }
+                },
             )
         },
     ) { innerPadding ->
@@ -420,23 +454,6 @@ private fun ReadyCard(
                         Text("正在刷新…", fontSize = 11.sp, color = colors.onSurfaceVariant)
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    TextButton(onClick = onRefresh) { Text("刷新", color = colors.primary) }
-                }
-                Text(
-                    text = "退出登录",
-                    fontSize = 11.sp,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onLogout)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
             }
         }
     }
@@ -657,30 +674,11 @@ private fun ReadyCardMiuix(
                         Text("正在刷新…", fontSize = 11.sp, color = colorScheme.onBackgroundVariant)
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    top.yukonga.miuix.kmp.basic.TextButton(
-                        text = "刷新",
-                        onClick = onRefresh,
-                        colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
-                Text(
-                    text = "退出登录",
-                    fontSize = 11.sp,
-                    color = colorScheme.onBackgroundVariant,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onLogout)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
             }
         }
     }
 }
+
 
 
 
