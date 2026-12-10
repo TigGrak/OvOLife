@@ -52,7 +52,7 @@ class TimetableSyncWorker(
         val newNames = parsed.courses.map { it.name }.toSet()
 
         runCatching {
-            com.sztu.life.timetable.sync.SemesterApi.syncBaseline(applicationContext)
+            com.sztu.life.timetable.sync.SemesterApi.syncBaseline(com.ovolife.app.templateApp.services)
         }
         store.save(parsed)
         ReminderScheduler.reschedule(applicationContext)
@@ -74,6 +74,7 @@ class TimetableSyncWorker(
         const val DAY_MILLIS = 24L * 60L * 60L * 1000L
     }
 }
+
 
 
 

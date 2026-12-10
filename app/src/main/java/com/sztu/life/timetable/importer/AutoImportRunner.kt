@@ -150,7 +150,7 @@ class AutoImportRunner(
                 val timetable = SztuTimetableTablesParser.parse(rows = rows, term = term)
                     ?: throw IllegalStateException("教务页面没有解析到课程")
                 runCatching {
-                    com.sztu.life.timetable.sync.SemesterApi.syncBaseline(com.ovolife.app.templateApp)
+                    com.sztu.life.timetable.sync.SemesterApi.syncBaseline(com.ovolife.app.templateApp.services)
                 }
                 val baseline = com.sztu.life.timetable.data.FeaturePreferencesStore(activity)
                     .values.value.semesterStart.ifBlank { timetable.firstMonday }
@@ -268,6 +268,7 @@ class AutoImportRunner(
         """.trimIndent()
     }
 }
+
 
 
 

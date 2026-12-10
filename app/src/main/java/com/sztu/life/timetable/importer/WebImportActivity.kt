@@ -93,7 +93,7 @@ class WebImportActivity : ComponentActivity() {
             TimetableHtmlParser.parse(html)
                 .onSuccess { timetable ->
                     runCatching {
-            com.sztu.life.timetable.sync.SemesterApi.syncBaseline(this)
+            com.sztu.life.timetable.sync.SemesterApi.syncBaseline(com.ovolife.app.templateApp.services)
         }
         templateApp.services.timetableStore.save(timetable)
                     ReminderScheduler.reschedule(this)
@@ -179,6 +179,7 @@ private fun WebImportScreen(
         )
     }
 }
+
 
 
 
