@@ -728,7 +728,7 @@ private fun CampusTopActions(
     AppDialog(
         show = showLogoutConfirm,
         title = "退出校园卡登录",
-        summary = "退出后需要重新输入学号和验证码",
+        summary = "退出后可能需要重新输入学号和验证码",
         onDismissRequest = { showLogoutConfirm = false },
     ) {
         AppDialogActions(
