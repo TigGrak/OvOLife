@@ -46,10 +46,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -356,7 +359,7 @@ private fun ReadyCard(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val qr = remember(data.qrImageBase64) { decodeBase64(data.qrImageBase64) }
+    val qr by rememberQrImage(data.qrImageBase64)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             modifier = Modifier
@@ -405,9 +408,10 @@ private fun ReadyCard(
                         .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (qr != null) {
+                    val qrBitmap = qr
+                    if (qrBitmap != null) {
                         Image(
-                            bitmap = qr,
+                            bitmap = qrBitmap,
                             contentDescription = "校园码",
                             modifier = Modifier.fillMaxSize().padding(10.dp),
                             contentScale = ContentScale.Fit,
@@ -561,7 +565,7 @@ private fun ReadyCardMiuix(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val qr = remember(data.qrImageBase64) { decodeBase64(data.qrImageBase64) }
+    val qr by rememberQrImage(data.qrImageBase64)
     val colorScheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         top.yukonga.miuix.kmp.basic.Card(modifier = Modifier.fillMaxWidth()) {
@@ -610,9 +614,10 @@ private fun ReadyCardMiuix(
                         .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (qr != null) {
+                    val qrBitmap = qr
+                    if (qrBitmap != null) {
                         Image(
-                            bitmap = qr,
+                            bitmap = qrBitmap,
                             contentDescription = "校园码",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit,
@@ -711,5 +716,25 @@ private fun CampusTopActions(
 }
 
 
+
+
+
+private object QrImageCache {
+    var key: String = ""
+    var image: ImageBitmap? = null
+}
+
+@Composable
+private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
+    initialValue = if (QrImageCache.key == base64) QrImageCache.image else null,
+    base64,
+) {
+    if (value == null) {
+        val decoded = withContext(Dispatchers.Default) { decodeBase64(base64) }
+        QrImageCache.key = base64
+        QrImageCache.image = decoded
+        value = decoded
+    }
+}
 
 
