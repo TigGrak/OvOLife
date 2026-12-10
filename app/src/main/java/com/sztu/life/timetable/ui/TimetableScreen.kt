@@ -122,11 +122,7 @@ fun TimetableContent(
         modifier = modifier
             .fillMaxSize()
             .background(colors.pageBackground)
-            .padding(horizontal = 12.dp)
-            .padding(
-                bottom = contentBottomPadding +
-                    if (LocalEnableFloatingBottomBar.current) 0.dp else 0.dp,
-            ),
+            .padding(horizontal = 12.dp),
     ) {
         TimetableHeader(
             week = week,
@@ -161,7 +157,7 @@ fun TimetableContent(
                     onSelectDay = { selectedDay = it },
                     onCourseClick = { selectedCourse = it },
                     modifier = Modifier.fillMaxSize(),
-                    bottomInset = if (LocalEnableFloatingBottomBar.current) 96.dp else 0.dp,
+                    bottomInset = if (LocalEnableFloatingBottomBar.current) contentBottomPadding else 0.dp,
                 )
             }
         }
@@ -356,7 +352,7 @@ private fun WeekGrid(
                 val position = WeekMath.rowPositionFor(WeekMath.now())
                 if (position != null) {
                     val target = with(density) {
-                        (rowHeight * position - viewport / 2).toPx()
+                        (rowHeight * position - (viewport - bottomInset) / 2).toPx()
                     }
                     val maxScroll = with(density) {
                         (rowHeight * periodCount + bottomInset - viewport).toPx()
@@ -683,6 +679,8 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
+
 
 
 
