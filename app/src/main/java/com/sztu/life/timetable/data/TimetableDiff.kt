@@ -39,11 +39,17 @@ object TimetableDiff {
         for (name in oldByName.keys intersect newByName.keys) {
             val before = oldByName[name].orEmpty()
             val after = newByName[name].orEmpty()
-            if (before.map { it.timeKey() }.toSet() != after.map { it.timeKey() }.toSet()) {
-                timeChanged += name
+            val beforeTimes = before.map { it.describeTime() }.toSet()
+            val afterTimes = after.map { it.describeTime() }.toSet()
+            if (beforeTimes != afterTimes) {
+                timeChanged += "$name：" + beforeTimes.joinToString("、") + " → " +
+                    afterTimes.joinToString("、")
             }
-            if (before.map { it.room }.toSet() != after.map { it.room }.toSet()) {
-                roomChanged += name
+            val beforeRooms = before.map { it.room }.filter { it.isNotBlank() }.toSet()
+            val afterRooms = after.map { it.room }.filter { it.isNotBlank() }.toSet()
+            if (beforeRooms != afterRooms) {
+                roomChanged += "$name：" + beforeRooms.joinToString("、") + " → " +
+                    afterRooms.joinToString("、")
             }
         }
 
@@ -63,4 +69,18 @@ object TimetableDiff {
     private fun Course.isExam(): Boolean = name.startsWith("[考试]") || note == "考试"
     private fun Course.examName(): String = name.removePrefix("[考试]")
     private fun Course.timeKey(): String = "$weekday-$startPeriod-$endPeriod"
+
+    private fun Course.describeTime(): String {
+        val day = when (weekday) {
+            1 -> "周一"
+            2 -> "周二"
+            3 -> "周三"
+            4 -> "周四"
+            5 -> "周五"
+            6 -> "周六"
+            else -> "周日"
+        }
+        return "$day $startPeriod-$endPeriod 节"
+    }
 }
+

@@ -348,7 +348,17 @@ fun MainScreen(
             summary = null,
             onDismissRequest = { featureServices.pendingTimetableChanges.value = null },
         ) {
-            Text(text = summaryText, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.layout.Box(
+                modifier = androidx.compose.ui.Modifier
+                    .fillMaxWidth()
+                    .heightIn(
+                        max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.45f)
+                            .dp.coerceAtMost(320.dp),
+                    )
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            ) {
+                Text(text = summaryText, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             AppDialogActions(
                 confirmText = "知道了",
                 onConfirm = { featureServices.pendingTimetableChanges.value = null },
@@ -554,6 +564,7 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
 
 
 

@@ -49,8 +49,8 @@ class TimetableDiffTest {
             revision = 2,
         )
         val diff = TimetableDiff.compute(old, new)
-        assertEquals(listOf("高数"), diff.roomChanged)
-        assertEquals(listOf("英语"), diff.timeChanged)
+        assertTrue(diff.roomChanged.single().startsWith("高数："))
+        assertTrue(diff.timeChanged.single().startsWith("英语："))
     }
 
     @Test
@@ -86,3 +86,4 @@ class TimetableDiffTest {
         assertEquals(listOf("高数"), diff.removed)
     }
 }
+
