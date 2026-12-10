@@ -67,13 +67,6 @@ private fun TimetableHost(
     ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val timetable by services.timetableStore.timetable.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(timetable.revision) {
-        if (timetable.revision > 0) {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(context, services) }
-            }
-        }
-    }
     val preferences by services.featurePreferences.values.collectAsState()
     val colors = rememberPageColors()
     val activity = context as? ComponentActivity
@@ -109,12 +102,12 @@ private fun TimetableHost(
                 val added = after - before
                 val removed = before - after
                 val message = when {
-                    added.isEmpty() && removed.isEmpty() -> "已是最新，没有课程变动"
+                    added.isEmpty() && removed.isEmpty() -> null
                     added.isNotEmpty() && removed.isEmpty() -> "已更新，新增 ${added.size} 门课程"
                     added.isEmpty() && removed.isNotEmpty() -> "已更新，移除 ${removed.size} 门课程"
                     else -> "已更新，新增 ${added.size} 门、移除 ${removed.size} 门课程"
                 }
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                if (message != null) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             },
             onFailure = { message ->
                 refreshing = false
@@ -259,6 +252,7 @@ private fun EmptyTimetablePage(
         }
     }
 }
+
 
 
 

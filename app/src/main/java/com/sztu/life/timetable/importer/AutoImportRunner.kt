@@ -134,7 +134,10 @@ class AutoImportRunner(
                 }
                 val timetable = SztuTimetableTablesParser.parse(rows = rows, term = term)
                     ?: throw IllegalStateException("教务页面没有解析到课程")
-                services.timetableStore.save(timetable)
+                runCatching {
+            com.sztu.life.timetable.sync.SemesterApi.syncBaseline(com.ovolife.app.templateApp)
+        }
+        services.timetableStore.save(timetable)
                 services.accounts.save(AccountKind.TIMETABLE, username, password)
                 ReminderScheduler.reschedule(activity)
                 activity.lifecycleScope.launch {
@@ -182,4 +185,5 @@ class AutoImportRunner(
         const val TIMETABLE_URL = "https://jwxt.sztu.edu.cn/jsxsd/xskb/xskb_list.do"
     }
 }
+
 

@@ -51,6 +51,9 @@ class TimetableSyncWorker(
         val oldNames = current.courses.map { it.name }.toSet()
         val newNames = parsed.courses.map { it.name }.toSet()
 
+        runCatching {
+            com.sztu.life.timetable.sync.SemesterApi.syncBaseline(applicationContext)
+        }
         store.save(parsed)
         ReminderScheduler.reschedule(applicationContext)
         runCatching { TodayTimetableWidgetProvider.refreshAll(applicationContext) }
@@ -71,5 +74,6 @@ class TimetableSyncWorker(
         const val DAY_MILLIS = 24L * 60L * 60L * 1000L
     }
 }
+
 
 

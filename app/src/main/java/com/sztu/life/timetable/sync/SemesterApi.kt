@@ -1,7 +1,6 @@
 package com.sztu.life.timetable.sync
 
 import android.content.Context
-import com.sztu.life.SztuServices
 import com.sztu.life.timetable.domain.WeekMath
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -12,7 +11,7 @@ object SemesterApi {
 
     private const val URL = "https://ovolife.pages.dev/semesters.json"
 
-    fun syncBaseline(context: Context, services: SztuServices) {
+    fun syncBaseline(context: Context) {
         val body = runCatching {
             val conn = URL(URL).openConnection() as HttpURLConnection
             conn.connectTimeout = 8000
@@ -36,6 +35,9 @@ object SemesterApi {
             null
         }.getOrNull() ?: return
 
-        services.featurePreferences.update { it.copy(semesterStart = firstMonday) }
+        com.sztu.life.timetable.data.FeaturePreferencesStore(context).update {
+            it.copy(semesterStart = firstMonday)
+        }
     }
 }
+

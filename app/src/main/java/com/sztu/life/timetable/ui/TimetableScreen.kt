@@ -122,7 +122,7 @@ fun TimetableContent(
     var selectedCourse by remember { mutableStateOf<Course?>(null) }
 
     LaunchedEffect(timetable.revision) {
-        weekPagerState.scrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1))
+        weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1))
     }
 
     val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
@@ -936,5 +936,6 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
 
 

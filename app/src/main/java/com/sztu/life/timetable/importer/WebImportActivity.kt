@@ -92,7 +92,10 @@ class WebImportActivity : ComponentActivity() {
             }
             TimetableHtmlParser.parse(html)
                 .onSuccess { timetable ->
-                    templateApp.services.timetableStore.save(timetable)
+                    runCatching {
+            com.sztu.life.timetable.sync.SemesterApi.syncBaseline(this)
+        }
+        templateApp.services.timetableStore.save(timetable)
                     ReminderScheduler.reschedule(this)
                     lifecycleScope.launch {
                         com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(this@WebImportActivity)
@@ -176,6 +179,7 @@ private fun WebImportScreen(
         )
     }
 }
+
 
 
 
