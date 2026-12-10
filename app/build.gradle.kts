@@ -157,7 +157,6 @@ dependencies {
     implementation(libs.material.kolor)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.datetime)
-    implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.work.runtime)
     implementation(libs.jsoup)
 
@@ -177,6 +176,8 @@ kotlin {
         )
     }
 }
+
+
 
 
 

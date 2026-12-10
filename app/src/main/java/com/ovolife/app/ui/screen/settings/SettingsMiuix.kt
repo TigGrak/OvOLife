@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.ContactPage
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Palette
@@ -157,6 +159,56 @@ fun SettingPagerMiuix(
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
+                        val miuixContext = androidx.compose.ui.platform.LocalContext.current
+                        val permissionManager = androidx.compose.runtime.remember {
+                            com.ovolife.app.permission.PermissionManager(miuixContext)
+                        }
+                        ArrowPreference(
+                            title = "后台运行与自启动",
+                            summary = "允许自启动，避免通知被系统拦截",
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.Settings,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = "后台运行与自启动",
+                                    tint = colorScheme.onBackground
+                                )
+                            },
+                            onClick = {
+                                runCatching {
+                                    miuixContext.startActivity(
+                                        android.content.Intent(
+                                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            android.net.Uri.parse("package:${miuixContext.packageName}"),
+                                        ),
+                                    )
+                                }
+                            },
+                        )
+                        ArrowPreference(
+                            title = "忽略电池优化",
+                            summary = "防止后台刷新和通知被省电策略限制",
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.BatterySaver,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = "忽略电池优化",
+                                    tint = colorScheme.onBackground
+                                )
+                            },
+                            onClick = {
+                                runCatching {
+                                    miuixContext.startActivity(permissionManager.batteryWhitelistIntent())
+                                }
+                            },
+                        )
+                    }
+
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth(),
+                    ) {
                         val about = stringResource(id = R.string.about)
                         val sendLogText = stringResource(id = R.string.send_log)
                         ArrowPreference(
@@ -196,6 +248,10 @@ fun SettingPagerMiuix(
         loadingDialog = loadingDialog,
     )
 }
+
+
+
+
 
 
 

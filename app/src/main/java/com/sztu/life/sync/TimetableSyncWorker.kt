@@ -1,7 +1,6 @@
 package com.sztu.life.sync
 
 import android.content.Context
-import androidx.glance.appwidget.updateAll
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.sztu.life.account.AccountKind
@@ -10,7 +9,7 @@ import com.sztu.life.notification.ReminderScheduler
 import com.sztu.life.timetable.data.FeaturePreferencesStore
 import com.sztu.life.timetable.data.TimetableStore
 import com.sztu.life.timetable.importer.SztuTimetableTablesParser
-import com.sztu.life.widget.TodayTimetableWidget
+import com.sztu.life.widget.TodayTimetableWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -54,7 +53,7 @@ class TimetableSyncWorker(
 
         store.save(parsed)
         ReminderScheduler.reschedule(applicationContext)
-        runCatching { TodayTimetableWidget().updateAll(applicationContext) }
+        runCatching { TodayTimetableWidgetProvider.refreshAll(applicationContext) }
 
         if (preferences.notificationsEnabled && oldNames != newNames) {
             runCatching {
@@ -72,3 +71,5 @@ class TimetableSyncWorker(
         const val DAY_MILLIS = 24L * 60L * 60L * 1000L
     }
 }
+
+

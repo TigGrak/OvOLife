@@ -63,18 +63,6 @@
             </intent-filter>
         </receiver>
 
-        <activity
-            android:name="com.sztu.life.widget.WidgetToggleActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <activity
-            android:name="com.sztu.life.widget.WidgetCampusActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
         <service
             android:name="com.sztu.life.widget.WidgetCourseService"
             android:exported="false"
@@ -95,6 +83,7 @@
     </application>
 
 </manifest>
+
 
 
 

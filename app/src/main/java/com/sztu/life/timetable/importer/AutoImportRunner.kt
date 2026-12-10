@@ -10,7 +10,6 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
-import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.lifecycleScope
 import com.sztu.life.SztuServices
 import com.sztu.life.account.AccountKind
@@ -139,7 +138,7 @@ class AutoImportRunner(
                 services.accounts.save(AccountKind.TIMETABLE, username, password)
                 ReminderScheduler.reschedule(activity)
                 activity.lifecycleScope.launch {
-                    com.sztu.life.widget.TodayTimetableWidget().updateAll(activity)
+                    com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(activity)
                 }
                 succeed(timetable.courses.size)
             }.onFailure { error ->
@@ -183,3 +182,4 @@ class AutoImportRunner(
         const val TIMETABLE_URL = "https://jwxt.sztu.edu.cn/jsxsd/xskb/xskb_list.do"
     }
 }
+

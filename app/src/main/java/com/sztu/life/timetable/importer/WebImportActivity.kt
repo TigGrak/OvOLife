@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
-import androidx.glance.appwidget.updateAll
 import com.ovolife.app.templateApp
 import com.sztu.life.notification.ReminderScheduler
 import kotlinx.coroutines.launch
@@ -96,7 +95,7 @@ class WebImportActivity : ComponentActivity() {
                     templateApp.services.timetableStore.save(timetable)
                     ReminderScheduler.reschedule(this)
                     lifecycleScope.launch {
-                        com.sztu.life.widget.TodayTimetableWidget().updateAll(this@WebImportActivity)
+                        com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(this@WebImportActivity)
                     }
                     Toast.makeText(this, "已导入 ${timetable.courses.size} 门课程", Toast.LENGTH_SHORT).show()
                     finish()
@@ -177,5 +176,6 @@ private fun WebImportScreen(
         )
     }
 }
+
 
 

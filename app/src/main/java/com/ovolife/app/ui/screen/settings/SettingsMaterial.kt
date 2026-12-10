@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.BatterySaver
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ContactPage
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Update
@@ -119,7 +121,61 @@ fun SettingPagerMaterial(
                             selectedIndex = uiState.updateChannel.coerceIn(0, 2),
                             onItemSelected = actions.onSetUpdateChannel,
                         )
+                    }
+                )
+            )
+
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val permissionManager = androidx.compose.runtime.remember {
+                com.ovolife.app.permission.PermissionManager(context)
+            }
+            SegmentedColumn(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                content = listOf(
+                    {
+                        SegmentedListItem(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            android.net.Uri.parse("package:${context.packageName}"),
+                                        ),
+                                    )
+                                }
+                            },
+                            headlineContent = { Text("后台运行与自启动") },
+                            supportingContent = { Text("允许自启动，避免通知被系统拦截") },
+                            leadingContent = {
+                                Icon(Icons.Filled.Settings, null)
+                            },
+                        )
                     },
+                    {
+                        SegmentedListItem(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                            android.net.Uri.parse("package:${context.packageName}"),
+                                        ),
+                                    )
+                                }
+                            },
+                            headlineContent = { Text("忽略电池优化") },
+                            supportingContent = { Text("防止后台刷新和通知被省电策略限制") },
+                            leadingContent = {
+                                Icon(Icons.Filled.BatterySaver, null)
+                            },
+                        )
+                    }
+                )
+            )
+
+            SegmentedColumn(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                content = listOf(
                     {
                         SegmentedListItem(
                             onClick = { showBottomSheet = true },
@@ -173,6 +229,8 @@ private fun TopBar(
         scrollBehavior = scrollBehavior
     )
 }
+
+
 
 
 
