@@ -381,7 +381,7 @@ fun MainScreen(
                 Text(
                     text = summaryText,
                     fontSize = 13.sp,
-                    color = pageColors.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onBackground,
                 )
             }
             AppDialogActions(
@@ -589,6 +589,9 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
+
 
 
 
