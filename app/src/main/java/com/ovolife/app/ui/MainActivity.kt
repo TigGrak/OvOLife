@@ -311,17 +311,17 @@ fun MainScreen(
             campusSession?.startLogin()
         }
     }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        val state = featureServices.campusCard.state.value
-        val hasAccount = featureServices.accounts.username(com.sztu.life.account.AccountKind.CAMPUS_CARD) != null
-        if (!featureServices.campusStartupRefreshDone &&
-            hasAccount &&
-            state !is com.sztu.life.campuscard.CampusCardState.Ready &&
-            state !is com.sztu.life.campuscard.CampusCardState.Loading &&
-            state !is com.sztu.life.campuscard.CampusCardState.LoginRequired
-        ) {
-            featureServices.campusStartupRefreshDone = true
-            campusSession?.startLogin()
+    androidx.compose.runtime.LaunchedEffect(campusSession) {
+        if (featureServices.campusStartupRefreshDone || campusSession == null) return@LaunchedEffect
+        featureServices.campusStartupRefreshDone = true
+        kotlinx.coroutines.delay(600)
+        if (featureServices.accounts.username(com.sztu.life.account.AccountKind.CAMPUS_CARD) != null) {
+            val state = featureServices.campusCard.state.value
+            if (state !is com.sztu.life.campuscard.CampusCardState.Ready &&
+                state !is com.sztu.life.campuscard.CampusCardState.Loading
+            ) {
+                campusSession.startLogin()
+            }
         }
     }
     val enableBlur = LocalEnableBlur.current
@@ -525,6 +525,7 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
 
 
 
