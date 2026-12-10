@@ -1,4 +1,5 @@
 package com.ovolife.app.ui.util
+import kotlinx.coroutines.launch
 
 import org.json.JSONArray
 import org.json.JSONObject
@@ -68,5 +69,22 @@ private fun compareVersion(a: String, b: String): Int {
     }
     return 0
 }
+
+
+
+fun triggerUpdateCheck(context: android.content.Context, channel: Int) {
+    if (channel == 0) return
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        val info = runCatching { checkNewVersion(channel) }.getOrNull()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            if (info != null && isNewerVersion(info.versionName, com.ovolife.app.BuildConfig.VERSION_NAME)) {
+                android.widget.Toast.makeText(context, "发现新版本 ${info.versionName}", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                android.widget.Toast.makeText(context, "已是最新版本", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
+
 
 
