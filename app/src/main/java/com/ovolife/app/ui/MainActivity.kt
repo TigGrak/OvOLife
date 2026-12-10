@@ -261,7 +261,9 @@ fun MainScreen(
             val info = withContext(Dispatchers.IO) {
                 runCatching { checkNewVersion(channel) }.getOrNull()
             }
-            // cold-start check is silent; only manual/channel checks surface the update
+            if (info != null && isNewerVersion(info.versionName, BuildConfig.VERSION_NAME)) {
+                updateInfo = info
+            }
         }
     }
     val navController = LocalNavigator.current
@@ -525,6 +527,7 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
 
 
 
