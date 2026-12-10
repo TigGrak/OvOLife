@@ -357,7 +357,7 @@ fun MainScreen(
                     )
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()),
             ) {
-                Text(text = summaryText, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = summaryText, fontSize = 13.sp)
             }
             AppDialogActions(
                 confirmText = "知道了",
@@ -564,6 +564,7 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
 
 
 
