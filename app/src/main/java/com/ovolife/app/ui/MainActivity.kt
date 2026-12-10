@@ -256,6 +256,12 @@ fun MainScreen(
     LaunchedEffect(Unit) {
         if (templateApp.services.updateCheckDone) return@LaunchedEffect
         templateApp.services.updateCheckDone = true
+        val autoPrefs = context.getSharedPreferences("ovolife_update", android.content.Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - autoPrefs.getLong("last_auto_check", 0L) < 6 * 60 * 60 * 1000L) {
+            return@LaunchedEffect
+        }
+        autoPrefs.edit().putLong("last_auto_check", now).apply()
         val channel = SettingsRepositoryImpl().updateChannel
         if (channel != 0) {
             val info = withContext(Dispatchers.IO) {
@@ -270,9 +276,13 @@ fun MainScreen(
     val updateTrigger by featureServices.updateCheckTrigger.collectAsState()
     LaunchedEffect(updateTrigger) {
         if (updateTrigger == 0) return@LaunchedEffect
+        val silent = updateTrigger < 0
+        featureServices.updateCheckTrigger.value = 0
         val channel = SettingsRepositoryImpl().updateChannel
         if (channel == 0) {
-            android.widget.Toast.makeText(context, "已关闭更新检查", android.widget.Toast.LENGTH_SHORT).show()
+            if (!silent) {
+                android.widget.Toast.makeText(context, "已关闭更新检查", android.widget.Toast.LENGTH_SHORT).show()
+            }
             return@LaunchedEffect
         }
         val info = withContext(Dispatchers.IO) {
@@ -280,7 +290,7 @@ fun MainScreen(
         }
         if (info != null && isNewerVersion(info.versionName, BuildConfig.VERSION_NAME)) {
             updateInfo = info
-        } else {
+        } else if (!silent) {
             android.widget.Toast.makeText(context, "已是最新版本", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
