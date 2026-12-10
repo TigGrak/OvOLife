@@ -38,6 +38,9 @@ class AutoImportRunner(
     private var navigating = false
     private var extracting = false
     private var loginAttempted = false
+    private var expectingExams = false
+    private var pendingTimetable: com.sztu.life.timetable.model.Timetable? = null
+    private var examSaved = false
 
     private val timeout = Runnable { fail("自动登录超时，可能需要短信或扫码验证") }
 
@@ -72,6 +75,12 @@ class AutoImportRunner(
                     }
                     url.contains("xskb_list.do") -> {
                         if (!extracting) view.postDelayed({ capture(view) }, 1_200)
+                    }
+                    url.contains("xsksap_list") || url.contains("xsksap_query") -> {
+                        if (expectingExams && !extracting) {
+                            extracting = true
+                            view.postDelayed({ captureExams(view) }, 1_200)
+                        }
                     }
                 }
             }
@@ -141,8 +150,9 @@ class AutoImportRunner(
                     .values.value.semesterStart.ifBlank { timetable.firstMonday }
                 var examFinished = false
                 fun finishImport(exams: List<com.sztu.life.timetable.model.Course>) {
-                    if (examFinished) return
+                    if (examFinished || examSaved) return
                     examFinished = true
+                    examSaved = true
                     val merged = timetable.copy(courses = timetable.courses + exams)
                     services.timetableStore.save(merged)
                     services.accounts.save(AccountKind.TIMETABLE, username, password)
@@ -152,10 +162,44 @@ class AutoImportRunner(
                     }
                     succeed(merged.courses.size)
                 }
-                SztuExamImporter.fetch(view, term, baseline) { exams -> finishImport(exams) }
-                handler.postDelayed({ finishImport(emptyList()) }, 6000)
+                pendingTimetable = timetable
+                expectingExams = true
+                handler.postDelayed({ finishImport(emptyList()) }, 12_000)
+                val semester = term.ifBlank {
+                    com.sztu.life.timetable.data.FeaturePreferencesStore(activity)
+                        .values.value.semesterStart
+                }
+                view.loadUrl(EXAM_URL + "?xnxqid=" + android.net.Uri.encode(semester))
             }.onFailure { error ->
                 fail("课表解析失败：${error.message ?: "页面结构可能已变化"}")
+            }
+        }
+    }
+
+    private fun captureExams(view: WebView) {
+        view.evaluateJavascript(EXAM_EXTRACT_JS) { result ->
+            val raw = runCatching { JSONTokener(result).nextValue() as? String }.getOrNull().orEmpty()
+            val baseline = com.sztu.life.timetable.data.FeaturePreferencesStore(activity)
+                .values.value.semesterStart
+            val exams = runCatching { SztuExamImporter.parseRows(raw, baseline) }
+                .getOrDefault(emptyList())
+            android.util.Log.d(
+                "ExamImport",
+                "rows=" + runCatching { JSONArray(raw).length() }.getOrDefault(0) +
+                    " courses=" + exams.size,
+            )
+            if (examSaved) return@evaluateJavascript
+            examSaved = true
+            val timetable = pendingTimetable
+            if (timetable != null) {
+                val merged = timetable.copy(courses = timetable.courses + exams)
+                services.timetableStore.save(merged)
+                services.accounts.save(AccountKind.TIMETABLE, username, password)
+                ReminderScheduler.reschedule(activity)
+                activity.lifecycleScope.launch {
+                    com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(activity)
+                }
+                succeed(merged.courses.size)
             }
         }
     }
@@ -193,8 +237,28 @@ class AutoImportRunner(
     private companion object {
         const val JWXT_HOME = "https://jwxt.sztu.edu.cn/"
         const val TIMETABLE_URL = "https://jwxt.sztu.edu.cn/jsxsd/xskb/xskb_list.do"
+        const val EXAM_URL = "https://jwxt.sztu.edu.cn/jsxsd/xsks/xsksap_list"
+
+        val EXAM_EXTRACT_JS = """
+            (function() {
+              var table = document.getElementById('dataList') || document.querySelector('table');
+              if (!table) return '[]';
+              var rows = [];
+              var trs = table.querySelectorAll('tr');
+              for (var i = 0; i < trs.length; i++) {
+                var cells = trs[i].querySelectorAll('th,td');
+                var row = [];
+                for (var j = 0; j < cells.length; j++) {
+                  row.push((cells[j].innerText || cells[j].textContent || '').trim());
+                }
+                if (row.length > 0) rows.push(row);
+              }
+              return JSON.stringify(rows);
+            })();
+        """.trimIndent()
     }
 }
+
 
 
 

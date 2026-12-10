@@ -72,6 +72,8 @@ object SztuExamImporter {
         }
     }
 
+    fun parseRows(raw: String, firstMonday: String): List<Course> = parse(raw, firstMonday)
+
     private fun parse(raw: String, firstMonday: String): List<Course> {
         if (raw.isBlank()) return emptyList()
         val rows = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
