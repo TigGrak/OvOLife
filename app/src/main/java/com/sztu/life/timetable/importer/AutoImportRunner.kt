@@ -135,15 +135,25 @@ class AutoImportRunner(
                 val timetable = SztuTimetableTablesParser.parse(rows = rows, term = term)
                     ?: throw IllegalStateException("教务页面没有解析到课程")
                 runCatching {
-            com.sztu.life.timetable.sync.SemesterApi.syncBaseline(com.ovolife.app.templateApp)
-        }
-        services.timetableStore.save(timetable)
-                services.accounts.save(AccountKind.TIMETABLE, username, password)
-                ReminderScheduler.reschedule(activity)
-                activity.lifecycleScope.launch {
-                    com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(activity)
+                    com.sztu.life.timetable.sync.SemesterApi.syncBaseline(com.ovolife.app.templateApp)
                 }
-                succeed(timetable.courses.size)
+                val baseline = com.sztu.life.timetable.data.FeaturePreferencesStore(activity)
+                    .values.value.semesterStart.ifBlank { timetable.firstMonday }
+                var examFinished = false
+                fun finishImport(exams: List<com.sztu.life.timetable.model.Course>) {
+                    if (examFinished) return
+                    examFinished = true
+                    val merged = timetable.copy(courses = timetable.courses + exams)
+                    services.timetableStore.save(merged)
+                    services.accounts.save(AccountKind.TIMETABLE, username, password)
+                    ReminderScheduler.reschedule(activity)
+                    activity.lifecycleScope.launch {
+                        com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(activity)
+                    }
+                    succeed(merged.courses.size)
+                }
+                SztuExamImporter.fetch(view, term, baseline) { exams -> finishImport(exams) }
+                handler.postDelayed({ finishImport(emptyList()) }, 6000)
             }.onFailure { error ->
                 fail("课表解析失败：${error.message ?: "页面结构可能已变化"}")
             }
@@ -185,5 +195,6 @@ class AutoImportRunner(
         const val TIMETABLE_URL = "https://jwxt.sztu.edu.cn/jsxsd/xskb/xskb_list.do"
     }
 }
+
 
 
