@@ -13,6 +13,19 @@ object WidgetData {
 
     fun context(context: Context) = context.applicationContext
 
+    fun isAppDark(context: Context): Boolean {
+        val mode = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            .getInt("color_mode", 0)
+        val systemNight = (context.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        return when (mode) {
+            2, 5, 6 -> true
+            1, 4 -> false
+            else -> systemNight
+        }
+    }
+
     fun courses(context: Context, tomorrow: Boolean): List<Course> {
         val timetable = TimetableStore(context).timetable.value
         val prefs = FeaturePreferencesStore(context).values.value
@@ -53,3 +66,4 @@ object WidgetData {
         return palette[kotlin.math.abs(course.name.hashCode()) % palette.size]
     }
 }
+

@@ -53,11 +53,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
     private fun buildViews(context: Context): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_ovolife)
         val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        val themeMode = settings.getInt("color_mode", 0)
-        val systemNight = (context.resources.configuration.uiMode and
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val dark = themeMode == 2 || themeMode == 3 || (themeMode == 0 && systemNight)
+        val dark = WidgetData.isAppDark(context)
         val seed = settings.getInt("key_color", 0).takeIf { it != 0 } ?: 0xFF3B82F6.toInt()
         val scheme = com.materialkolor.scheme.SchemeTonalSpot(
             com.materialkolor.hct.Hct.fromInt(seed),
@@ -235,6 +231,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
 
 
 
