@@ -139,13 +139,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent.getStringExtra("debug_ui")?.let { com.ovolife.app.data.repository.SettingsRepositoryImpl().uiMode = it }
-        if (intent.hasExtra("debug_theme")) {
-            com.ovolife.app.data.repository.SettingsRepositoryImpl().themeMode = intent.getIntExtra("debug_theme", 0)
-        }
-        if (intent.hasExtra("debug_monet")) {
-            com.ovolife.app.data.repository.SettingsRepositoryImpl().miuixMonet = intent.getBooleanExtra("debug_monet", false)
-        }
         pendingPage.value = intent?.getIntExtra("page", -1) ?: -1
 
         setContent {
@@ -280,19 +273,6 @@ fun MainScreen(
     val featureServices = templateApp.services
     val pendingUpdate by featureServices.pendingUpdate.collectAsState()
     val pendingTimetableChanges by featureServices.pendingTimetableChanges.collectAsState()
-    val debugActivity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (debugActivity?.intent?.getBooleanExtra("debug_changes", false) == true) {
-            featureServices.pendingTimetableChanges.value =
-                com.sztu.life.timetable.data.TimetableChanges(
-                    added = listOf("大学物理 A2"),
-                    removed = listOf("书法临摹与创作"),
-                    roomChanged = listOf("高数：C-101 → C-202"),
-                    timeChanged = listOf("英语：周一 1-2 节 → 周二 3-4 节"),
-                    examAdded = listOf("光学原理", "量子力学"),
-                )
-        }
-    }
     LaunchedEffect(pendingUpdate) {
         pendingUpdate?.let {
             updateInfo = it
