@@ -2,6 +2,7 @@ package com.sztu.life.campuscard
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -115,24 +116,7 @@ private fun CampusCardMiuix(
                     color = barColor,
                     scrollBehavior = scrollBehavior,
                     actions = {
-                        top.yukonga.miuix.kmp.basic.IconButton(
-                            onClick = { if (state is CampusCardState.Ready) session.refreshData() },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "刷新",
-                                tint = colors.onSurfaceVariant,
-                            )
-                        }
-                        top.yukonga.miuix.kmp.basic.IconButton(
-                            onClick = { controller.logout() },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Logout,
-                                contentDescription = "退出登录",
-                                tint = colors.onSurfaceVariant,
-                            )
-                        }
+                        CampusTopActions(state, session, controller)
                     },
                 )
             }
@@ -180,16 +164,7 @@ private fun CampusCardMaterial(
                 ),
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    androidx.compose.material3.IconButton(
-                        onClick = { if (state is CampusCardState.Ready) session.refreshData() },
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "刷新", tint = colors.onSurfaceVariant)
-                    }
-                    androidx.compose.material3.IconButton(
-                        onClick = { controller.logout() },
-                    ) {
-                        Icon(Icons.Rounded.Logout, contentDescription = "退出登录", tint = colors.onSurfaceVariant)
-                    }
+                    CampusTopActions(state, session, controller)
                 },
             )
         },
@@ -683,4 +658,44 @@ private fun ReadyCardMiuix(
 
 
 
+
+
+
+@Composable
+private fun CampusTopActions(
+    state: CampusCardState,
+    session: CampusCardSession,
+    controller: CampusCardController,
+) {
+    val colors = rememberPageColors()
+    val ready = state as? CampusCardState.Ready
+    AnimatedVisibility(
+        visible = ready != null,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.85f),
+        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.85f),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (ready?.data?.refreshing == true) {
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = colors.primary,
+                        strokeWidth = 2.dp,
+                    )
+                }
+            } else {
+                com.sztu.life.ui.KitTopBarIconButton(
+                    icon = Icons.Rounded.Refresh,
+                    contentDescription = "刷新",
+                    onClick = { session.refreshData() },
+                )
+            }
+            com.sztu.life.ui.KitTopBarIconButton(
+                icon = Icons.Rounded.Logout,
+                contentDescription = "退出登录",
+                onClick = { controller.logout() },
+            )
+        }
+    }
+}
 

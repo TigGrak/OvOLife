@@ -239,13 +239,11 @@ private fun TimetableHeader(
             enter = fadeIn() + scaleIn(initialScale = 0.7f),
             exit = fadeOut() + scaleOut(targetScale = 0.7f),
         ) {
-            IconButton(onClick = onJumpToCurrentWeek) {
-                Icon(
-                    imageVector = Icons.Rounded.MyLocation,
-                    contentDescription = "回到本周",
-                    tint = colors.primary,
-                )
-            }
+            com.sztu.life.ui.KitTopBarIconButton(
+                icon = Icons.Rounded.MyLocation,
+                contentDescription = "回到本周",
+                onClick = onJumpToCurrentWeek,
+            )
         }
         if (hasTimetable) {
             if (refreshing) {
@@ -257,13 +255,11 @@ private fun TimetableHeader(
                     )
                 }
             } else {
-                IconButton(onClick = onRefresh) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "刷新课表",
-                        tint = colors.onBackground,
-                    )
-                }
+                com.sztu.life.ui.KitTopBarIconButton(
+                    icon = Icons.Rounded.Refresh,
+                    contentDescription = "刷新课表",
+                    onClick = onRefresh,
+                )
             }
         }
     }
@@ -642,6 +638,7 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
 
 
 
