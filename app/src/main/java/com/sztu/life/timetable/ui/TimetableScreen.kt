@@ -123,7 +123,10 @@ fun TimetableContent(
             .fillMaxSize()
             .background(colors.pageBackground)
             .padding(horizontal = 12.dp)
-            .padding(bottom = contentBottomPadding),
+            .padding(
+                bottom = contentBottomPadding +
+                    if (LocalEnableFloatingBottomBar.current) 88.dp else 0.dp,
+            ),
     ) {
         TimetableHeader(
             week = week,
@@ -158,7 +161,7 @@ fun TimetableContent(
                     onSelectDay = { selectedDay = it },
                     onCourseClick = { selectedCourse = it },
                     modifier = Modifier.fillMaxSize(),
-                    bottomInset = if (LocalEnableFloatingBottomBar.current) 88.dp else 0.dp,
+                    bottomInset = 0.dp,
                 )
             }
         }
@@ -353,18 +356,17 @@ private fun WeekGrid(
                 val position = WeekMath.rowPositionFor(WeekMath.now())
                 if (position != null) {
                     val target = with(density) {
-                        (rowHeight * position - (viewport - bottomInset) / 2 + 80.dp).toPx()
+                        (rowHeight * position - viewport / 2).toPx()
                     }
                     val maxScroll = with(density) {
-                        (rowHeight * periodCount + bottomInset + viewport / 2 - viewport).toPx()
+                        (rowHeight * periodCount - viewport).toPx()
                     }
                     gridScroll.scrollTo(target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)))
                 }
             }
             Box(modifier = Modifier.fillMaxSize().verticalScroll(gridScroll)) {
                 BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth()
-                        .height(rowHeight * periodCount + bottomInset + viewport / 2),
+                    modifier = Modifier.fillMaxWidth().height(rowHeight * periodCount),
                 ) {
                     val columnWidth = (maxWidth - 30.dp) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
@@ -681,6 +683,9 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
+
+
 
 
 
