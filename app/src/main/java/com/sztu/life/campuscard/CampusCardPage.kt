@@ -418,14 +418,13 @@ private fun ReadyCard(
                 .background(colors.surface),
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(20.dp),
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.84f)
-                        .aspectRatio(1f)
+                        .size(260.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(Color.White)
                         .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
@@ -630,7 +629,7 @@ private fun ReadyCardMiuix(
         }
         top.yukonga.miuix.kmp.basic.Card(modifier = Modifier.fillMaxWidth()) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(20.dp),
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -766,6 +765,7 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 
 
