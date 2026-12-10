@@ -635,11 +635,10 @@ private fun ReadyCardMiuix(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.8f)
-                        .aspectRatio(1f)
+                        .size(240.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(Color.White)
-                        .padding(12.dp)
+                        .padding(10.dp)
                         .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -765,6 +764,7 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 
 
