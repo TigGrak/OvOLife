@@ -6,6 +6,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -360,7 +362,10 @@ private fun ReadyCard(
     modifier: Modifier = Modifier,
 ) {
     val qr by rememberQrImage(data.qrImageBase64)
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -390,7 +395,6 @@ private fun ReadyCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
                 .clip(RoundedCornerShape(22.dp))
                 .background(colors.surface),
         ) {
@@ -567,7 +571,10 @@ private fun ReadyCardMiuix(
 ) {
     val qr by rememberQrImage(data.qrImageBase64)
     val colorScheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         top.yukonga.miuix.kmp.basic.Card(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
@@ -598,7 +605,7 @@ private fun ReadyCardMiuix(
                 }
             }
         }
-        top.yukonga.miuix.kmp.basic.Card(modifier = Modifier.fillMaxWidth().weight(1f)) {
+        top.yukonga.miuix.kmp.basic.Card(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -736,5 +743,6 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 

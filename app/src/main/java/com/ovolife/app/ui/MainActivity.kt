@@ -325,7 +325,10 @@ fun MainScreen(
             androidx.compose.foundation.layout.Box(
                 modifier = androidx.compose.ui.Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 360.dp)
+                    .heightIn(
+                        max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.45f)
+                            .dp.coerceAtMost(320.dp),
+                    )
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()),
             ) {
                 com.ovolife.app.ui.util.MarkdownText(
@@ -509,6 +512,8 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
 
 
 

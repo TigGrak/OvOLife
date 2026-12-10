@@ -86,7 +86,7 @@ class SettingsViewModel(
         }
         if (channel != 0) {
             runCatching {
-                com.ovolife.app.templateApp.services.updateCheckTrigger.value = -1
+                com.ovolife.app.templateApp.services.updateCheckTrigger.value -= 1
             }
         }
     }
@@ -202,6 +202,7 @@ class SettingsViewModel(
     }
 
 }
+
 
 
 

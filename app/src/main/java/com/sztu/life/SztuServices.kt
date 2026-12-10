@@ -20,7 +20,9 @@ class SztuServices(
     val timetableLoginTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     val updateCheckTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     var campusStartupRefreshDone = false
+    var updateCheckDone = false
 }
+
 
 
 

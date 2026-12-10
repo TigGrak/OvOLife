@@ -224,6 +224,9 @@ fun TimetableContent(
             onSelect = { selected ->
                 scope.launch {
                     weekPagerState.animateScrollToPage((selected - 1).coerceIn(0, maxWeek - 1))
+                }
+                scope.launch {
+                    kotlinx.coroutines.delay(150)
                     showWeekPicker = false
                 }
             },
@@ -368,7 +371,10 @@ private fun WeekGrid(
                     val maxScroll = with(density) {
                         (topInset + rowHeight * periodCount + bottomInset - viewport).toPx()
                     }
-                    gridScroll.scrollTo(target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)))
+                    gridScroll.animateScrollTo(
+                        target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)),
+                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 550),
+                    )
                     didCenter = true
                 }
             }
@@ -895,5 +901,7 @@ private fun MaterialTimetableHeader(
         ),
     )
 }
+
+
 
 
