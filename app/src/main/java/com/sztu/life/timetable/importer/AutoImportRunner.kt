@@ -189,6 +189,7 @@ class AutoImportRunner(
             val raw = runCatching { JSONTokener(result).nextValue() as? String }.getOrNull().orEmpty()
             val baseline = com.sztu.life.timetable.data.FeaturePreferencesStore(activity)
                 .values.value.semesterStart
+                .ifBlank { pendingTimetable?.firstMonday.orEmpty() }
             val exams = runCatching { SztuExamImporter.parseRows(raw, baseline) }
                 .getOrDefault(emptyList())
             android.util.Log.d(
@@ -267,6 +268,7 @@ class AutoImportRunner(
         """.trimIndent()
     }
 }
+
 
 
 
