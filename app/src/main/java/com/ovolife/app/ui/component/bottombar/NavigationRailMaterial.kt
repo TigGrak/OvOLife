@@ -11,9 +11,17 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuOpen
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
@@ -44,8 +52,9 @@ fun NavigationRailMaterial(
     val mainPagerState = LocalMainPagerState.current
 
     val items = listOf(
-        Triple(R.string.home, Icons.Filled.Home, Icons.Outlined.Home),
-        Triple(R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
+        Triple(R.string.tab_timetable, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+        Triple(R.string.tab_campus, Icons.Filled.CreditCard, Icons.Outlined.CreditCard),
+        Triple(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings),
     )
 
     val settingsRepo = remember { SettingsRepositoryImpl() }
@@ -113,4 +122,6 @@ fun NavigationRailMaterial(
         }
     }
 }
+
+
 

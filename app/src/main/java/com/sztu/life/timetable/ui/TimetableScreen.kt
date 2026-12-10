@@ -222,9 +222,9 @@ fun TimetableContent(
             colors = colors,
             onDismiss = { showWeekPicker = false },
             onSelect = { selected ->
-                showWeekPicker = false
                 scope.launch {
                     weekPagerState.animateScrollToPage((selected - 1).coerceIn(0, maxWeek - 1))
+                    showWeekPicker = false
                 }
             },
         )
@@ -895,4 +895,5 @@ private fun MaterialTimetableHeader(
         ),
     )
 }
+
 
