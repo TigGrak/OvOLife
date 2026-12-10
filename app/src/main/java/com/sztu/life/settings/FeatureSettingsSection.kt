@@ -135,19 +135,6 @@ fun FeatureSettingsCardMiuix() {
                 com.sztu.life.sync.TimetableSyncScheduler.reschedule(context, days)
             },
         )
-        ArrowPreference(
-            title = "第一周第一天",
-            summary = features.semesterStart.ifBlank { "未设置" },
-            startAction = {
-                Icon(
-                    Icons.Rounded.CalendarMonth,
-                    contentDescription = null,
-                    tint = colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-            },
-            onClick = { showSemesterDialog = true },
-        )
         SwitchPreference(
             title = "课程提醒",
             summary = "上课前发送本地通知",
@@ -318,14 +305,6 @@ fun FeatureSettingsColumnMaterial() {
                         services.featurePreferences.update { it.copy(autoRefreshDays = days) }
                         com.sztu.life.sync.TimetableSyncScheduler.reschedule(context, days)
                     },
-                )
-            }
-            add {
-                SegmentedListItem(
-                    onClick = { showSemesterDialog = true },
-                    headlineContent = { Text("第一周第一天") },
-                    supportingContent = { Text(features.semesterStart.ifBlank { "未设置" }) },
-                    leadingContent = { androidx.compose.material3.Icon(Icons.Rounded.CalendarMonth, null) },
                 )
             }
             add {
@@ -543,6 +522,7 @@ private fun SemesterStartDialog(
     }
     }
 }
+
 
 
 
