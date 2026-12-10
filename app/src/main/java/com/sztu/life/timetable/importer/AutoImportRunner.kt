@@ -149,38 +149,39 @@ class AutoImportRunner(
                 }
                 val timetable = SztuTimetableTablesParser.parse(rows = rows, term = term)
                     ?: throw IllegalStateException("教务页面没有解析到课程")
-                runCatching {
-                    com.sztu.life.timetable.sync.SemesterApi.syncBaseline(com.ovolife.app.templateApp.services)
-                }
-                val baseline = com.sztu.life.timetable.data.FeaturePreferencesStore(activity)
-                    .values.value.semesterStart.ifBlank { timetable.firstMonday }
-                var examFinished = false
-                fun finishImport(exams: List<com.sztu.life.timetable.model.Course>) {
-                    if (examFinished || examSaved) return
-                    examFinished = true
-                    examSaved = true
-                    val merged = timetable.copy(courses = timetable.courses + exams)
-                    services.timetableStore.save(merged)
-                    services.accounts.save(AccountKind.TIMETABLE, username, password)
-                    ReminderScheduler.reschedule(activity)
-                    activity.lifecycleScope.launch {
-                        com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(activity)
-                    }
-                    succeed(merged.courses.size)
-                }
                 pendingTimetable = timetable
-                expectingExams = true
-                handler.postDelayed({ finishImport(emptyList()) }, 12_000)
-                val semester = term.ifBlank {
-                    com.sztu.life.timetable.data.FeaturePreferencesStore(activity)
-                        .values.value.semesterStart
+                activity.lifecycleScope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            com.sztu.life.timetable.sync.SemesterApi.syncBaseline(services)
+                        }
+                    }
+                    expectingExams = true
+                    handler.postDelayed({ finishImport(emptyList()) }, 12_000)
+                    val semester = term.ifBlank {
+                        services.featurePreferences.values.value.semesterStart
+                    }
+                    extracting = false
+                    view.loadUrl(EXAM_URL + "?xnxqid=" + android.net.Uri.encode(semester))
                 }
-                extracting = false
-                view.loadUrl(EXAM_URL + "?xnxqid=" + android.net.Uri.encode(semester))
             }.onFailure { error ->
                 fail("课表解析失败：${error.message ?: "页面结构可能已变化"}")
             }
         }
+    }
+
+    private fun finishImport(exams: List<com.sztu.life.timetable.model.Course>) {
+        if (examSaved) return
+        examSaved = true
+        val timetable = pendingTimetable ?: return
+        val merged = timetable.copy(courses = timetable.courses + exams)
+        services.timetableStore.save(merged)
+        services.accounts.save(AccountKind.TIMETABLE, username, password)
+        ReminderScheduler.reschedule(activity)
+        activity.lifecycleScope.launch {
+            com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(activity)
+        }
+        succeed(merged.courses.size)
     }
 
     private fun captureExams(view: WebView) {
@@ -197,19 +198,7 @@ class AutoImportRunner(
                 "rows=" + runCatching { JSONArray(raw).length() }.getOrDefault(0) +
                     " courses=" + exams.size,
             )
-            if (examSaved) return@evaluateJavascript
-            examSaved = true
-            val timetable = pendingTimetable
-            if (timetable != null) {
-                val merged = timetable.copy(courses = timetable.courses + exams)
-                services.timetableStore.save(merged)
-                services.accounts.save(AccountKind.TIMETABLE, username, password)
-                ReminderScheduler.reschedule(activity)
-                activity.lifecycleScope.launch {
-                    com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(activity)
-                }
-                succeed(merged.courses.size)
-            }
+            finishImport(exams)
         }
     }
 
@@ -268,6 +257,7 @@ class AutoImportRunner(
         """.trimIndent()
     }
 }
+
 
 
 
