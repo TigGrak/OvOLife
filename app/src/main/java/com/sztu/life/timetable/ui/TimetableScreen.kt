@@ -15,6 +15,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
 import com.sztu.life.timetable.data.FeaturePreferences
@@ -118,32 +122,26 @@ fun TimetableContent(
         weekPagerState.scrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1))
     }
 
-    Column(
+    val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
+    val headerBackdrop = com.ovolife.app.ui.util.rememberBlurBackdrop(enableBlur)
+    val isMaterial = LocalUiMode.current == UiMode.Material
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val weekdayHeight = if (isMaterial) 38.dp else 42.dp
+    val headerHeight = statusTop + 58.dp + 4.dp + weekdayHeight
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(colors.pageBackground)
             .padding(horizontal = 12.dp),
     ) {
-        TimetableHeader(
-            week = week,
-            rangeLabel = WeekMath.rangeLabel(WeekMath.datesOfWeek(firstMonday, week)),
-            colors = colors,
-            isCurrentWeek = week == currentWeek,
-            hasTimetable = !timetable.isEmpty,
-            refreshing = refreshing,
-            onWeekClick = { showWeekPicker = true },
-            onRefresh = onRefresh,
-            onJumpToCurrentWeek = {
-                scope.launch { weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1)) }
-            },
-        )
-        Spacer(Modifier.height(4.dp))
         if (timetable.isEmpty) {
             TimetableEmptyState(colors = colors, onImport = onImport, modifier = Modifier.fillMaxSize())
         } else {
             HorizontalPager(
                 state = weekPagerState,
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxSize()
+                    .then(if (headerBackdrop != null) Modifier.layerBackdrop(headerBackdrop) else Modifier),
                 beyondViewportPageCount = 1,
             ) { page ->
                 val pageWeek = page + 1
@@ -158,8 +156,53 @@ fun TimetableContent(
                     onCourseClick = { selectedCourse = it },
                     modifier = Modifier.fillMaxSize(),
                     bottomInset = if (LocalEnableFloatingBottomBar.current) contentBottomPadding else 0.dp,
+                    topInset = headerHeight,
                 )
             }
+        }
+
+        val overlayHeader: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (headerBackdrop != null) Modifier
+                        else Modifier.background(colors.pageBackground),
+                    ),
+            ) {
+                TimetableHeader(
+                    week = week,
+                    rangeLabel = WeekMath.rangeLabel(WeekMath.datesOfWeek(firstMonday, week)),
+                    colors = colors,
+                    isCurrentWeek = week == currentWeek,
+                    hasTimetable = !timetable.isEmpty,
+                    refreshing = refreshing,
+                    onWeekClick = { showWeekPicker = true },
+                    onRefresh = onRefresh,
+                    onJumpToCurrentWeek = {
+                        scope.launch { weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1)) }
+                    },
+                )
+                Spacer(Modifier.height(4.dp))
+                if (timetable.isEmpty) {
+                    Spacer(Modifier.height(weekdayHeight))
+                } else {
+                    WeekdayHeader(
+                        dates = WeekMath.datesOfWeek(firstMonday, week),
+                        today = today,
+                        showWeekends = preferences.showWeekends,
+                        selectedDay = selectedDay,
+                        onSelectDay = { selectedDay = it },
+                        colors = colors,
+                        isMaterial = isMaterial,
+                    )
+                }
+            }
+        }
+        if (headerBackdrop != null) {
+            com.ovolife.app.ui.util.BlurredBar(headerBackdrop) { overlayHeader() }
+        } else {
+            overlayHeader()
         }
     }
 
@@ -280,69 +323,14 @@ private fun WeekGrid(
     onCourseClick: (Course) -> Unit,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
+    topInset: Dp = 0.dp,
 ) {
     val isMaterial = LocalUiMode.current == UiMode.Material
     val days = if (showWeekends) (1..7).toList() else (1..5).toList()
     val periodCount = WeekMath.periods.size
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (isMaterial) 38.dp else 42.dp),
-        ) {
-            Spacer(Modifier.width(30.dp))
-            days.forEach { d ->
-                val date = dates[d - 1]
-                val isToday = date == today
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .padding(bottom = if (isMaterial) 3.dp else 0.dp)
-                        .clip(if (isMaterial) CircleShape else RoundedCornerShape(9.dp))
-                        .border(
-                            width = if (isToday && !isMaterial) 1.dp else 0.dp,
-                            color = if (isToday) colors.primary.copy(alpha = 0.60f) else Color.Transparent,
-                            shape = if (isMaterial) CircleShape else RoundedCornerShape(9.dp),
-                        )
-                        .background(
-                            when {
-                                d == selectedDay -> colors.primary.copy(alpha = 0.12f)
-                                isToday -> colors.primary.copy(alpha = 0.18f)
-                                else -> Color.Transparent
-                            },
-                        )
-                        .clickable { onSelectDay(d) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = WeekMath.weekdayShort[d - 1],
-                        fontSize = 11.sp,
-                        lineHeight = 13.sp,
-                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isToday) colors.primary else colors.onSurfaceVariant,
-                    )
-                    Text(
-                        text = WeekMath.shortDate(date),
-                        fontSize = 9.sp,
-                        lineHeight = 11.sp,
-                        color = if (isToday) colors.primary else colors.onSurfaceVariant,
-                    )
-                    if (isToday) {
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 1.dp)
-                                .size(4.dp)
-                                .clip(CircleShape)
-                                .background(colors.primary),
-                        )
-                    }
-                }
-            }
-        }
+    Box(modifier = modifier) {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxSize(),
         ) {
             val viewport = maxHeight
             val rowHeight = 70.dp
@@ -352,17 +340,17 @@ private fun WeekGrid(
                 val position = WeekMath.rowPositionFor(WeekMath.now())
                 if (position != null) {
                     val target = with(density) {
-                        (rowHeight * position - (viewport - bottomInset) / 2).toPx()
+                        (topInset + rowHeight * position - (viewport - bottomInset) / 2).toPx()
                     }
                     val maxScroll = with(density) {
-                        (rowHeight * periodCount + bottomInset - viewport).toPx()
+                        (topInset + rowHeight * periodCount + bottomInset - viewport).toPx()
                     }
                     gridScroll.scrollTo(target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)))
                 }
             }
             Box(modifier = Modifier.fillMaxSize().verticalScroll(gridScroll)) {
                 BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().height(rowHeight * periodCount + bottomInset),
+                    modifier = Modifier.fillMaxWidth().height(topInset + rowHeight * periodCount + bottomInset),
                 ) {
                     val columnWidth = (maxWidth - 30.dp) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
@@ -378,7 +366,7 @@ private fun WeekGrid(
             if (selectedIndex >= 0 && selectedIndex != todayIndex) {
                 Box(
                     modifier = Modifier
-                        .offset(x = 30.dp + columnWidth * selectedIndex, y = 0.dp)
+                        .offset(x = 30.dp + columnWidth * selectedIndex, y = topInset)
                         .width(columnWidth)
                         .height(rowHeight * periodCount)
                         .background(colors.primary.copy(alpha = 0.06f)),
@@ -387,13 +375,14 @@ private fun WeekGrid(
             if (todayIndex >= 0) {
                 Box(
                     modifier = Modifier
-                        .offset(x = 30.dp + columnWidth * todayIndex, y = 0.dp)
+                        .offset(x = 30.dp + columnWidth * todayIndex, y = topInset)
                         .width(columnWidth)
                         .height(rowHeight * periodCount)
                         .background(colors.primary.copy(alpha = 0.12f)),
                 )
             }
             Column(modifier = Modifier.fillMaxSize()) {
+                Spacer(Modifier.height(topInset))
                 WeekMath.periods.forEach { period ->
                     Row(modifier = Modifier.fillMaxWidth().height(rowHeight)) {
                         Column(
@@ -426,7 +415,7 @@ private fun WeekGrid(
                         modifier = Modifier
                             .offset(
                                 x = 30.dp + (maxWidth - 30.dp) / days.size * dayIndex + 1.dp,
-                                y = rowHeight * WeekMath.rowOf(course.startPeriod) + 1.dp,
+                                y = topInset + rowHeight * WeekMath.rowOf(course.startPeriod) + 1.dp,
                             )
                             .width((maxWidth - 30.dp) / days.size - 2.dp)
                             .height(
@@ -494,14 +483,14 @@ private fun WeekGrid(
                 val lineY = rowHeight * timePosition
                 Box(
                     modifier = Modifier
-                        .offset(x = 30.dp + columnWidth * todayIndex, y = lineY)
+                        .offset(x = 30.dp + columnWidth * todayIndex, y = topInset + lineY)
                         .width(columnWidth)
                         .height(2.dp)
                         .background(colors.primary),
                 )
                 Box(
                     modifier = Modifier
-                        .offset(x = 0.dp, y = lineY - 6.dp)
+                        .offset(x = 0.dp, y = topInset + lineY - 6.dp)
                         .width(30.dp)
                         .height(12.dp)
                         .clip(RoundedCornerShape(6.dp))
@@ -725,5 +714,80 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
 
 
 
+
+
+
+
+
+
+
+@Composable
+private fun WeekdayHeader(
+    dates: List<kotlinx.datetime.LocalDate>,
+    today: kotlinx.datetime.LocalDate,
+    showWeekends: Boolean,
+    selectedDay: Int,
+    onSelectDay: (Int) -> Unit,
+    colors: PageColors,
+    isMaterial: Boolean,
+) {
+    val days = if (showWeekends) (1..7).toList() else (1..5).toList()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(if (isMaterial) 38.dp else 42.dp),
+    ) {
+        Spacer(Modifier.width(30.dp))
+        days.forEach { d ->
+            val date = dates[d - 1]
+            val isToday = date == today
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+                    .padding(bottom = if (isMaterial) 3.dp else 0.dp)
+                    .clip(if (isMaterial) CircleShape else RoundedCornerShape(9.dp))
+                    .border(
+                        width = if (isToday && !isMaterial) 1.dp else 0.dp,
+                        color = if (isToday) colors.primary.copy(alpha = 0.60f) else Color.Transparent,
+                        shape = if (isMaterial) CircleShape else RoundedCornerShape(9.dp),
+                    )
+                    .background(
+                        when {
+                            d == selectedDay -> colors.primary.copy(alpha = 0.12f)
+                            isToday -> colors.primary.copy(alpha = 0.18f)
+                            else -> Color.Transparent
+                        },
+                    )
+                    .clickable { onSelectDay(d) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = WeekMath.weekdayShort[d - 1],
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isToday) colors.primary else colors.onSurfaceVariant,
+                )
+                Text(
+                    text = WeekMath.shortDate(date),
+                    fontSize = 9.sp,
+                    lineHeight = 11.sp,
+                    color = if (isToday) colors.primary else colors.onSurfaceVariant,
+                )
+                if (isToday) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 1.dp)
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(colors.primary),
+                    )
+                }
+            }
+        }
+    }
+}
 
 
