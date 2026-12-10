@@ -434,7 +434,7 @@ private fun WeekGrid(
                             val gap = 4.dp
                             val available = (maxHeight - 6.dp).coerceAtLeast(lineHeightDp)
                             val roomLines = if (course.room.isNotBlank()) {
-                                ((available * 0.32f) / roomLineHeightDp).toInt().coerceIn(1, 4)
+                                ((available * 0.45f) / roomLineHeightDp).toInt().coerceIn(2, 4)
                             } else {
                                 0
                             }
@@ -653,6 +653,7 @@ private fun DetailRow(label: String, value: String, colors: PageColors) {
         Text(value, fontSize = 14.sp, color = colors.onBackground)
     }
 }
+
 
 
 
