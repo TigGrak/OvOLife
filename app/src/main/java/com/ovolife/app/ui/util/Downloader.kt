@@ -78,13 +78,12 @@ fun triggerUpdateCheck(context: android.content.Context, channel: Int) {
         val info = runCatching { checkNewVersion(channel) }.getOrNull()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             if (info != null && isNewerVersion(info.versionName, com.ovolife.app.BuildConfig.VERSION_NAME)) {
-                android.widget.Toast.makeText(context, "发现新版本 ${info.versionName}", android.widget.Toast.LENGTH_SHORT).show()
-            } else {
-                android.widget.Toast.makeText(context, "已是最新版本", android.widget.Toast.LENGTH_SHORT).show()
+                com.ovolife.app.templateApp.services.pendingUpdate.value = info
             }
         }
     }
 }
+
 
 
 
