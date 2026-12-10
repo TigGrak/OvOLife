@@ -165,6 +165,7 @@ fun TimetableContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(headerHeight)
                     .then(
                         if (headerBackdrop != null) Modifier
                         else Modifier.background(colors.pageBackground),
@@ -789,5 +790,6 @@ private fun WeekdayHeader(
         }
     }
 }
+
 
 
