@@ -119,7 +119,6 @@ private fun CampusCardMiuix(
             BlurredBar(backdrop) {
                 TopAppBar(
                     title = "校园卡",
-                    largeTitle = "校园卡",
                     color = barColor,
                     scrollBehavior = scrollBehavior,
                     actions = {
@@ -151,7 +150,9 @@ private fun CampusCardMaterial(
 ) {
     val state by controller.state.collectAsState()
     val colors = rememberPageColors()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
+    val backdrop = com.ovolife.app.ui.util.rememberBlurBackdrop(enableBlur)
+    val barColor = if (backdrop != null) androidx.compose.ui.graphics.Color.Transparent else colors.pageBackground
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -160,22 +161,24 @@ private fun CampusCardMaterial(
             WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
         ),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("校园卡") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.pageBackground,
-                    scrolledContainerColor = colors.pageBackground,
-                ),
-                windowInsets = WindowInsets.safeDrawing.only(
-                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                ),
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    CampusTopActions(state, session, controller)
-                },
-            )
+            com.ovolife.app.ui.util.BlurredBar(backdrop) {
+                androidx.compose.material3.TopAppBar(
+                    title = { Text("校园卡") },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = barColor,
+                        scrolledContainerColor = barColor,
+                    ),
+                    windowInsets = WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                    ),
+                    actions = {
+                        CampusTopActions(state, session, controller)
+                    },
+                )
+            }
         },
     ) { innerPadding ->
+        Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
         CampusCardBody(
             state = state,
             controller = controller,
@@ -184,6 +187,7 @@ private fun CampusCardMaterial(
             modifier = Modifier.padding(innerPadding),
             contentBottomPadding = contentBottomPadding + 16.dp,
         )
+        }
     }
 }
 
@@ -364,7 +368,7 @@ private fun ReadyCard(
     val qr by rememberQrImage(data.qrImageBase64)
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         Box(
             modifier = Modifier
@@ -573,7 +577,7 @@ private fun ReadyCardMiuix(
     val colorScheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         top.yukonga.miuix.kmp.basic.Card(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -743,6 +747,7 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 
 

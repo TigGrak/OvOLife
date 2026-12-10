@@ -254,6 +254,8 @@ fun MainScreen(
         }
     }
     LaunchedEffect(Unit) {
+        if (templateApp.services.updateCheckDone) return@LaunchedEffect
+        templateApp.services.updateCheckDone = true
         val channel = SettingsRepositoryImpl().updateChannel
         if (channel != 0) {
             val info = withContext(Dispatchers.IO) {
@@ -326,8 +328,8 @@ fun MainScreen(
                 modifier = androidx.compose.ui.Modifier
                     .fillMaxWidth()
                     .heightIn(
-                        max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.45f)
-                            .dp.coerceAtMost(320.dp),
+                        max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.30f)
+                            .dp.coerceAtMost(240.dp),
                     )
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()),
             ) {
@@ -512,6 +514,7 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
 
 
 
