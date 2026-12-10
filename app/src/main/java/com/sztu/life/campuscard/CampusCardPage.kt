@@ -8,6 +8,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -382,6 +384,13 @@ private fun ReadyCard(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
+            .then(
+                if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
+                    Modifier.scrollEndHaptic().overScrollVertical()
+                } else {
+                    Modifier
+                },
+            )
             .padding(top = contentTopPadding + 12.dp, bottom = contentBottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -594,6 +603,13 @@ private fun ReadyCardMiuix(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
+            .then(
+                if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
+                    Modifier.scrollEndHaptic().overScrollVertical()
+                } else {
+                    Modifier
+                },
+            )
             .padding(top = contentTopPadding + 12.dp, bottom = contentBottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -764,6 +780,7 @@ private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
         value = decoded
     }
 }
+
 
 
 

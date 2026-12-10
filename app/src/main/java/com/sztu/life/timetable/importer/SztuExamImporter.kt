@@ -20,16 +20,18 @@ object SztuExamImporter {
         val quotedTerm = org.json.JSONObject.quote(term)
         val js = """
             (function() {
-              var body = 'xnxqid=' + encodeURIComponent($quotedTerm);
-              fetch('/jsxsd/xsks/xsksap_list', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-                body: body,
-                credentials: 'include'
-              }).then(function(r) { return r.text(); }).then(function(html) {
+              var params = new URLSearchParams();
+              params.append('xqlbmc', '');
+              params.append('sxxnxq', '');
+              params.append('dqxnxq', '');
+              params.append('ckbz', '');
+              params.append('xnxqid', $quotedTerm);
+              params.append('xqlb', '');
+              params.append('key', '');
+              function rowsFromHtml(html) {
                 var doc = new DOMParser().parseFromString(html, 'text/html');
                 var table = doc.getElementById('dataList') || doc.querySelector('table');
-                if (!table) { return '[]'; }
+                if (!table) return [];
                 var rows = [];
                 var trs = table.querySelectorAll('tr');
                 for (var i = 0; i < trs.length; i++) {
@@ -40,7 +42,21 @@ object SztuExamImporter {
                   }
                   if (row.length > 0) rows.push(row);
                 }
-                return JSON.stringify(rows);
+                return rows;
+              }
+              fetch('/jsxsd/xsks/xsksap_list', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: params.toString(),
+                credentials: 'include'
+              }).then(function(r) { return r.text(); }).then(function(html) {
+                var rows = rowsFromHtml(html);
+                if (rows.length >= 2) return JSON.stringify(rows);
+                return fetch('/jsxsd/xsks/xsksap_query?xnxqid=' + encodeURIComponent($quotedTerm), {
+                  credentials: 'include'
+                }).then(function(r) { return r.text(); }).then(function(html2) {
+                  return JSON.stringify(rowsFromHtml(html2));
+                });
               }).catch(function() { return '[]'; });
             })();
         """.trimIndent()
@@ -135,3 +151,4 @@ object SztuExamImporter {
             (parts.getOrNull(1)?.toIntOrNull() ?: 0)
     }
 }
+

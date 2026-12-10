@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
@@ -384,7 +385,10 @@ private fun WeekGrid(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(gridScroll)
-                    .then(if (isMaterial) Modifier else Modifier.scrollEndHaptic()),
+                    .then(
+                        if (isMaterial) Modifier
+                        else Modifier.scrollEndHaptic().overScrollVertical(),
+                    ),
             ) {
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth().height(topInset + hourHeight * hourCount + bottomInset),
@@ -942,6 +946,7 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
 
 
 
