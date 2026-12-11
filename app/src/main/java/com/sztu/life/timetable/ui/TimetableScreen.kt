@@ -70,8 +70,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
 import com.sztu.life.timetable.data.FeaturePreferences
@@ -95,7 +93,6 @@ private val courseColors = listOf(
     Color(0xFFF97316),
 )
 
-private var timetableHapticLastAt = 0L
 
 @Composable
 fun TimetableContent(
@@ -139,31 +136,6 @@ fun TimetableContent(
     val weekdayHeight = if (isMaterial) 38.dp else 42.dp
     val headerHeight = statusTop + 58.dp + 4.dp + weekdayHeight
     val sharedGridScroll = rememberScrollState()
-    val timetableEdgeHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    androidx.compose.runtime.LaunchedEffect(sharedGridScroll) {
-        var prevValue = sharedGridScroll.value
-        var gestureStart: Int? = null
-        var wasScrolling = false
-        androidx.compose.runtime.snapshotFlow {
-            sharedGridScroll.value to sharedGridScroll.isScrollInProgress
-        }.collect { (value, scrolling) ->
-            if (scrolling && !wasScrolling) gestureStart = value
-            wasScrolling = scrolling
-            val nowMs = System.currentTimeMillis()
-            val topArrival = value == 0 && prevValue > 0
-            val bottomArrival = value >= sharedGridScroll.maxValue && prevValue < sharedGridScroll.maxValue
-            if ((topArrival || bottomArrival) && nowMs - timetableHapticLastAt > 450) {
-                val start = gestureStart ?: prevValue
-                if (kotlin.math.abs(value - start) > 250) {
-                    timetableHapticLastAt = nowMs
-                    timetableEdgeHaptic.performHapticFeedback(
-                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
-                    )
-                }
-            }
-            prevValue = value
-        }
-    }
     var measuredHeaderPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val headerInset = if (measuredHeaderPx > 0) with(density) { measuredHeaderPx.toDp() } else headerHeight
@@ -433,10 +405,6 @@ private fun WeekGrid(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (isMaterial) Modifier
-                        else Modifier.scrollEndHaptic().overScrollVertical(),
-                    )
                     .verticalScroll(gridScroll),
             ) {
                 BoxWithConstraints(
@@ -995,6 +963,8 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
+
 
 
 
