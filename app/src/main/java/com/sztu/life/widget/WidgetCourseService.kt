@@ -16,7 +16,6 @@ class WidgetCourseFactory(private val context: Context) : RemoteViewsService.Rem
 
     private var courses: List<Course> = emptyList()
     private var tomorrow = false
-    private var night = false
 
     override fun onCreate() = refresh()
 
@@ -25,7 +24,6 @@ class WidgetCourseFactory(private val context: Context) : RemoteViewsService.Rem
     private fun refresh() {
         val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
         tomorrow = prefs.getBoolean("show_tomorrow", false)
-        night = WidgetData.isAppDark(context)
         courses = WidgetData.courses(context, tomorrow)
     }
 
@@ -38,17 +36,15 @@ class WidgetCourseFactory(private val context: Context) : RemoteViewsService.Rem
     override fun getViewAt(position: Int): RemoteViews? {
         val course = courses.getOrNull(position) ?: return null
         val row = RemoteViews(context.packageName, R.layout.widget_course_item)
-        val title = if (night) 0xFFFFFFFF.toInt() else 0xFF1B1B1F.toInt()
-        val subtitle = if (night) 0xFFA8A8B0.toInt() else 0xFF5A5A63.toInt()
         val done = WidgetData.isCompleted(course, tomorrow)
         row.setTextViewText(R.id.course_name, course.name)
         row.setTextViewText(
             R.id.course_time,
             "${com.sztu.life.timetable.domain.WeekMath.period(course.startPeriod)?.start.orEmpty()} · ${course.room}",
         )
-        row.setTextColor(R.id.course_name, title)
-        row.setTextColor(R.id.course_time, subtitle)
-        row.setTextColor(R.id.course_badge, subtitle)
+        row.setColorStateList(R.id.course_name, "setTextColor", R.color.widget_title)
+        row.setColorStateList(R.id.course_time, "setTextColor", R.color.widget_subtitle)
+        row.setColorStateList(R.id.course_badge, "setTextColor", R.color.widget_subtitle)
         row.setInt(
             R.id.course_bar,
             "setBackgroundColor",
@@ -66,5 +62,6 @@ class WidgetCourseFactory(private val context: Context) : RemoteViewsService.Rem
 
     override fun hasStableIds(): Boolean = false
 }
+
 
 

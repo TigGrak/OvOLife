@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -63,12 +64,17 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import com.ovolife.app.ui.component.bottombar.BottomBar
 import com.ovolife.app.ui.component.bottombar.MainPagerState
 import com.ovolife.app.ui.component.bottombar.SideRail
@@ -423,6 +429,25 @@ fun MainScreen(
     val startPage = if (pending in 0 until MainPagerConfig.PAGE_COUNT) pending else initialPage
     val pagerState = rememberPagerState(initialPage = startPage, pageCount = { MainPagerConfig.PAGE_COUNT })
     val mainPagerState = rememberMainPagerState(pagerState, animatePageChanges = !useNavigationRail)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val pagerScope = rememberCoroutineScope()
+    DisposableEffect(lifecycleOwner, pagerState) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                pagerScope.launch {
+                    val offset = pagerState.currentPageOffsetFraction
+                    val target = (pagerState.currentPage + offset).roundToInt()
+                        .coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0))
+                    if (offset != 0f || pagerState.isScrollInProgress) {
+                        pagerState.scrollToPage(target)
+                    }
+                    mainPagerState.syncPage()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val pagerMode = PagerInterceptionMode.entries.getOrElse(pagerInterceptionMode) { PagerInterceptionMode.Native }
     val interceptPagerGestures = pagerMode == PagerInterceptionMode.CrossAxisInterceptor
     val uiMode = LocalUiMode.current
@@ -577,6 +602,10 @@ private fun MainScreenBackHandler(
         }
     )
 }
+
+
+
+
 
 
 

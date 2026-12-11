@@ -1,5 +1,6 @@
 package com.sztu.life.widget
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -26,13 +27,13 @@ import kotlinx.datetime.plus
 class TodayTimetableWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        ids.forEach { id -> manager.updateAppWidget(id, buildViews(context)) }
-        manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_courses)
+        refreshAll(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
+            ACTION_REFRESH -> refreshAll(context)
             ACTION_TOGGLE -> {
                 val now = System.currentTimeMillis()
                 if (now - lastToggleAt < 400L) return
@@ -52,49 +53,28 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
 
     private fun buildViews(context: Context): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_ovolife)
-        val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        val dark = WidgetData.isAppDark(context)
-        val seed = settings.getInt("key_color", 0).takeIf { it != 0 } ?: 0xFF3B82F6.toInt()
-        val scheme = com.materialkolor.scheme.SchemeTonalSpot(
-            com.materialkolor.hct.Hct.fromInt(seed),
-            dark,
-            0.0,
-        )
-        val mdc = com.materialkolor.dynamiccolor.MaterialDynamicColors()
-        val colors = Palette(
-            background = mdc.surface().getArgb(scheme),
-            title = mdc.onSurface().getArgb(scheme),
-            subtitle = mdc.onSurfaceVariant().getArgb(scheme),
-            accent = mdc.primary().getArgb(scheme),
-            button = mdc.primaryContainer().getArgb(scheme),
-        )
-
         views.setInt(
             R.id.widget_root,
             "setBackgroundResource",
-            if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light,
+            R.drawable.widget_bg,
         )
         views.setInt(
             R.id.widget_toggle,
             "setBackgroundResource",
-            if (dark) R.drawable.widget_button_bg_dark else R.drawable.widget_button_bg_light,
+            R.drawable.widget_button_bg,
         )
         views.setInt(
             R.id.widget_qr,
             "setBackgroundResource",
-            if (dark) R.drawable.widget_button_bg_dark else R.drawable.widget_button_bg_light,
+            R.drawable.widget_button_bg,
         )
-        views.setTextColor(R.id.widget_title, colors.title)
-        views.setTextColor(R.id.widget_subtitle, colors.subtitle)
-        views.setTextColor(R.id.widget_footer, colors.subtitle)
-        views.setImageViewResource(
-            R.id.widget_toggle,
-            if (dark) R.drawable.ic_chevron_right else R.drawable.ic_chevron_right_black,
-        )
-        views.setImageViewResource(
-            R.id.widget_qr,
-            if (dark) R.drawable.ic_qr_code else R.drawable.ic_qr_code_black,
-        )
+        views.setColorStateList(R.id.widget_title, "setTextColor", R.color.widget_title)
+        views.setColorStateList(R.id.widget_subtitle, "setTextColor", R.color.widget_subtitle)
+        views.setColorStateList(R.id.widget_footer, "setTextColor", R.color.widget_subtitle)
+        views.setColorStateList(R.id.widget_toggle, "setImageTintList", R.color.widget_icon)
+        views.setColorStateList(R.id.widget_qr, "setImageTintList", R.color.widget_icon)
+        views.setImageViewResource(R.id.widget_toggle, R.drawable.ic_chevron_right)
+        views.setImageViewResource(R.id.widget_qr, R.drawable.ic_qr_code)
 
         val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
         val showTomorrow = prefs.getBoolean("show_tomorrow", false)
@@ -111,19 +91,14 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         )
         views.setImageViewResource(
             R.id.widget_toggle,
-            when {
-                showTomorrow && dark -> R.drawable.ic_chevron_left
-                showTomorrow -> R.drawable.ic_chevron_left_black
-                dark -> R.drawable.ic_chevron_right
-                else -> R.drawable.ic_chevron_right_black
-            },
+            if (showTomorrow) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right,
         )
         views.setRemoteAdapter(
             R.id.widget_courses,
             android.content.Intent(context, WidgetCourseService::class.java),
         )
         views.setEmptyView(R.id.widget_courses, R.id.widget_empty)
-        views.setTextColor(R.id.widget_empty, colors.subtitle)
+        views.setColorStateList(R.id.widget_empty, "setTextColor", R.color.widget_subtitle)
         val completed = if (showTomorrow) 0 else courses.count { WidgetData.isCompleted(it, false) }
         views.setTextViewText(
             R.id.widget_footer,
@@ -203,19 +178,12 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         return palette[abs(course.name.hashCode()) % palette.size]
     }
 
-    private data class Palette(
-        val background: Int,
-        val title: Int,
-        val subtitle: Int,
-        val accent: Int,
-        val button: Int,
-    )
-
     companion object {
         @Volatile
         private var lastToggleAt = 0L
 
         fun refreshAll(context: Context) {
+            scheduleNextPeriodRefresh(context)
             val manager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
             val ids = manager.getAppWidgetIds(component)
@@ -226,11 +194,42 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         }
 
         private const val ACTION_TOGGLE = "com.sztu.life.widget.TOGGLE_TOMORROW"
+        private const val ACTION_REFRESH = "com.sztu.life.widget.REFRESH"
         private const val REQUEST_TOGGLE = 100
         private const val REQUEST_CAMPUS = 101
         private const val REQUEST_OPEN = 102
+        private const val REQUEST_REFRESH = 103
+
+        private fun scheduleNextPeriodRefresh(context: Context) {
+            val now = WeekMath.now()
+            val nowMinutes = now.hour * 60 + now.minute
+            val nextEnd = WeekMath.periods.mapNotNull { period ->
+                val parts = period.end.split(":")
+                (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
+                    (parts.getOrNull(1)?.toIntOrNull() ?: 0)
+            }.filter { it > nowMinutes }.minOrNull()
+            val delay = if (nextEnd != null) {
+                ((nextEnd - nowMinutes) * 60_000L).coerceAtLeast(60_000L)
+            } else {
+                6 * 60 * 60_000L
+            }
+            val manager = context.getSystemService(AlarmManager::class.java) ?: return
+            val pending = PendingIntent.getBroadcast(
+                context,
+                REQUEST_REFRESH,
+                Intent(context, TodayTimetableWidgetProvider::class.java).setAction(ACTION_REFRESH),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            manager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                System.currentTimeMillis() + delay,
+                pending,
+            )
+        }
     }
 }
+
+
 
 
 
