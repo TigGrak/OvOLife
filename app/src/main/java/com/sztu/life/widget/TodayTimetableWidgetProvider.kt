@@ -53,26 +53,29 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
 
     private fun buildViews(context: Context): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_ovolife)
-        views.setInt(
-            R.id.widget_root,
-            "setBackgroundResource",
-            R.drawable.widget_bg,
-        )
-        views.setInt(
-            R.id.widget_toggle,
-            "setBackgroundResource",
-            R.drawable.widget_button_bg,
-        )
-        views.setInt(
-            R.id.widget_qr,
-            "setBackgroundResource",
-            R.drawable.widget_button_bg,
-        )
-        views.setColorStateList(R.id.widget_title, "setTextColor", R.color.widget_title)
-        views.setColorStateList(R.id.widget_subtitle, "setTextColor", R.color.widget_subtitle)
-        views.setColorStateList(R.id.widget_footer, "setTextColor", R.color.widget_subtitle)
-        views.setColorStateList(R.id.widget_toggle, "setImageTintList", R.color.widget_icon)
-        views.setColorStateList(R.id.widget_qr, "setImageTintList", R.color.widget_icon)
+        fun cs(colorRes: Int) = android.content.res.ColorStateList.valueOf(context.getColor(colorRes))
+        val bgLight = cs(R.color.widget_bg_light)
+        val bgNight = cs(R.color.widget_bg_night)
+        val buttonLight = cs(R.color.widget_button_bg_light)
+        val buttonNight = cs(R.color.widget_button_bg_night)
+        val titleLight = cs(R.color.widget_title_light)
+        val titleNight = cs(R.color.widget_title_night)
+        val subtitleLight = cs(R.color.widget_subtitle_light)
+        val subtitleNight = cs(R.color.widget_subtitle_night)
+        val iconLight = cs(R.color.widget_icon_light)
+        val iconNight = cs(R.color.widget_icon_night)
+
+        views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg)
+        views.setColorStateList(R.id.widget_root, "setBackgroundTintList", bgLight, bgNight)
+        views.setInt(R.id.widget_toggle, "setBackgroundResource", R.drawable.widget_button_bg)
+        views.setColorStateList(R.id.widget_toggle, "setBackgroundTintList", buttonLight, buttonNight)
+        views.setInt(R.id.widget_qr, "setBackgroundResource", R.drawable.widget_button_bg)
+        views.setColorStateList(R.id.widget_qr, "setBackgroundTintList", buttonLight, buttonNight)
+        views.setColorStateList(R.id.widget_title, "setTextColor", titleLight, titleNight)
+        views.setColorStateList(R.id.widget_subtitle, "setTextColor", subtitleLight, subtitleNight)
+        views.setColorStateList(R.id.widget_footer, "setTextColor", subtitleLight, subtitleNight)
+        views.setColorStateList(R.id.widget_toggle, "setImageTintList", iconLight, iconNight)
+        views.setColorStateList(R.id.widget_qr, "setImageTintList", iconLight, iconNight)
         views.setImageViewResource(R.id.widget_toggle, R.drawable.ic_chevron_right)
         views.setImageViewResource(R.id.widget_qr, R.drawable.ic_qr_code)
 
@@ -98,7 +101,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             android.content.Intent(context, WidgetCourseService::class.java),
         )
         views.setEmptyView(R.id.widget_courses, R.id.widget_empty)
-        views.setColorStateList(R.id.widget_empty, "setTextColor", R.color.widget_subtitle)
+        views.setColorStateList(R.id.widget_empty, "setTextColor", subtitleLight, subtitleNight)
         val completed = if (showTomorrow) 0 else courses.count { WidgetData.isCompleted(it, false) }
         views.setTextViewText(
             R.id.widget_footer,
@@ -228,6 +231,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+
 
 
 

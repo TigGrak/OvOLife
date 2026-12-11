@@ -42,9 +42,25 @@ class WidgetCourseFactory(private val context: Context) : RemoteViewsService.Rem
             R.id.course_time,
             "${com.sztu.life.timetable.domain.WeekMath.period(course.startPeriod)?.start.orEmpty()} · ${course.room}",
         )
-        row.setColorStateList(R.id.course_name, "setTextColor", R.color.widget_title)
-        row.setColorStateList(R.id.course_time, "setTextColor", R.color.widget_subtitle)
-        row.setColorStateList(R.id.course_badge, "setTextColor", R.color.widget_subtitle)
+        fun cs(colorRes: Int) = android.content.res.ColorStateList.valueOf(context.getColor(colorRes))
+        row.setColorStateList(
+            R.id.course_name,
+            "setTextColor",
+            cs(R.color.widget_title_light),
+            cs(R.color.widget_title_night),
+        )
+        row.setColorStateList(
+            R.id.course_time,
+            "setTextColor",
+            cs(R.color.widget_subtitle_light),
+            cs(R.color.widget_subtitle_night),
+        )
+        row.setColorStateList(
+            R.id.course_badge,
+            "setTextColor",
+            cs(R.color.widget_subtitle_light),
+            cs(R.color.widget_subtitle_night),
+        )
         row.setInt(
             R.id.course_bar,
             "setBackgroundColor",
@@ -62,6 +78,7 @@ class WidgetCourseFactory(private val context: Context) : RemoteViewsService.Rem
 
     override fun hasStableIds(): Boolean = false
 }
+
 
 
 
