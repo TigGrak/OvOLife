@@ -12,8 +12,6 @@
 
     <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
 
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-
     <application
         android:name=".TemplateApplication"
         android:allowBackup="false"
@@ -86,6 +84,7 @@
     </application>
 
 </manifest>
+
 
 
 
