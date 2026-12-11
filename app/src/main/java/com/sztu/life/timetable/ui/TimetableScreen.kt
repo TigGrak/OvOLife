@@ -73,7 +73,6 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.ovolife.app.ui.LocalUiMode
-import com.sztu.life.campuscard.scrollEdgeHaptic
 import com.ovolife.app.ui.UiMode
 import com.sztu.life.timetable.data.FeaturePreferences
 import com.sztu.life.timetable.domain.WeekMath
@@ -409,7 +408,7 @@ private fun WeekGrid(
                     .fillMaxSize()
                     .then(
                         if (isMaterial) Modifier
-                        else Modifier.scrollEdgeHaptic(gridScroll),
+                        else Modifier.scrollEndHaptic().overScrollVertical(),
                     )
                     .verticalScroll(gridScroll),
             ) {
@@ -969,6 +968,8 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
+
 
 
 
