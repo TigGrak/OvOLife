@@ -39,7 +39,6 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
                 val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
                 val tomorrow = !prefs.getBoolean("show_tomorrow", false)
                 prefs.edit().putBoolean("show_tomorrow", tomorrow).commit()
-                android.util.Log.d("HapticTest", "toggle tomorrow=$tomorrow")
                 if (tomorrow) scheduleRevert(context) else cancelRevert(context)
                 refreshAll(context)
             }
@@ -226,7 +225,6 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
             if (prefs.getBoolean("show_tomorrow", false)) {
                 prefs.edit().putBoolean("show_tomorrow", false).commit()
-                android.util.Log.d("HapticTest", "widget revert today")
                 refreshAll(context)
             }
         }
