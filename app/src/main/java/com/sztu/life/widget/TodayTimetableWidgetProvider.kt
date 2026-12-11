@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.RemoteViews
 import com.ovolife.app.R
@@ -34,18 +36,12 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_TOGGLE -> {
-                val now = System.currentTimeMillis()
-                if (now - lastToggleAt < 400L) return
-                lastToggleAt = now
                 val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
-                prefs.edit()
-                    .putBoolean("show_tomorrow", !prefs.getBoolean("show_tomorrow", false))
-                    .commit()
-                val manager = AppWidgetManager.getInstance(context)
-                val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
-                val ids = manager.getAppWidgetIds(component)
-                ids.forEach { id -> manager.updateAppWidget(id, buildViews(context)) }
-                manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_courses)
+                val tomorrow = !prefs.getBoolean("show_tomorrow", false)
+                prefs.edit().putBoolean("show_tomorrow", tomorrow).commit()
+                android.util.Log.d("HapticTest", "toggle tomorrow=$tomorrow")
+                if (tomorrow) scheduleRevert(context) else cancelRevert(context)
+                refreshAll(context)
             }
         }
     }
@@ -212,9 +208,6 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
     )
 
     companion object {
-        @Volatile
-        private var lastToggleAt = 0L
-
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
@@ -225,23 +218,34 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_courses)
         }
 
+        private val revertHandler = Handler(Looper.getMainLooper())
+        @Volatile
+        private var revertContext: Context? = null
+        private val revertRunnable = Runnable {
+            val context = revertContext ?: return@Runnable
+            val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
+            if (prefs.getBoolean("show_tomorrow", false)) {
+                prefs.edit().putBoolean("show_tomorrow", false).commit()
+                android.util.Log.d("HapticTest", "widget revert today")
+                refreshAll(context)
+            }
+        }
+
+        fun scheduleRevert(context: Context) {
+            revertContext = context.applicationContext
+            revertHandler.removeCallbacks(revertRunnable)
+            revertHandler.postDelayed(revertRunnable, 3_000L)
+        }
+
+        fun cancelRevert(context: Context) {
+            revertHandler.removeCallbacks(revertRunnable)
+        }
+
         private const val ACTION_TOGGLE = "com.sztu.life.widget.TOGGLE_TOMORROW"
         private const val REQUEST_TOGGLE = 100
         private const val REQUEST_CAMPUS = 101
         private const val REQUEST_OPEN = 102
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 
