@@ -145,7 +145,7 @@ fun TimetableContent(
         modifier = modifier
             .fillMaxSize()
             .background(colors.pageBackground)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 8.dp),
     ) {
         if (timetable.isEmpty) {
             TimetableEmptyState(colors = colors, onImport = onImport, modifier = Modifier.fillMaxSize())
@@ -411,7 +411,7 @@ private fun WeekGrid(
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth().height(topInset + hourHeight * hourCount + bottomInset),
                 ) {
-                    val axisWidth = 20.dp
+                    val axisWidth = 18.dp
                     val columnWidth = (maxWidth - axisWidth) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
             var nowTime by remember { mutableStateOf(WeekMath.now()) }
@@ -464,7 +464,7 @@ private fun WeekGrid(
                     drawLine(
                         color = lineColor,
                         start = androidx.compose.ui.geometry.Offset(x, 0f),
-                        end = androidx.compose.ui.geometry.Offset(x, size.height),
+                        end = androidx.compose.ui.geometry.Offset(x, topInset.toPx() + hourPx * hourCount),
                         strokeWidth = stroke,
                     )
                 }
@@ -473,14 +473,14 @@ private fun WeekGrid(
             for (hour in 0..hourCount) {
                 Box(
                     modifier = Modifier
-                        .offset(x = 0.dp, y = topInset + hourHeight * hour - 6.dp)
+                        .offset(x = 2.dp, y = topInset + hourHeight * hour - 6.dp)
                         .width(axisWidth - 4.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Text(
                         text = if (hour == hourCount) "24:00" else "%02d:00".format(hour),
-                        fontSize = 4.5.sp,
-                        lineHeight = 6.sp,
+                        fontSize = 5.sp,
+                        lineHeight = 7.sp,
                         color = colors.onSurfaceVariant.copy(alpha = 0.7f),
                     )
                 }
@@ -515,7 +515,7 @@ private fun WeekGrid(
                                 },
                             )
                             .clickable { onCourseClick(course) }
-                            .padding(2.dp),
+                            .padding(horizontal = 3.dp, vertical = 2.dp),
                     ) {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val lineHeightDp = 10.dp
@@ -818,7 +818,7 @@ private fun WeekdayHeader(
             .fillMaxWidth()
             .height(if (isMaterial) 38.dp else 42.dp),
     ) {
-        val axis = 20.dp
+        val axis = 18.dp
         val column = (maxWidth - axis) / days.size
         days.forEachIndexed { index, d ->
             val date = dates[d - 1]
