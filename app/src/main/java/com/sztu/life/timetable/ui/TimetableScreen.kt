@@ -515,11 +515,11 @@ private fun WeekGrid(
                                 },
                             )
                             .clickable { onCourseClick(course) }
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                            .padding(start = 4.dp, end = 4.dp, top = 3.dp, bottom = 1.dp),
                     ) {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val lineHeightDp = 10.dp
-                            val metaLineHeightDp = 8.dp
+                            val metaLineHeightDp = 7.dp
                             val gap = 1.dp
                             val startTime = WeekMath.period(course.startPeriod)?.start.orEmpty()
                             val available = (maxHeight - 2.dp).coerceAtLeast(lineHeightDp)
@@ -531,14 +531,14 @@ private fun WeekGrid(
                                     Text(
                                         text = startTime,
                                         fontSize = 6.5.sp,
-                                        lineHeight = 8.sp,
+                                        lineHeight = 7.sp,
                                         color = colors.onSurfaceVariant,
                                         maxLines = 1,
                                     )
                                 }
                                 Text(
                                     text = course.name,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.sp,
                                     lineHeight = 10.sp,
                                     fontWeight = if (isMaterial) FontWeight.Medium else FontWeight.SemiBold,
                                     color = colors.onBackground,
@@ -549,7 +549,7 @@ private fun WeekGrid(
                                     Text(
                                         text = course.room,
                                         fontSize = 6.5.sp,
-                                        lineHeight = 8.sp,
+                                        lineHeight = 7.sp,
                                         color = colors.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -571,10 +571,10 @@ private fun WeekGrid(
                 )
                 Box(
                     modifier = Modifier
-                        .offset(x = 2.dp, y = topInset + lineY - 6.dp)
-                        .width(axisWidth - 4.dp)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .offset(x = 4.dp, y = topInset + lineY - 5.dp)
+                        .width(18.dp)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
                         .background(colors.primary),
                     contentAlignment = Alignment.Center,
                 ) {
