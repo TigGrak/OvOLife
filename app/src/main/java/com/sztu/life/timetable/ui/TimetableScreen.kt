@@ -411,7 +411,8 @@ private fun WeekGrid(
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth().height(topInset + hourHeight * hourCount + bottomInset),
                 ) {
-                    val columnWidth = (maxWidth - 30.dp) / days.size
+                    val axisWidth = 22.dp
+                    val columnWidth = (maxWidth - axisWidth) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
             var nowTime by remember { mutableStateOf(WeekMath.now()) }
             LaunchedEffect(Unit) {
@@ -426,7 +427,7 @@ private fun WeekGrid(
             if (selectedIndex >= 0 && selectedIndex != todayIndex) {
                 Box(
                     modifier = Modifier
-                        .offset(x = 30.dp + columnWidth * selectedIndex, y = topInset)
+                        .offset(x = axisWidth + columnWidth * selectedIndex, y = topInset)
                         .width(columnWidth)
                         .height(hourHeight * hourCount)
                         .background(colors.primary.copy(alpha = 0.06f)),
@@ -435,14 +436,14 @@ private fun WeekGrid(
             if (todayIndex >= 0) {
                 Box(
                     modifier = Modifier
-                        .offset(x = 30.dp + columnWidth * todayIndex, y = topInset)
+                        .offset(x = axisWidth + columnWidth * todayIndex, y = topInset)
                         .width(columnWidth)
                         .height(hourHeight * hourCount)
                         .background(colors.primary.copy(alpha = 0.12f)),
                 )
             }
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val axisPx = 30.dp.toPx()
+                val axisPx = axisWidth.toPx()
                 val hourPx = hourHeight.toPx()
                 val lineColor = colors.outline.copy(alpha = if (isMaterial) 0.16f else 0.26f)
                 val stroke = (if (isMaterial) 0.5.dp else 0.7.dp).toPx()
@@ -473,7 +474,7 @@ private fun WeekGrid(
                 Box(
                     modifier = Modifier
                         .offset(x = 0.dp, y = topInset + hourHeight * hour - 6.dp)
-                        .width(30.dp),
+                        .width(axisWidth),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Text(
@@ -491,13 +492,13 @@ private fun WeekGrid(
                     Box(
                         modifier = Modifier
                             .offset(
-                                x = 30.dp + (maxWidth - 30.dp) / days.size * dayIndex + 1.dp,
+                                x = axisWidth + (maxWidth - axisWidth) / days.size * dayIndex + 0.5.dp,
                                 y = topInset + hourHeight * (periodStartMinutes(course) / 60f),
                             )
-                            .width((maxWidth - 30.dp) / days.size - 2.dp)
+                            .width((maxWidth - axisWidth) / days.size - 1.dp)
                             .height(
                                 (hourHeight * ((periodEndMinutes(course) - periodStartMinutes(course)) / 60f))
-                                    .coerceAtLeast(40.dp) - 2.dp,
+                                    .coerceAtLeast(42.dp) - 2.dp,
                             )
                             .padding(1.dp)
                             .clip(RoundedCornerShape(if (isMaterial) 12.dp else 8.dp))
@@ -517,7 +518,7 @@ private fun WeekGrid(
                             .padding(4.dp),
                     ) {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                            val lineHeightDp = 9.dp
+                            val lineHeightDp = 10.dp
                             val metaLineHeightDp = 8.dp
                             val gap = 1.dp
                             val startTime = WeekMath.period(course.startPeriod)?.start.orEmpty()
@@ -563,7 +564,7 @@ private fun WeekGrid(
                 val lineY = hourHeight * timePosition
                 Box(
                     modifier = Modifier
-                        .offset(x = 30.dp + columnWidth * todayIndex, y = topInset + lineY)
+                        .offset(x = axisWidth + columnWidth * todayIndex, y = topInset + lineY)
                         .width(columnWidth)
                         .height(2.dp)
                         .background(colors.primary),
@@ -977,6 +978,7 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
 
 
 
