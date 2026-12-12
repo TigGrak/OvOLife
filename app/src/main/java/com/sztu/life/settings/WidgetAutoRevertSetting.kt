@@ -12,12 +12,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ovolife.app.templateApp
 import com.ovolife.app.ui.component.material.SegmentedColumn
-import com.ovolife.app.ui.component.material.SegmentedSwitchItem
+import com.ovolife.app.ui.component.material.SegmentedDropdownItem
 import com.sztu.life.widget.TodayTimetableWidgetProvider
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val REVERT_OPTIONS = listOf(0, 3, 5, 8, 10)
+private val REVERT_LABELS = listOf("不自动返回", "3 秒", "5 秒", "8 秒", "10 秒")
+
+private fun indexOfSeconds(seconds: Int): Int =
+    REVERT_OPTIONS.indexOf(seconds).takeIf { it >= 0 } ?: 1
 
 @Composable
 fun WidgetAutoRevertCardMiuix() {
@@ -29,9 +35,9 @@ fun WidgetAutoRevertCardMiuix() {
             .padding(top = 12.dp)
             .fillMaxWidth(),
     ) {
-        SwitchPreference(
+        OverlayDropdownPreference(
             title = "小组件自动返回",
-            summary = "切到明天后 3 秒自动回到今天",
+            summary = "切换到明天后自动回到今天",
             startAction = {
                 Icon(
                     Icons.Rounded.Autorenew,
@@ -40,9 +46,12 @@ fun WidgetAutoRevertCardMiuix() {
                     modifier = Modifier.padding(end = 6.dp),
                 )
             },
-            checked = features.widgetAutoRevert,
-            onCheckedChange = { value ->
-                services.featurePreferences.update { it.copy(widgetAutoRevert = value) }
+            items = REVERT_LABELS,
+            selectedIndex = indexOfSeconds(features.widgetAutoRevertSeconds),
+            onSelectedIndexChange = { index ->
+                services.featurePreferences.update {
+                    it.copy(widgetAutoRevertSeconds = REVERT_OPTIONS[index])
+                }
                 TodayTimetableWidgetProvider.syncAutoRevert(context)
             },
         )
@@ -58,13 +67,16 @@ fun WidgetAutoRevertColumnMaterial() {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         content = listOf(
             {
-                SegmentedSwitchItem(
+                SegmentedDropdownItem(
                     icon = Icons.Rounded.Autorenew,
                     title = "小组件自动返回",
-                    summary = "切到明天后 3 秒自动回到今天",
-                    checked = features.widgetAutoRevert,
-                    onCheckedChange = { value ->
-                        services.featurePreferences.update { it.copy(widgetAutoRevert = value) }
+                    summary = "切换到明天后自动回到今天",
+                    items = REVERT_LABELS,
+                    selectedIndex = indexOfSeconds(features.widgetAutoRevertSeconds),
+                    onItemSelected = { index ->
+                        services.featurePreferences.update {
+                            it.copy(widgetAutoRevertSeconds = REVERT_OPTIONS[index])
+                        }
                         TodayTimetableWidgetProvider.syncAutoRevert(context)
                     },
                 )
@@ -72,4 +84,3 @@ fun WidgetAutoRevertColumnMaterial() {
         ),
     )
 }
-

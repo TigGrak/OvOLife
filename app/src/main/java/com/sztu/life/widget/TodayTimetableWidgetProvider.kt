@@ -232,14 +232,14 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         fun syncAutoRevert(context: Context) {
             val widgetPrefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
             val tomorrow = widgetPrefs.getBoolean("show_tomorrow", false)
-            val enabled = FeaturePreferencesStore(context).values.value.widgetAutoRevert
-            if (tomorrow && enabled) scheduleRevert(context) else cancelRevert(context)
+            val seconds = FeaturePreferencesStore(context).values.value.widgetAutoRevertSeconds
+            if (tomorrow && seconds > 0) scheduleRevert(context, seconds) else cancelRevert(context)
         }
 
-        fun scheduleRevert(context: Context) {
+        fun scheduleRevert(context: Context, seconds: Int = 3) {
             revertContext = context.applicationContext
             revertHandler.removeCallbacks(revertRunnable)
-            revertHandler.postDelayed(revertRunnable, 3_000L)
+            revertHandler.postDelayed(revertRunnable, seconds * 1_000L)
         }
 
         fun cancelRevert(context: Context) {
@@ -252,6 +252,8 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
+
 
 
 
