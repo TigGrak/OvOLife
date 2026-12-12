@@ -442,29 +442,9 @@ private fun WeekGrid(
             }
             Column(modifier = Modifier.fillMaxSize()) {
                 Spacer(Modifier.height(topInset))
-                repeat(hourCount) { hour ->
-                    Row(modifier = Modifier.fillMaxWidth().height(hourHeight)) {
-                        Column(
-                            modifier = Modifier.width(30.dp).fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            val period = WeekMath.periods.firstOrNull {
-                                periodTimeStartMinutes(it) in hour * 60 until (hour + 1) * 60
-                            }
-                            if (period != null) {
-                                Text("${period.index}", fontSize = 9.sp, lineHeight = 11.sp, color = colors.onSurfaceVariant)
-                                Text(period.start, fontSize = 7.sp, lineHeight = 9.sp, color = colors.onSurfaceVariant)
-                                Text(period.end, fontSize = 6.sp, lineHeight = 7.sp, color = colors.onSurfaceVariant.copy(alpha = 0.65f))
-                            } else {
-                                Text(
-                                    text = "%02d:00".format(hour),
-                                    fontSize = 7.sp,
-                                    lineHeight = 9.sp,
-                                    color = colors.onSurfaceVariant.copy(alpha = 0.65f),
-                                )
-                            }
-                        }
+                repeat(hourCount * 2) {
+                    Row(modifier = Modifier.fillMaxWidth().height(hourHeight / 2)) {
+                        Spacer(Modifier.width(30.dp))
                         days.forEach { _ ->
                             Box(
                                 modifier = Modifier
@@ -472,13 +452,70 @@ private fun WeekGrid(
                                     .fillMaxSize()
                                     .border(
                                         width = if (isMaterial) 0.5.dp else 0.7.dp,
-                                        color = colors.outline.copy(alpha = if (isMaterial) 0.18f else 0.30f),
+                                        color = colors.outline.copy(alpha = if (isMaterial) 0.14f else 0.24f),
                                     ),
                             )
                         }
                     }
                 }
             }
+
+            val labelledHours = (0 until hourCount).filter { hour ->
+                WeekMath.periods.none {
+                    periodTimeStartMinutes(it) in hour * 60 until (hour + 1) * 60
+                }
+            }
+            labelledHours.forEach { hour ->
+                Box(
+                    modifier = Modifier
+                        .offset(x = 0.dp, y = topInset + hourHeight * hour - 6.dp)
+                        .width(30.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Text(
+                        text = "%02d:00".format(hour),
+                        fontSize = 7.sp,
+                        lineHeight = 9.sp,
+                        color = colors.onSurfaceVariant.copy(alpha = 0.7f),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .offset(x = 0.dp, y = topInset + hourHeight * hourCount - 6.dp)
+                    .width(30.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Text(
+                    text = "24:00",
+                    fontSize = 7.sp,
+                    lineHeight = 9.sp,
+                    color = colors.onSurfaceVariant.copy(alpha = 0.7f),
+                )
+            }
+            WeekMath.periods.forEach { period ->
+                val y = topInset + hourHeight * (periodTimeStartMinutes(period) / 60f)
+                Column(
+                    modifier = Modifier
+                        .offset(x = 0.dp, y = y - 8.dp)
+                        .width(30.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "${period.index}",
+                        fontSize = 9.sp,
+                        lineHeight = 10.sp,
+                        color = colors.onSurfaceVariant,
+                    )
+                    Text(
+                        text = period.start,
+                        fontSize = 6.sp,
+                        lineHeight = 7.sp,
+                        color = colors.onSurfaceVariant.copy(alpha = 0.7f),
+                    )
+                }
+            }
+
             days.forEachIndexed { dayIndex, d ->
                 courses.filter { it.weekday == d }.forEach { course ->
                     val color = courseColors[kotlin.math.abs(course.name.hashCode()) % courseColors.size]
@@ -963,6 +1000,8 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
+
 
 
 
