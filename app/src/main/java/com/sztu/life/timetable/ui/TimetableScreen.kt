@@ -813,19 +813,21 @@ private fun WeekdayHeader(
     isMaterial: Boolean,
 ) {
     val days = if (showWeekends) (1..7).toList() else (1..5).toList()
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .height(if (isMaterial) 38.dp else 42.dp),
     ) {
-        Spacer(Modifier.width(30.dp))
-        days.forEach { d ->
+        val axis = 20.dp
+        val column = (maxWidth - axis) / days.size
+        days.forEachIndexed { index, d ->
             val date = dates[d - 1]
             val isToday = date == today
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize()
+                    .offset(x = axis + column * index)
+                    .width(column)
+                    .fillMaxHeight()
                     .padding(bottom = if (isMaterial) 3.dp else 0.dp)
                     .clip(if (isMaterial) CircleShape else RoundedCornerShape(9.dp))
                     .border(
@@ -870,16 +872,6 @@ private fun WeekdayHeader(
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
 @Composable
 private fun MaterialTimetableHeader(
     week: Int,
@@ -978,6 +970,8 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
+
 
 
 
