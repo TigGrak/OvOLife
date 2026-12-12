@@ -411,7 +411,7 @@ private fun WeekGrid(
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth().height(topInset + hourHeight * hourCount + bottomInset),
                 ) {
-                    val axisWidth = 22.dp
+                    val axisWidth = 20.dp
                     val columnWidth = (maxWidth - axisWidth) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
             var nowTime by remember { mutableStateOf(WeekMath.now()) }
@@ -978,6 +978,7 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
 
 
 
