@@ -565,16 +565,15 @@ private fun WeekGrid(
 
             if (timePosition >= 0f) {
                 val lineY = hourHeight * timePosition
-                Box(
-                    modifier = Modifier
-                        .offset(
-                            x = if (todayIndex >= 0) axisWidth + columnWidth * todayIndex else axisWidth,
-                            y = topInset + lineY,
-                        )
-                        .width(if (todayIndex >= 0) columnWidth else columnWidth * days.size)
-                        .height(2.dp)
-                        .background(colors.primary),
-                )
+                if (todayIndex >= 0) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = axisWidth + columnWidth * todayIndex, y = topInset + lineY)
+                            .width(columnWidth)
+                            .height(2.dp)
+                            .background(colors.primary),
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .offset(x = 4.dp, y = topInset + lineY - 4.dp)
@@ -977,7 +976,6 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
-
 
 
 
