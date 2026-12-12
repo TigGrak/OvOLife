@@ -463,7 +463,7 @@ private fun WeekGrid(
                     val x = axisPx + columnWidthPx * index
                     drawLine(
                         color = lineColor,
-                        start = androidx.compose.ui.geometry.Offset(x, 0f),
+                        start = androidx.compose.ui.geometry.Offset(x, topInset.toPx()),
                         end = androidx.compose.ui.geometry.Offset(x, topInset.toPx() + hourPx * hourCount),
                         strokeWidth = stroke,
                     )
@@ -473,7 +473,10 @@ private fun WeekGrid(
             for (hour in 0..hourCount) {
                 Box(
                     modifier = Modifier
-                        .offset(x = 0.dp, y = topInset + hourHeight * hour - 5.dp)
+                        .offset(
+                            x = 0.dp,
+                            y = if (hour == 0) topInset + 7.dp else topInset + hourHeight * hour - 5.dp,
+                        )
                         .width(axisWidth),
                     contentAlignment = Alignment.TopCenter,
                 ) {
@@ -971,6 +974,7 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
 
 
 
