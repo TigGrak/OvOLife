@@ -48,6 +48,7 @@ import com.ovolife.app.ui.component.material.SegmentedSwitchItem
 import com.ovolife.app.ui.component.material.SendLogBottomSheet
 import com.ovolife.app.ui.component.material.SnackBarHost
 import com.sztu.life.settings.FeatureSettingsColumnMaterial
+import com.sztu.life.settings.WidgetAutoRevertColumnMaterial
 
 /**
  * @author weishu
@@ -108,6 +109,7 @@ fun SettingPagerMaterial(
             )
 
             FeatureSettingsColumnMaterial()
+            WidgetAutoRevertColumnMaterial()
 
             SegmentedColumn(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -233,6 +235,7 @@ private fun TopBar(
         scrollBehavior = scrollBehavior
     )
 }
+
 
 
 

@@ -38,6 +38,7 @@ import com.ovolife.app.ui.theme.LocalEnableBlur
 import com.ovolife.app.ui.util.BlurredBar
 import com.ovolife.app.ui.util.rememberBlurBackdrop
 import com.sztu.life.settings.FeatureSettingsCardMiuix
+import com.sztu.life.settings.WidgetAutoRevertCardMiuix
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -131,6 +132,7 @@ fun SettingPagerMiuix(
                     }
 
                     FeatureSettingsCardMiuix()
+                    WidgetAutoRevertCardMiuix()
 
                     Card(
                         modifier = Modifier
@@ -257,6 +259,7 @@ fun SettingPagerMiuix(
         loadingDialog = loadingDialog,
     )
 }
+
 
 
 

@@ -12,6 +12,7 @@ data class FeaturePreferences(
     val semesterStart: String = "",
     val notificationsEnabled: Boolean = false,
     val reminderMinutes: Int = 15,
+    val widgetAutoRevert: Boolean = true,
 )
 
 class FeaturePreferencesStore(context: Context) {
@@ -36,6 +37,7 @@ class FeaturePreferencesStore(context: Context) {
             .putInt(KEY_REFRESH_DAYS, next.autoRefreshDays)
             .putBoolean(KEY_NOTIFICATIONS, next.notificationsEnabled)
             .putInt(KEY_REMINDER, next.reminderMinutes)
+            .putBoolean(KEY_WIDGET_AUTO_REVERT, next.widgetAutoRevert)
             .apply()
         _values.value = next
     }
@@ -46,6 +48,7 @@ class FeaturePreferencesStore(context: Context) {
         semesterStart = prefs.getString(KEY_SEMESTER_START, "").orEmpty(),
         notificationsEnabled = prefs.getBoolean(KEY_NOTIFICATIONS, false),
         reminderMinutes = prefs.getInt(KEY_REMINDER, 15),
+        widgetAutoRevert = prefs.getBoolean(KEY_WIDGET_AUTO_REVERT, true),
     )
 
     private companion object {
@@ -55,7 +58,9 @@ class FeaturePreferencesStore(context: Context) {
         const val KEY_SEMESTER_START = "semester_start"
         const val KEY_NOTIFICATIONS = "notifications_enabled"
         const val KEY_REMINDER = "reminder_minutes"
+        const val KEY_WIDGET_AUTO_REVERT = "widget_auto_revert"
     }
 }
+
 
 

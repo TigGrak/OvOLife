@@ -39,7 +39,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
                 val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
                 val tomorrow = !prefs.getBoolean("show_tomorrow", false)
                 prefs.edit().putBoolean("show_tomorrow", tomorrow).commit()
-                if (tomorrow) scheduleRevert(context) else cancelRevert(context)
+                syncAutoRevert(context)
                 refreshAll(context)
             }
         }
@@ -229,6 +229,13 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        fun syncAutoRevert(context: Context) {
+            val widgetPrefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
+            val tomorrow = widgetPrefs.getBoolean("show_tomorrow", false)
+            val enabled = FeaturePreferencesStore(context).values.value.widgetAutoRevert
+            if (tomorrow && enabled) scheduleRevert(context) else cancelRevert(context)
+        }
+
         fun scheduleRevert(context: Context) {
             revertContext = context.applicationContext
             revertHandler.removeCallbacks(revertRunnable)
@@ -245,5 +252,6 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_OPEN = 102
     }
 }
+
 
 
