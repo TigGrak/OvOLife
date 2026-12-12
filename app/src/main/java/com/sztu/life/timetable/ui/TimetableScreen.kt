@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -440,23 +441,46 @@ private fun WeekGrid(
                         .background(colors.primary.copy(alpha = 0.12f)),
                 )
             }
-            Column(modifier = Modifier.fillMaxSize()) {
-                Spacer(Modifier.height(topInset))
-                repeat(hourCount * 2) {
-                    Row(modifier = Modifier.fillMaxWidth().height(hourHeight / 2)) {
-                        Spacer(Modifier.width(30.dp))
-                        days.forEach { _ ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxSize()
-                                    .border(
-                                        width = if (isMaterial) 0.5.dp else 0.7.dp,
-                                        color = colors.outline.copy(alpha = if (isMaterial) 0.14f else 0.24f),
-                                    ),
-                            )
-                        }
+            val gridMinutes = remember(courses) {
+                buildList {
+                    add(0)
+                    add(hourCount * 60)
+                    for (hour in 0..hourCount) add(hour * 60)
+                    WeekMath.periods.forEach {
+                        add(periodTimeStartMinutes(it))
+                        add(periodTimeEndMinutes(it))
                     }
+                    courses.forEach {
+                        add(periodStartMinutes(it))
+                        add(periodEndMinutes(it))
+                    }
+                }.distinct().sorted()
+            }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val axisPx = 30.dp.toPx()
+                val hourPx = hourHeight.toPx()
+                val lineColor = colors.outline.copy(alpha = if (isMaterial) 0.16f else 0.26f)
+                val stroke = (if (isMaterial) 0.5.dp else 0.7.dp).toPx()
+                gridMinutes.forEach { minute ->
+                    val y = topInset.toPx() + hourPx * (minute / 60f)
+                    if (y <= size.height) {
+                        drawLine(
+                            color = lineColor,
+                            start = androidx.compose.ui.geometry.Offset(axisPx, y),
+                            end = androidx.compose.ui.geometry.Offset(size.width, y),
+                            strokeWidth = stroke,
+                        )
+                    }
+                }
+                val columnWidthPx = (size.width - axisPx) / days.size
+                for (index in 0..days.size) {
+                    val x = axisPx + columnWidthPx * index
+                    drawLine(
+                        color = lineColor,
+                        start = androidx.compose.ui.geometry.Offset(x, 0f),
+                        end = androidx.compose.ui.geometry.Offset(x, size.height),
+                        strokeWidth = stroke,
+                    )
                 }
             }
 
@@ -513,6 +537,12 @@ private fun WeekGrid(
                         lineHeight = 7.sp,
                         color = colors.onSurfaceVariant.copy(alpha = 0.7f),
                     )
+                    Text(
+                        text = period.end,
+                        fontSize = 6.sp,
+                        lineHeight = 7.sp,
+                        color = colors.onSurfaceVariant.copy(alpha = 0.5f),
+                    )
                 }
             }
 
@@ -523,7 +553,7 @@ private fun WeekGrid(
                         modifier = Modifier
                             .offset(
                                 x = 30.dp + (maxWidth - 30.dp) / days.size * dayIndex + 1.dp,
-                                y = topInset + hourHeight * (periodStartMinutes(course) / 60f) + 1.dp,
+                                y = topInset + hourHeight * (periodStartMinutes(course) / 60f),
                             )
                             .width((maxWidth - 30.dp) / days.size - 2.dp)
                             .height(
@@ -995,11 +1025,17 @@ private fun periodEndMinutes(course: Course): Int =
 private fun periodTimeStartMinutes(period: com.sztu.life.timetable.domain.PeriodTime): Int =
     timeToMinutes(period.start)
 
+private fun periodTimeEndMinutes(period: com.sztu.life.timetable.domain.PeriodTime): Int =
+    timeToMinutes(period.end)
+
 private fun timeToMinutes(value: String): Int {
     val parts = value.split(":")
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
+
+
 
 
 
