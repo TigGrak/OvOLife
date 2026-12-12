@@ -442,20 +442,27 @@ private fun WeekGrid(
                 )
             }
             val gridMinutes = remember(courses) {
+                val teachingWindow = 8 * 60 until 22 * 60
                 buildList {
                     add(0)
                     add(hourCount * 60)
-                    for (hour in 0..hourCount) add(hour * 60)
-                    WeekMath.periods.forEach {
-                        add(periodTimeStartMinutes(it))
-                        add(periodTimeEndMinutes(it))
+                    for (hour in 0..hourCount) {
+                        val minute = hour * 60
+                        if (minute !in teachingWindow) add(minute)
                     }
-                    courses.forEach {
-                        add(periodStartMinutes(it))
-                        add(periodEndMinutes(it))
+                    add(8 * 60)
+                    add(12 * 60)
+                    add(14 * 60)
+                    add(22 * 60)
+                    WeekMath.periods.forEach { period ->
+                        val startMinute = periodTimeStartMinutes(period)
+                        val endMinute = periodTimeEndMinutes(period)
+                        if (startMinute in teachingWindow) add(startMinute)
+                        if (endMinute in teachingWindow) add(endMinute)
                     }
                 }.distinct().sorted()
             }
+
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val axisPx = 30.dp.toPx()
                 val hourPx = hourHeight.toPx()
@@ -485,8 +492,12 @@ private fun WeekGrid(
             }
 
             val labelledHours = (0 until hourCount).filter { hour ->
-                WeekMath.periods.none {
+                val hourMinute = hour * 60
+                hourMinute in gridMinutes && WeekMath.periods.none {
                     periodTimeStartMinutes(it) in hour * 60 until (hour + 1) * 60
+                } && WeekMath.periods.none {
+                    kotlin.math.abs(periodTimeStartMinutes(it) - hourMinute) < 20 ||
+                        kotlin.math.abs(periodTimeEndMinutes(it) - hourMinute) < 20
                 }
             }
             labelledHours.forEach { hour ->
@@ -1033,6 +1044,9 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
+
+
 
 
 
