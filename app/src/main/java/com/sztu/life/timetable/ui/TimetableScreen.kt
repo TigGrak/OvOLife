@@ -428,7 +428,7 @@ private fun WeekGrid(
                 Box(
                     modifier = Modifier
                         .offset(x = axisWidth + columnWidth * selectedIndex, y = topInset)
-                        .width(columnWidth)
+                        .width(if (todayIndex >= 0) columnWidth else columnWidth * days.size)
                         .height(hourHeight * hourCount)
                         .background(colors.primary.copy(alpha = 0.06f)),
                 )
@@ -437,7 +437,7 @@ private fun WeekGrid(
                 Box(
                     modifier = Modifier
                         .offset(x = axisWidth + columnWidth * todayIndex, y = topInset)
-                        .width(columnWidth)
+                        .width(if (todayIndex >= 0) columnWidth else columnWidth * days.size)
                         .height(hourHeight * hourCount)
                         .background(colors.primary.copy(alpha = 0.12f)),
                 )
@@ -563,12 +563,15 @@ private fun WeekGrid(
                     }
                 }
 
-            if (timePosition != null && timePosition >= 0f && todayIndex >= 0) {
+            if (timePosition >= 0f) {
                 val lineY = hourHeight * timePosition
                 Box(
                     modifier = Modifier
-                        .offset(x = axisWidth + columnWidth * todayIndex, y = topInset + lineY)
-                        .width(columnWidth)
+                        .offset(
+                            x = if (todayIndex >= 0) axisWidth + columnWidth * todayIndex else axisWidth,
+                            y = topInset + lineY,
+                        )
+                        .width(if (todayIndex >= 0) columnWidth else columnWidth * days.size)
                         .height(2.dp)
                         .background(colors.primary),
                 )
