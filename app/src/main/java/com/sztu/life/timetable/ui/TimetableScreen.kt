@@ -145,7 +145,7 @@ fun TimetableContent(
         modifier = modifier
             .fillMaxSize()
             .background(colors.pageBackground)
-            .padding(horizontal = 8.dp),
+
     ) {
         if (timetable.isEmpty) {
             TimetableEmptyState(colors = colors, onImport = onImport, modifier = Modifier.fillMaxSize())
@@ -283,7 +283,7 @@ private fun TimetableHeader(
             .fillMaxWidth()
             .statusBarsPadding()
             .height(58.dp)
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -411,7 +411,7 @@ private fun WeekGrid(
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth().height(topInset + hourHeight * hourCount + bottomInset),
                 ) {
-                    val axisWidth = 18.dp
+                    val axisWidth = 26.dp
                     val columnWidth = (maxWidth - axisWidth) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
             var nowTime by remember { mutableStateOf(WeekMath.now()) }
@@ -473,7 +473,7 @@ private fun WeekGrid(
             for (hour in 0..hourCount) {
                 Box(
                     modifier = Modifier
-                        .offset(x = -4.dp, y = topInset + hourHeight * hour - 6.dp)
+                        .offset(x = 0.dp, y = topInset + hourHeight * hour - 5.dp)
                         .width(axisWidth),
                     contentAlignment = Alignment.TopCenter,
                 ) {
@@ -571,8 +571,8 @@ private fun WeekGrid(
                 )
                 Box(
                     modifier = Modifier
-                        .offset(x = -5.dp, y = topInset + lineY - 6.dp)
-                        .width(axisWidth + 2.dp)
+                        .offset(x = 2.dp, y = topInset + lineY - 6.dp)
+                        .width(axisWidth - 4.dp)
                         .height(12.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(colors.primary),
@@ -818,7 +818,7 @@ private fun WeekdayHeader(
             .fillMaxWidth()
             .height(if (isMaterial) 38.dp else 42.dp),
     ) {
-        val axis = 18.dp
+        val axis = 26.dp
         val column = (maxWidth - axis) / days.size
         days.forEachIndexed { index, d ->
             val date = dates[d - 1]
@@ -885,6 +885,7 @@ private fun MaterialTimetableHeader(
     onJumpToCurrentWeek: () -> Unit,
 ) {
     androidx.compose.material3.TopAppBar(
+        modifier = Modifier.padding(horizontal = 8.dp),
         title = {
             Column(
                 modifier = Modifier
