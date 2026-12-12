@@ -497,7 +497,7 @@ private fun WeekGrid(
                             .width((maxWidth - 30.dp) / days.size - 2.dp)
                             .height(
                                 (hourHeight * ((periodEndMinutes(course) - periodStartMinutes(course)) / 60f))
-                                    .coerceAtLeast(24.dp) - 2.dp,
+                                    .coerceAtLeast(40.dp) - 2.dp,
                             )
                             .padding(1.dp)
                             .clip(RoundedCornerShape(if (isMaterial) 12.dp else 8.dp))
@@ -517,47 +517,40 @@ private fun WeekGrid(
                             .padding(4.dp),
                     ) {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                            val lineHeightDp = 13.dp
-                            val roomLineHeightDp = 11.dp
-                            val gap = 3.dp
+                            val lineHeightDp = 9.dp
+                            val metaLineHeightDp = 8.dp
+                            val gap = 1.dp
                             val startTime = WeekMath.period(course.startPeriod)?.start.orEmpty()
-                            val available = (maxHeight - 6.dp).coerceAtLeast(lineHeightDp)
-                            val showRoom = course.room.isNotBlank() && available >= 72.dp
-                            val roomLines = if (showRoom) {
-                                ((available * 0.38f) / roomLineHeightDp).toInt().coerceIn(1, 3)
-                            } else {
-                                0
-                            }
+                            val available = (maxHeight - 2.dp).coerceAtLeast(lineHeightDp)
                             val nameLines = (
-                                (available - roomLineHeightDp - roomLineHeightDp * roomLines - gap * 2) / lineHeightDp
-                                ).toInt().coerceIn(1, 12)
+                                (available - metaLineHeightDp * 2 - gap * 2) / lineHeightDp
+                                ).toInt().coerceIn(2, 12)
                             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                                 if (startTime.isNotBlank()) {
                                     Text(
                                         text = startTime,
-                                        fontSize = 8.sp,
-                                        lineHeight = 11.sp,
+                                        fontSize = 6.sp,
+                                        lineHeight = 8.sp,
                                         color = colors.onSurfaceVariant,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 Text(
                                     text = course.name,
-                                    fontSize = 10.sp,
-                                    lineHeight = 13.sp,
+                                    fontSize = 8.sp,
+                                    lineHeight = 9.sp,
                                     fontWeight = if (isMaterial) FontWeight.Medium else FontWeight.SemiBold,
                                     color = colors.onBackground,
                                     maxLines = nameLines,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (showRoom) {
+                                if (course.room.isNotBlank()) {
                                     Text(
                                         text = course.room,
-                                        fontSize = 8.sp,
-                                        lineHeight = 11.sp,
+                                        fontSize = 6.sp,
+                                        lineHeight = 8.sp,
                                         color = colors.onSurfaceVariant,
-                                        maxLines = roomLines,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
@@ -984,6 +977,9 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
+
+
 
 
 
