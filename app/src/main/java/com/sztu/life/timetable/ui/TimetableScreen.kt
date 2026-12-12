@@ -441,35 +441,13 @@ private fun WeekGrid(
                         .background(colors.primary.copy(alpha = 0.12f)),
                 )
             }
-            val gridMinutes = remember(courses) {
-                val teachingWindow = 8 * 60 until 22 * 60
-                buildList {
-                    add(0)
-                    add(hourCount * 60)
-                    for (hour in 0..hourCount) {
-                        val minute = hour * 60
-                        if (minute !in teachingWindow) add(minute)
-                    }
-                    add(8 * 60)
-                    add(12 * 60)
-                    add(14 * 60)
-                    add(22 * 60)
-                    WeekMath.periods.forEach { period ->
-                        val startMinute = periodTimeStartMinutes(period)
-                        val endMinute = periodTimeEndMinutes(period)
-                        if (startMinute in teachingWindow) add(startMinute)
-                        if (endMinute in teachingWindow) add(endMinute)
-                    }
-                }.distinct().sorted()
-            }
-
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val axisPx = 30.dp.toPx()
                 val hourPx = hourHeight.toPx()
                 val lineColor = colors.outline.copy(alpha = if (isMaterial) 0.16f else 0.26f)
                 val stroke = (if (isMaterial) 0.5.dp else 0.7.dp).toPx()
-                gridMinutes.forEach { minute ->
-                    val y = topInset.toPx() + hourPx * (minute / 60f)
+                for (hour in 0..hourCount) {
+                    val y = topInset.toPx() + hourPx * hour
                     if (y <= size.height) {
                         drawLine(
                             color = lineColor,
@@ -491,16 +469,7 @@ private fun WeekGrid(
                 }
             }
 
-            val labelledHours = (0 until hourCount).filter { hour ->
-                val hourMinute = hour * 60
-                hourMinute in gridMinutes && WeekMath.periods.none {
-                    periodTimeStartMinutes(it) in hour * 60 until (hour + 1) * 60
-                } && WeekMath.periods.none {
-                    kotlin.math.abs(periodTimeStartMinutes(it) - hourMinute) < 20 ||
-                        kotlin.math.abs(periodTimeEndMinutes(it) - hourMinute) < 20
-                }
-            }
-            labelledHours.forEach { hour ->
+            for (hour in 0..hourCount) {
                 Box(
                     modifier = Modifier
                         .offset(x = 0.dp, y = topInset + hourHeight * hour - 6.dp)
@@ -508,51 +477,10 @@ private fun WeekGrid(
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Text(
-                        text = "%02d:00".format(hour),
+                        text = if (hour == hourCount) "24:00" else "%02d:00".format(hour),
                         fontSize = 7.sp,
                         lineHeight = 9.sp,
                         color = colors.onSurfaceVariant.copy(alpha = 0.7f),
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .offset(x = 0.dp, y = topInset + hourHeight * hourCount - 6.dp)
-                    .width(30.dp),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Text(
-                    text = "24:00",
-                    fontSize = 7.sp,
-                    lineHeight = 9.sp,
-                    color = colors.onSurfaceVariant.copy(alpha = 0.7f),
-                )
-            }
-            WeekMath.periods.forEach { period ->
-                val y = topInset + hourHeight * (periodTimeStartMinutes(period) / 60f)
-                Column(
-                    modifier = Modifier
-                        .offset(x = 0.dp, y = y - 8.dp)
-                        .width(30.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = "${period.index}",
-                        fontSize = 9.sp,
-                        lineHeight = 10.sp,
-                        color = colors.onSurfaceVariant,
-                    )
-                    Text(
-                        text = period.start,
-                        fontSize = 6.sp,
-                        lineHeight = 7.sp,
-                        color = colors.onSurfaceVariant.copy(alpha = 0.7f),
-                    )
-                    Text(
-                        text = period.end,
-                        fontSize = 6.sp,
-                        lineHeight = 7.sp,
-                        color = colors.onSurfaceVariant.copy(alpha = 0.5f),
                     )
                 }
             }
@@ -591,17 +519,29 @@ private fun WeekGrid(
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val lineHeightDp = 13.dp
                             val roomLineHeightDp = 11.dp
-                            val gap = 4.dp
+                            val gap = 3.dp
+                            val startTime = WeekMath.period(course.startPeriod)?.start.orEmpty()
                             val available = (maxHeight - 6.dp).coerceAtLeast(lineHeightDp)
-                            val roomLines = if (course.room.isNotBlank()) {
-                                ((available * 0.45f) / roomLineHeightDp).toInt().coerceIn(2, 4)
+                            val showRoom = course.room.isNotBlank() && available >= 72.dp
+                            val roomLines = if (showRoom) {
+                                ((available * 0.38f) / roomLineHeightDp).toInt().coerceIn(1, 3)
                             } else {
                                 0
                             }
                             val nameLines = (
-                                (available - roomLineHeightDp * roomLines - gap) / lineHeightDp
-                                ).toInt().coerceIn(2, 12)
+                                (available - roomLineHeightDp - roomLineHeightDp * roomLines - gap * 2) / lineHeightDp
+                                ).toInt().coerceIn(1, 12)
                             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                                if (startTime.isNotBlank()) {
+                                    Text(
+                                        text = startTime,
+                                        fontSize = 8.sp,
+                                        lineHeight = 11.sp,
+                                        color = colors.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                                 Text(
                                     text = course.name,
                                     fontSize = 10.sp,
@@ -611,7 +551,7 @@ private fun WeekGrid(
                                     maxLines = nameLines,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (course.room.isNotBlank()) {
+                                if (showRoom) {
                                     Text(
                                         text = course.room,
                                         fontSize = 8.sp,
@@ -1044,6 +984,10 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
+
+
+
 
 
 
