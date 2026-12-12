@@ -473,8 +473,8 @@ private fun WeekGrid(
             for (hour in 0..hourCount) {
                 Box(
                     modifier = Modifier
-                        .offset(x = 2.dp, y = topInset + hourHeight * hour - 6.dp)
-                        .width(axisWidth - 4.dp),
+                        .offset(x = -4.dp, y = topInset + hourHeight * hour - 6.dp)
+                        .width(axisWidth),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Text(
@@ -492,10 +492,10 @@ private fun WeekGrid(
                     Box(
                         modifier = Modifier
                             .offset(
-                                x = axisWidth + (maxWidth - axisWidth) / days.size * dayIndex + 0.5.dp,
+                                x = axisWidth + (maxWidth - axisWidth) / days.size * dayIndex + 1.dp,
                                 y = topInset + hourHeight * (periodStartMinutes(course) / 60f),
                             )
-                            .width((maxWidth - axisWidth) / days.size - 1.dp)
+                            .width((maxWidth - axisWidth) / days.size - 2.dp)
                             .height(
                                 (hourHeight * ((periodEndMinutes(course) - periodStartMinutes(course)) / 60f))
                                     .coerceAtLeast(42.dp) - 2.dp,
@@ -515,7 +515,7 @@ private fun WeekGrid(
                                 },
                             )
                             .clickable { onCourseClick(course) }
-                            .padding(horizontal = 3.dp, vertical = 2.dp),
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
                     ) {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val lineHeightDp = 10.dp
@@ -571,10 +571,10 @@ private fun WeekGrid(
                 )
                 Box(
                     modifier = Modifier
-                        .offset(x = 2.dp, y = topInset + lineY - 5.dp)
-                        .width(axisWidth - 4.dp)
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(5.dp))
+                        .offset(x = -5.dp, y = topInset + lineY - 6.dp)
+                        .width(axisWidth + 2.dp)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
                         .background(colors.primary),
                     contentAlignment = Alignment.Center,
                 ) {
