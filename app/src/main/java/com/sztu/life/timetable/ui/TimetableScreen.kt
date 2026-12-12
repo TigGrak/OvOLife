@@ -474,13 +474,13 @@ private fun WeekGrid(
                 Box(
                     modifier = Modifier
                         .offset(x = 0.dp, y = topInset + hourHeight * hour - 6.dp)
-                        .width(axisWidth),
+                        .width(axisWidth - 4.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Text(
                         text = if (hour == hourCount) "24:00" else "%02d:00".format(hour),
-                        fontSize = 7.sp,
-                        lineHeight = 9.sp,
+                        fontSize = 4.5.sp,
+                        lineHeight = 6.sp,
                         color = colors.onSurfaceVariant.copy(alpha = 0.7f),
                     )
                 }
@@ -515,7 +515,7 @@ private fun WeekGrid(
                                 },
                             )
                             .clickable { onCourseClick(course) }
-                            .padding(4.dp),
+                            .padding(2.dp),
                     ) {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val lineHeightDp = 10.dp
@@ -530,7 +530,7 @@ private fun WeekGrid(
                                 if (startTime.isNotBlank()) {
                                     Text(
                                         text = startTime,
-                                        fontSize = 6.sp,
+                                        fontSize = 6.5.sp,
                                         lineHeight = 8.sp,
                                         color = colors.onSurfaceVariant,
                                         maxLines = 1,
@@ -538,8 +538,8 @@ private fun WeekGrid(
                                 }
                                 Text(
                                     text = course.name,
-                                    fontSize = 8.sp,
-                                    lineHeight = 9.sp,
+                                    fontSize = 10.sp,
+                                    lineHeight = 10.sp,
                                     fontWeight = if (isMaterial) FontWeight.Medium else FontWeight.SemiBold,
                                     color = colors.onBackground,
                                     maxLines = nameLines,
@@ -548,7 +548,7 @@ private fun WeekGrid(
                                 if (course.room.isNotBlank()) {
                                     Text(
                                         text = course.room,
-                                        fontSize = 6.sp,
+                                        fontSize = 6.5.sp,
                                         lineHeight = 8.sp,
                                         color = colors.onSurfaceVariant,
                                         maxLines = 1,
@@ -571,10 +571,10 @@ private fun WeekGrid(
                 )
                 Box(
                     modifier = Modifier
-                        .offset(x = 0.dp, y = topInset + lineY - 6.dp)
-                        .width(30.dp)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .offset(x = 2.dp, y = topInset + lineY - 5.dp)
+                        .width(axisWidth - 4.dp)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
                         .background(colors.primary),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -584,8 +584,8 @@ private fun WeekGrid(
                             append(":")
                             append(nowTime.minute.toString().padStart(2, '0'))
                         },
-                        fontSize = 7.sp,
-                        lineHeight = 8.sp,
+                        fontSize = 5.sp,
+                        lineHeight = 7.sp,
                         color = colors.onPrimary,
                         maxLines = 1,
                     )
@@ -970,6 +970,7 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
+
 
 
 
