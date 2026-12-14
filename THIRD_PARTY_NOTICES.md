@@ -1,0 +1,26 @@
+# Third-party notices
+
+OvOLife is licensed under GNU GPL-3.0 (see `LICENSE`). It is derived from the KernelSU Style UI Kit and uses several third-party libraries:
+
+## KernelSU-Style-UI-Kit
+- Source: https://github.com/chenaizhang/KernelSU-Style-UI-Kit
+- License: GNU General Public License v3.0
+- Usage: UI shell, theme, navigation, settings, liquid-glass and bottom-bar components under `app/src/main/java/com/ovolife/app/`.
+- Changes: repackaged from the template namespace to `com.ovolife.app`; settings, sync, update, login and campus-card behavior added or rewritten for OvOLife.
+
+## KernelSU
+- Source: https://github.com/tiann/KernelSU
+- License: GNU General Public License v3.0
+- Usage: color palette screen, floating bottom bar, blur and liquid-glass ideas/components.
+- Changes: adapted to the OvOLife UI Kit and theme repository.
+
+## Miuix / Miuix Blur
+- Source: https://github.com/compose-miuix-ui/miuix
+- License: Apache License 2.0
+- Usage: `top.yukonga.miuix.kmp` components, including UI, icons, navigation, preferences and blur.
+
+## Kotlin, Compose, AndroidX, OkHttp, Jsoup, kotlinx.serialization, material-kolor
+- Licenses: Apache License 2.0 (and their respective upstream licenses).
+- Usage: runtime libraries declared in `gradle/libs.versions.toml`.
+
+These notices are provided in addition to the GPL-3.0 license; the GPL-3.0 terms govern the application as a whole where required by the upstream components.

@@ -65,4 +65,28 @@ class SztuTimetableTablesParserTest {
     fun returnsNullWithoutTableRows() {
         assertEquals(null, SztuTimetableTablesParser.parse(emptyList(), term = ""))
     }
+
+    @Test
+    fun parsesOddEvenWeeksAndDisjointPeriodSegments() {
+        val rows = listOf(
+            listOf("节次", "星期一", "星期二"),
+            listOf(
+                "第1-2节",
+                "离散数学\n陈立\n[1-2,7-8节] 1-16(单周)\nC-101",
+                "",
+            ),
+        )
+        val timetable = SztuTimetableTablesParser.parse(rows, term = "2026-2027-1")
+        assertNotNull(timetable)
+        val courses = timetable!!.courses
+        assertEquals(2, courses.size)
+        assertEquals(listOf(1, 7), courses.map { it.startPeriod }.sorted())
+        assertTrue(courses.all { course -> course.weeks.all { it.start % 2 == 1 } })
+    }
+
+    @Test
+    fun semesterStartUsesWeekContainingSeptemberFirst() {
+        assertEquals("2026-08-31", SztuTimetableTablesParser.semesterStart("2026-2027-1"))
+        assertEquals("2027-03-01", SztuTimetableTablesParser.semesterStart("2026-2027-2"))
+    }
 }

@@ -1,5 +1,6 @@
 package com.sztu.life.widget
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -7,9 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import com.ovolife.app.R
@@ -28,24 +27,13 @@ import kotlinx.datetime.plus
 class TodayTimetableWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        normalizeTomorrow(context)
         ids.forEach { id -> manager.updateAppWidget(id, buildViews(context)) }
         manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_courses)
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        when (intent.action) {
-            ACTION_TOGGLE -> {
-                val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
-                val tomorrow = !prefs.getBoolean("show_tomorrow", false)
-                prefs.edit().putBoolean("show_tomorrow", tomorrow).commit()
-                syncAutoRevert(context)
-                refreshAll(context)
-            }
-        }
-    }
-
     private fun buildViews(context: Context): RemoteViews {
+        normalizeTomorrow(context)
         val views = RemoteViews(context.packageName, R.layout.widget_ovolife)
         val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         val dark = WidgetData.isAppDark(context)
@@ -94,11 +82,10 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
         val showTomorrow = prefs.getBoolean("show_tomorrow", false)
         val timetable = TimetableStore(context).timetable.value
-        val featurePrefs = FeaturePreferencesStore(context).values.value
         val courses = WidgetData.courses(context, showTomorrow)
         views.setTextViewText(
             R.id.widget_title,
-            if (showTomorrow) "明日课程" else "今日课程",
+            if (showTomorrow) context.getString(R.string.widget_title_tomorrow) else context.getString(R.string.widget_title_today),
         )
         views.setTextViewText(
             R.id.widget_subtitle,
@@ -122,14 +109,18 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         val completed = if (showTomorrow) 0 else courses.count { WidgetData.isCompleted(it, false) }
         views.setTextViewText(
             R.id.widget_footer,
-            if (showTomorrow) "明天 ${courses.size} 节课" else "还剩 ${courses.size - completed} 节",
+            if (showTomorrow) {
+                context.getString(R.string.widget_footer_tomorrow, courses.size)
+            } else {
+                context.getString(R.string.widget_footer_remaining, courses.size - completed)
+            },
         )
         views.setOnClickPendingIntent(
             R.id.widget_toggle,
             PendingIntent.getBroadcast(
                 context,
                 REQUEST_TOGGLE,
-                Intent(context, TodayTimetableWidgetProvider::class.java).setAction(ACTION_TOGGLE),
+                Intent(context, WidgetActionReceiver::class.java).setAction(ACTION_TOGGLE),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             ),
         )
@@ -162,41 +153,6 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         return views
     }
 
-    private fun coursesFor(
-        all: List<Course>,
-        tomorrow: Boolean,
-        showWeekends: Boolean,
-        firstMonday: String,
-    ): List<Course> {
-        val target = WeekMath.today().plus(if (tomorrow) 1 else 0, kotlinx.datetime.DateTimeUnit.DAY)
-        val weekday = target.dayOfWeek.ordinal + 1
-        if (!showWeekends && weekday > 5) return emptyList()
-        val baseline = runCatching { kotlinx.datetime.LocalDate.parse(firstMonday) }.getOrNull()
-        val week = WeekMath.weekNumber(baseline, target)
-        return all.filter { it.weekday == weekday && (week < 1 || it.activeIn(week)) }
-            .sortedBy { it.startPeriod }
-            .take(5)
-    }
-
-    private fun toMinutes(value: String): Int {
-        val parts = value.split(":")
-        return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
-            (parts.getOrNull(1)?.toIntOrNull() ?: 0)
-    }
-
-    private fun courseColor(course: Course): Int {
-        val palette = intArrayOf(
-            0xFF3B82F6.toInt(),
-            0xFF10B981.toInt(),
-            0xFF8B5CF6.toInt(),
-            0xFFF59E0B.toInt(),
-            0xFFEC4899.toInt(),
-            0xFF06B6D4.toInt(),
-            0xFF84CC16.toInt(),
-            0xFFF97316.toInt(),
-        )
-        return palette[abs(course.name.hashCode()) % palette.size]
-    }
 
     private data class Palette(
         val background: Int,
@@ -207,49 +163,76 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
     )
 
     companion object {
+        const val ACTION_TOGGLE = "com.sztu.life.widget.TOGGLE_TOMORROW"
+        const val ACTION_REVERT = "com.sztu.life.widget.REVERT_TOMORROW"
+        private const val REQUEST_TOGGLE = 100
+        private const val REQUEST_CAMPUS = 101
+        private const val REQUEST_OPEN = 102
+        private const val REQUEST_REVERT = 103
+
         fun refreshAll(context: Context) {
+            normalizeTomorrow(context)
             val manager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
             val ids = manager.getAppWidgetIds(component)
-            ids.forEach { id ->
-                manager.updateAppWidget(id, TodayTimetableWidgetProvider().buildViews(context))
-            }
+            ids.forEach { id -> manager.updateAppWidget(id, TodayTimetableWidgetProvider().buildViews(context)) }
             manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_courses)
         }
 
-        private val revertHandler = Handler(Looper.getMainLooper())
-        @Volatile
-        private var revertContext: Context? = null
-        private val revertRunnable = Runnable {
-            val context = revertContext ?: return@Runnable
+        fun normalizeTomorrow(context: Context) {
             val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
-            if (prefs.getBoolean("show_tomorrow", false)) {
-                prefs.edit().putBoolean("show_tomorrow", false).commit()
-                refreshAll(context)
+            if (!prefs.getBoolean("show_tomorrow", false)) return
+            val until = prefs.getLong("show_tomorrow_until", 0L)
+            if (until in 1 until System.currentTimeMillis()) {
+                prefs.edit().putBoolean("show_tomorrow", false).putLong("show_tomorrow_until", 0L).apply()
             }
         }
 
         fun syncAutoRevert(context: Context) {
-            val widgetPrefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
-            val tomorrow = widgetPrefs.getBoolean("show_tomorrow", false)
+            val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
+            val tomorrow = prefs.getBoolean("show_tomorrow", false)
             val seconds = FeaturePreferencesStore(context).values.value.widgetAutoRevertSeconds
-            if (tomorrow && seconds > 0) scheduleRevert(context, seconds) else cancelRevert(context)
-        }
-
-        fun scheduleRevert(context: Context, seconds: Int = 3) {
-            revertContext = context.applicationContext
-            revertHandler.removeCallbacks(revertRunnable)
-            revertHandler.postDelayed(revertRunnable, seconds * 1_000L)
+            val alarmManager = context.getSystemService(AlarmManager::class.java)
+            val pending = revertPendingIntent(context)
+            if (!tomorrow || seconds <= 0) {
+                alarmManager?.cancel(pending)
+                pending.cancel()
+                prefs.edit().putLong("show_tomorrow_until", 0L).apply()
+                return
+            }
+            val triggerAt = System.currentTimeMillis() + seconds * 1000L
+            prefs.edit().putLong("show_tomorrow_until", triggerAt).apply()
+            val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager?.canScheduleExactAlarms() == true
+            runCatching {
+                if (exact) {
+                    alarmManager?.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                } else {
+                    alarmManager?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                }
+            }
         }
 
         fun cancelRevert(context: Context) {
-            revertHandler.removeCallbacks(revertRunnable)
+            val alarmManager = context.getSystemService(AlarmManager::class.java)
+            val pending = PendingIntent.getBroadcast(
+                context,
+                REQUEST_REVERT,
+                Intent(context, WidgetActionReceiver::class.java).setAction(ACTION_REVERT),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            )
+            if (pending != null) {
+                alarmManager?.cancel(pending)
+                pending.cancel()
+            }
         }
 
-        private const val ACTION_TOGGLE = "com.sztu.life.widget.TOGGLE_TOMORROW"
-        private const val REQUEST_TOGGLE = 100
-        private const val REQUEST_CAMPUS = 101
-        private const val REQUEST_OPEN = 102
+        private fun revertPendingIntent(context: Context): PendingIntent =
+            PendingIntent.getBroadcast(
+                context,
+                REQUEST_REVERT,
+                Intent(context, WidgetActionReceiver::class.java).setAction(ACTION_REVERT),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
     }
 }
 

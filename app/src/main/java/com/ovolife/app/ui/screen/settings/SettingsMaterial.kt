@@ -119,7 +119,11 @@ fun SettingPagerMaterial(
                             icon = Icons.Filled.Update,
                             title = stringResource(id = R.string.settings_check_update),
                             summary = stringResource(id = R.string.settings_check_update_summary),
-                            items = listOf("不更新", "仅正式版", "包括预览版"),
+                            items = listOf(
+                                stringResource(R.string.update_channel_never),
+                                stringResource(R.string.update_channel_stable),
+                                stringResource(R.string.update_channel_prerelease),
+                            ),
                             selectedIndex = uiState.updateChannel.coerceIn(0, 2),
                             onItemSelected = actions.onSetUpdateChannel,
                         )
@@ -146,8 +150,8 @@ fun SettingPagerMaterial(
                                     )
                                 }
                             },
-                            headlineContent = { Text("后台运行与自启动") },
-                            supportingContent = { Text("允许自启动，避免通知被系统拦截") },
+                            headlineContent = { Text(stringResource(R.string.settings_background_autostart)) },
+                            supportingContent = { Text(stringResource(R.string.settings_background_autostart_summary)) },
                             leadingContent = {
                                 Icon(Icons.Filled.Settings, null)
                             },
@@ -169,8 +173,8 @@ fun SettingPagerMaterial(
                                     }
                                 }
                             },
-                            headlineContent = { Text("忽略电池优化") },
-                            supportingContent = { Text("防止后台刷新和通知被省电策略限制") },
+                            headlineContent = { Text(stringResource(R.string.settings_ignore_battery_optimization)) },
+                            supportingContent = { Text(stringResource(R.string.settings_ignore_battery_optimization_summary)) },
                             leadingContent = {
                                 Icon(Icons.Filled.BatterySaver, null)
                             },

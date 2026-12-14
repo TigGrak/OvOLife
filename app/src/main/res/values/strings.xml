@@ -48,6 +48,7 @@
     <string name="settings_theme_mode_system">Follow system</string>
     <string name="settings_theme_mode_light">Light</string>
     <string name="settings_theme_mode_dark">Dark</string>
+    <string name="settings_theme_mode_amoled">AMOLED</string>
     <string name="settings_monet">Enable Monet</string>
     <string name="settings_key_color">Key color</string>
     <string name="settings_key_color_default">Default</string>
@@ -92,8 +93,173 @@
     <string name="widget_name">Today classes</string>
     <string name="widget_description">Shows today classes, time and room.</string>
     <string name="notification_channel_classes">Class reminders</string>
+    <string name="notification_channel_classes_desc">Reminders sent before classes start.</string>
+    <string name="notification_class_title">%1$s · %2$s</string>
+    <string name="notification_class_soon">Class is about to start</string>
+    <string name="notification_class_room">Room: %1$s</string>
     <string name="notification_channel_changes">Timetable changes</string>
+    <string name="notification_channel_changes_desc">Notifications when a sync detects course changes.</string>
+    <string name="notification_changes_title">Timetable updated</string>
+    <string name="notification_changes_added">Added: %1$s</string>
+    <string name="notification_changes_removed">Removed: %1$s</string>
+    <string name="notification_changes_room">Room changed: %1$s</string>
+    <string name="notification_changes_time">Time changed: %1$s</string>
+    <string name="notification_changes_week">Weeks changed: %1$s</string>
+    <string name="notification_changes_teacher">Teacher changed: %1$s</string>
+    <string name="notification_changes_exam_added">Exams added: %1$s</string>
+    <string name="notification_changes_exam_removed">Exams removed: %1$s</string>
+    <string name="action_back">Back</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_save">Save</string>
+    <string name="dialog_close">Close</string>
+    <string name="dialog_got_it">Got it</string>
+    <string name="dialog_later">Later</string>
+    <string name="update_notification_permission_required">Notification permission is required to receive update installation notifications</string>
+    <string name="update_check_disabled">Update checks are turned off</string>
+    <string name="update_up_to_date">You are on the latest version</string>
+    <string name="update_check_failed">Failed to check for updates</string>
+    <string name="update_new_version_title">New version available</string>
+    <string name="update_new_version_summary">A new version is available.</string>
+    <string name="update_channel_never">Never</string>
+    <string name="update_channel_stable">Stable only</string>
+    <string name="update_channel_prerelease">Include pre-releases</string>
+    <string name="update_no_download_url">No download URL found</string>
+    <string name="update_allow_unknown_sources_continue">Allow installing from unknown sources; the download will continue automatically when you return</string>
+    <string name="update_download_started">Download started. Check the notification for progress.</string>
+    <string name="update_package_missing">The package does not exist. Please download again.</string>
+    <string name="update_allow_unknown_sources_retry">Allow installing from unknown sources, then try again</string>
+    <string name="update_installer_unavailable">Unable to open the installer</string>
+    <string name="update_download_preparing">Preparing download…</string>
+    <string name="update_download_incomplete">Download incomplete</string>
+    <string name="update_package_verification_failed">Package verification failed</string>
+    <string name="update_download_failed">Download failed</string>
+    <string name="update_notification_title">OvOLife update</string>
+    <string name="update_notification_download_complete">OvOLife download complete</string>
+    <string name="update_notification_install_prompt">Tap to install the update</string>
+    <string name="update_notification_download_failed">OvOLife download failed</string>
+    <string name="update_notification_channel_name">App updates</string>
+    <string name="update_notification_channel_description">Progress and result notifications while downloading app updates</string>
+    <string name="changes_list_separator">, </string>
+    <string name="timetable_changes_added">Courses added: %1$s</string>
+    <string name="timetable_changes_removed">Courses removed: %1$s</string>
+    <string name="timetable_changes_room">Rooms changed: %1$s</string>
+    <string name="timetable_changes_time">Times changed: %1$s</string>
+    <string name="timetable_changes_weeks">Weeks changed: %1$s</string>
+    <string name="timetable_changes_teacher">Teachers changed: %1$s</string>
+    <string name="timetable_changes_exams_added">Exams added: %1$s</string>
+    <string name="timetable_changes_exams_removed">Exams removed: %1$s</string>
+    <string name="settings_session_active">Signed in (session valid)</string>
+    <string name="account_timetable_label">Academic system</string>
+    <string name="account_campus_card_label">Campus Card</string>
+    <string name="account_timetable_summary">Used to import the semester timetable</string>
+    <string name="account_campus_card_summary">Campus code and balance lookup</string>
+    <string name="account_saved_summary">Saved · %1$s</string>
+    <string name="settings_show_weekends">Show weekends</string>
+    <string name="settings_show_weekends_summary">Show Saturday and Sunday in the timetable</string>
+    <string name="settings_auto_refresh">Auto refresh</string>
+    <string name="settings_auto_refresh_summary">Periodically check for timetable changes</string>
+    <string name="settings_auto_refresh_days">%1$d days</string>
+    <string name="settings_auto_refresh_never">Never</string>
+    <string name="settings_class_reminders">Class reminders</string>
+    <string name="settings_class_reminders_summary">Send a local notification before class</string>
+    <string name="settings_reminder_lead_time">Reminder lead time</string>
+    <string name="settings_reminder_lead_time_summary">How long before class to send the notification</string>
+    <string name="settings_reminder_minutes">%1$d min</string>
+    <string name="settings_semester_start">Semester start date</string>
+    <string name="settings_semester_start_unset">Not set (inferred from timetable)</string>
+    <string name="settings_clear_timetable">Clear timetable</string>
+    <string name="settings_clear_timetable_summary">Delete the timetable, saved academic login, and reminders</string>
+    <string name="settings_clear_timetable_confirm_message">This will delete the timetable, saved academic login, and reminders. This cannot be undone.</string>
+    <string name="settings_clear_timetable_confirm">Clear</string>
+    <string name="widget_auto_revert_title">Widget auto-return</string>
+    <string name="widget_auto_revert_summary">Automatically return to today after switching to tomorrow</string>
+    <string name="widget_auto_revert_never">Never</string>
+    <string name="widget_auto_revert_seconds">%1$d s</string>
+    <string name="settings_background_autostart">Background running and autostart</string>
+    <string name="settings_background_autostart_summary">Allow autostart so notifications are not blocked by the system</string>
+    <string name="settings_ignore_battery_optimization">Ignore battery optimization</string>
+    <string name="settings_ignore_battery_optimization_summary">Prevent background refresh and notifications from being limited by power saving</string>
+    <string name="campus_loading_title">Loading campus card</string>
+    <string name="campus_loading_subtitle">Please wait…</string>
+    <string name="campus_logout_title">Sign out of campus card</string>
+    <string name="campus_logout_summary">You will need to enter your student ID and verification code again</string>
+    <string name="campus_logout_summary_optional">You may need to enter your student ID and verification code again</string>
+    <string name="campus_logout_confirm">Sign out</string>
+    <string name="campus_logged_out_title">Not signed in to campus card</string>
+    <string name="campus_logged_out_subtitle">Sign in to view your balance and campus code.</string>
+    <string name="campus_login_action">Sign in to campus card</string>
+    <string name="campus_balance_label">Campus card balance</string>
+    <string name="campus_code_content_description">Campus code</string>
+    <string name="campus_code_unavailable">Campus code unavailable</string>
+    <string name="campus_load_failed">Failed to load campus card</string>
+    <string name="campus_relogin_action">Sign in again</string>
+    <string name="campus_code_none">No campus code yet</string>
+    <string name="timetable_refresh_added">Updated: %1$d courses added</string>
+    <string name="timetable_refresh_removed">Updated: %1$d courses removed</string>
+    <string name="timetable_refresh_added_removed">Updated: %1$d added, %2$d removed</string>
+    <string name="timetable_refresh_failed">Timetable refresh failed</string>
+    <string name="timetable_manual_import_action">Import from web page</string>
+    <string name="timetable_week_number">Week %1$d</string>
+    <string name="timetable_jump_current_week">Back to this week</string>
+    <string name="timetable_refresh_action">Refresh timetable</string>
+    <string name="timetable_empty_title">No timetable yet</string>
+    <string name="timetable_empty_subtitle">Sign in to the academic system and import this semester\'s timetable</string>
+    <string name="timetable_empty_action">Sign in and import</string>
+    <string name="timetable_week_picker_title">Select week</string>
+    <string name="timetable_week_picker_summary">%1$d weeks in total</string>
+    <string name="course_detail_teacher">Instructor</string>
+    <string name="course_detail_time">Time</string>
+    <string name="course_detail_location">Location</string>
+    <string name="course_detail_weeks">Weeks</string>
+    <string name="course_detail_note">Note</string>
+    <string name="course_detail_time_period_line">%1$s · Periods %2$d-%3$d</string>
+    <string name="course_detail_weeks_label">%1$s weeks</string>
+    <string name="course_detail_weeks_tbd">TBD</string>
+    <string name="widget_title_tomorrow">Tomorrow\'s classes</string>
+    <string name="widget_title_today">Today\'s classes</string>
+    <string name="widget_footer_tomorrow">%1$d classes tomorrow</string>
+    <string name="widget_footer_remaining">%1$d classes left</string>
+    <string name="web_import_https_only">Only HTTPS pages on the school domain are allowed</string>
+    <string name="web_navigation_external_blocked">Blocked navigation away from the school domain</string>
+    <string name="web_import_render_process_gone">WebView renderer exited. Please reopen.</string>
+    <string name="web_import_webview_create_failed">Unable to create the web view: %1$s</string>
+    <string name="web_import_unknown_error">Unknown error</string>
+    <string name="web_import_read_page_failed">Unable to read page content</string>
+    <string name="web_import_failed">Import failed. Make sure the timetable page is open.</string>
+    <string name="web_import_success">Imported %1$d courses</string>
+    <string name="web_import_title">Academic system</string>
+    <string name="web_import_current_page">Import current page</string>
+    <string name="web_import_url_label">Academic system URL</string>
+    <string name="web_import_go">Go</string>
+    <string name="web_login_create_failed">Unable to create the login page</string>
+    <string name="web_login_connection_failed">Unable to connect to the academic system: %1$s</string>
+    <string name="web_login_render_process_gone">WebView renderer exited. Please try again.</string>
+    <string name="web_login_no_session">Signed in, but no session was found. Please try again.</string>
+    <string-array name="weekday_short">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
+    <string-array name="weekday_long">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+    <string name="password_show">Show password</string>
+    <string name="password_hide">Hide password</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="timetable_preview_weeks">%1$d weeks</string>
 </resources>
+
 
 
 

@@ -1,10 +1,11 @@
 @file:Suppress("UnstableApiUsage")
 
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.agp.app)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.lsplugin.apksign)
     id("kotlin-parcelize")
 }
 
@@ -18,16 +19,38 @@ val androidTargetCompatibility = rootProject.extra["androidTargetCompatibility"]
 val managerVersionCode = rootProject.extra["managerVersionCode"] as Int
 val managerVersionName = rootProject.extra["managerVersionName"] as String
 
-apksign {
-    storeFileProperty = "KEYSTORE_FILE"
-    storePasswordProperty = "KEYSTORE_PASSWORD"
-    keyAliasProperty = "KEY_ALIAS"
-    keyPasswordProperty = "KEY_PASSWORD"
+// Release builds are signed only from a local signing.properties or CI environment variables.
+// Without a key the release APK stays unsigned; the debug keystore is never used for release.
+val signingProperties = Properties().apply {
+    rootProject.file("signing.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
+fun signingValue(key: String): String? =
+    (System.getenv(key) ?: signingProperties.getProperty(key))?.takeIf { it.isNotBlank() }
+val releaseStoreFile = signingValue("KEYSTORE_FILE")
+val releaseStorePassword = signingValue("KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingValue("KEY_ALIAS")
+val releaseKeyPassword = signingValue("KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
 
 android {
     namespace = "com.ovolife.app"
     val isPrBuild = project.findProperty("IS_PR_BUILD")?.toString()?.toBoolean() ?: false
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
 
     buildTypes {
         release {
@@ -35,6 +58,7 @@ android {
             isShrinkResources = true
             vcsInfo.include = false
             if (isPrBuild) applicationIdSuffix = ".dev"
+            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else null
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -109,6 +133,15 @@ androidComponents {
     }
 }
 
+// The Compose UI test artifact pulls an older concurrent-futures version that conflicts with
+// the AndroidX Test runner used by the debug androidTest classpath.
+configurations.configureEach {
+    resolutionStrategy.force(
+        "androidx.concurrent:concurrent-futures:1.2.0",
+        "androidx.concurrent:concurrent-futures-ktx:1.2.0",
+    )
+}
+
 base {
     archivesName.set(
         "OvOLife_v${managerVersionName}_${managerVersionCode}"
@@ -165,6 +198,8 @@ dependencies {
     testImplementation(libs.kotlinx.serialization.json)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 
 }
 

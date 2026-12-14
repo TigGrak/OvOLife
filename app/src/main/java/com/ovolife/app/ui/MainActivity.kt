@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.pager.HorizontalPager
@@ -49,17 +50,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import com.ovolife.app.BuildConfig
+import com.ovolife.app.R
 import com.ovolife.app.ui.util.LatestVersionInfo
 import com.ovolife.app.ui.util.UpdateDownloader
-import com.ovolife.app.ui.util.checkNewVersion
+import com.ovolife.app.ui.util.checkNewVersionResult
 import com.ovolife.app.ui.util.isNewerVersion
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -121,9 +125,6 @@ class MainActivity : ComponentActivity() {
     private val intentState = MutableStateFlow(0)
     private val pendingPage = MutableStateFlow(-1)
 
-    @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-    private var campusCardSession: com.sztu.life.campuscard.CampusCardSession? = null
-
     override fun onResume() {
         super.onResume()
         com.sztu.life.notification.ReminderScheduler.reschedule(this)
@@ -131,15 +132,28 @@ class MainActivity : ComponentActivity() {
         val updatePrefs = getSharedPreferences("ovolife_update", MODE_PRIVATE)
         if (updatePrefs.getBoolean("pending_install", false)) {
             updatePrefs.edit().putBoolean("pending_install", false).apply()
-            com.ovolife.app.ui.util.UpdateDownloader.install(this)
+            // Only retry automatically when permission is already granted; otherwise the user
+            // would be bounced back to the system settings screen on every resume.
+            if (packageManager.canRequestPackageInstalls()) {
+                com.ovolife.app.ui.util.UpdateDownloader.install(this)
+            }
+        }
+        if (!com.ovolife.app.templateApp.services.updateCheckDone) {
+            // Silent retry: only increments after a failed previous check; success sets done.
+            com.ovolife.app.templateApp.services.updateCheckTrigger.value -= 1
         }
         val pendingUrl = updatePrefs.getString("pending_download_url", null)
         val pendingAt = updatePrefs.getLong("pending_download_time", 0L)
+        val pendingSha = updatePrefs.getString("pending_download_sha256", null)
         if (!pendingUrl.isNullOrBlank() && System.currentTimeMillis() - pendingAt < 5 * 60_000L &&
             packageManager.canRequestPackageInstalls()
         ) {
-            updatePrefs.edit().remove("pending_download_url").remove("pending_download_time").apply()
-            com.ovolife.app.ui.util.UpdateDownloader.start(this, pendingUrl)
+            updatePrefs.edit()
+                .remove("pending_download_url")
+                .remove("pending_download_sha256")
+                .remove("pending_download_time")
+                .apply()
+            com.ovolife.app.ui.util.UpdateDownloader.start(this, pendingUrl, pendingSha)
         }
     }
 
@@ -222,8 +236,12 @@ class MainActivity : ComponentActivity() {
                     }
 
                     when (uiMode) {
-                        UiMode.Material -> androidx.compose.material3.Scaffold { navDisplay() }
-                        UiMode.Miuix -> Scaffold { navDisplay() }
+                        UiMode.Material -> androidx.compose.material3.Scaffold { innerPadding ->
+                            Box(modifier = Modifier.padding(innerPadding)) { navDisplay() }
+                        }
+                        UiMode.Miuix -> Scaffold { innerPadding ->
+                            Box(modifier = Modifier.padding(innerPadding)) { navDisplay() }
+                        }
                     }
                 }
             }
@@ -252,26 +270,22 @@ fun MainScreen(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val notificationPermissionRequiredText = stringResource(R.string.update_notification_permission_required)
+    val updateCheckDisabledText = stringResource(R.string.update_check_disabled)
+    val updateUpToDateText = stringResource(R.string.update_up_to_date)
+    val updateCheckFailedText = stringResource(R.string.update_check_failed)
     var updateInfo by remember { mutableStateOf<LatestVersionInfo?>(null) }
+    var pendingUpdateDownload by remember { mutableStateOf<LatestVersionInfo?>(null) }
+    val checkScope = rememberCoroutineScope()
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { }
-    LaunchedEffect(Unit) {
-        if (BuildConfig.DEBUG) {
-            UpdateDownloader.start(context, "https://github.com/TigGrak/OvOLife/releases/download/v0.11.1-pre/OvOLife_v0.11.1_12-release.apk")
-        }
-    }
-    LaunchedEffect(Unit) {
-        if (templateApp.services.updateCheckDone) return@LaunchedEffect
-        templateApp.services.updateCheckDone = true
-        val channel = SettingsRepositoryImpl().updateChannel
-        if (channel != 0) {
-            val info = withContext(Dispatchers.IO) {
-                runCatching { checkNewVersion(channel) }.getOrNull()
-            }
-            if (info != null && isNewerVersion(info.versionName, BuildConfig.VERSION_NAME)) {
-                updateInfo = info
-            }
+    ) { granted ->
+        val pending = pendingUpdateDownload
+        pendingUpdateDownload = null
+        if (granted && pending != null) {
+            UpdateDownloader.start(context, pending.downloadUrl, pending.sha256)
+        } else if (!granted) {
+            android.widget.Toast.makeText(context, notificationPermissionRequiredText, android.widget.Toast.LENGTH_LONG).show()
         }
     }
     val navController = LocalNavigator.current
@@ -290,67 +304,86 @@ fun MainScreen(
         if (updateTrigger == 0) return@LaunchedEffect
         val silent = updateTrigger < 0
         featureServices.updateCheckTrigger.value = 0
-        val channel = SettingsRepositoryImpl().updateChannel
-        if (channel == 0) {
-            if (!silent) {
-                android.widget.Toast.makeText(context, "已关闭更新检查", android.widget.Toast.LENGTH_SHORT).show()
+        // Launch outside this LaunchedEffect: resetting the trigger above changes this effect's
+        // key and would cancel an in-effect network request for newer versions.
+        checkScope.launch {
+            featureServices.updateCheckMutex.withLock {
+                val channel = SettingsRepositoryImpl().updateChannel
+                if (channel == 0) {
+                    featureServices.updateCheckDone = true
+                    if (!silent) {
+                        android.widget.Toast.makeText(context, updateCheckDisabledText, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    return@withLock
+                }
+                val result = withContext(Dispatchers.IO) { checkNewVersionResult(channel) }
+                val latestChannel = SettingsRepositoryImpl().updateChannel
+                if (latestChannel != channel) return@withLock
+                if (result.isSuccess) {
+                    featureServices.updateCheckDone = true
+                    val info = result.getOrNull()
+                    if (info != null && isNewerVersion(info.versionName, BuildConfig.VERSION_NAME)) {
+                        updateInfo = info
+                    } else if (!silent) {
+                        android.widget.Toast.makeText(context, updateUpToDateText, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                } else if (!silent) {
+                    android.widget.Toast.makeText(context, updateCheckFailedText, android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
-            return@LaunchedEffect
         }
-        val info = withContext(Dispatchers.IO) {
-            runCatching { checkNewVersion(channel) }.getOrNull()
-        }
-        if (info != null && isNewerVersion(info.versionName, BuildConfig.VERSION_NAME)) {
-            updateInfo = info
-        } else if (!silent) {
-            android.widget.Toast.makeText(context, "已是最新版本", android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }
-    val featureActivity = featureContext as? androidx.activity.ComponentActivity
-    val campusSession = remember(featureActivity, featureServices) {
-        featureActivity?.let { com.sztu.life.campuscard.CampusCardSession(it, featureServices.campusCard) }
-    }
-    androidx.compose.runtime.DisposableEffect(campusSession) {
-        onDispose { campusSession?.cancel() }
     }
     val campusLoginTrigger by featureServices.campusLoginTrigger.collectAsState()
     val timetableLoginTrigger by featureServices.timetableLoginTrigger.collectAsState()
-    var handledCampusTrigger by rememberSaveable { mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(campusLoginTrigger) {
-        if (campusLoginTrigger > handledCampusTrigger) {
-            handledCampusTrigger = campusLoginTrigger
-            campusSession?.startLogin()
-        }
-    }
-    androidx.compose.runtime.LaunchedEffect(campusSession) {
-        if (featureServices.campusStartupRefreshDone || campusSession == null) return@LaunchedEffect
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (featureServices.campusStartupRefreshDone) return@LaunchedEffect
         featureServices.campusStartupRefreshDone = true
-        kotlinx.coroutines.delay(600)
-        if (featureServices.accounts.username(com.sztu.life.account.AccountKind.CAMPUS_CARD) != null) {
-            val state = featureServices.campusCard.state.value
-            if (state !is com.sztu.life.campuscard.CampusCardState.Ready &&
-                state !is com.sztu.life.campuscard.CampusCardState.Loading
-            ) {
-                campusSession.startLogin()
-            }
-        }
+        // Native HTTP refresh only; no hidden WebView and no password auto-login.
+        featureServices.campusCard.restoreSession()
     }
     val enableBlur = LocalEnableBlur.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
     val useNavigationRail = useNavigationRail(enableFloatingBottomBar)
     pendingTimetableChanges?.let { changes ->
+        val separator = stringResource(R.string.changes_list_separator)
+        val addedTemplate = stringResource(R.string.timetable_changes_added)
+        val removedTemplate = stringResource(R.string.timetable_changes_removed)
+        val roomTemplate = stringResource(R.string.timetable_changes_room)
+        val timeTemplate = stringResource(R.string.timetable_changes_time)
+        val weeksTemplate = stringResource(R.string.timetable_changes_weeks)
+        val teacherTemplate = stringResource(R.string.timetable_changes_teacher)
+        val examsAddedTemplate = stringResource(R.string.timetable_changes_exams_added)
+        val examsRemovedTemplate = stringResource(R.string.timetable_changes_exams_removed)
         val summaryText = buildString {
-            if (changes.added.isNotEmpty()) appendLine("新增课程：${changes.added.joinToString("、")}")
-            if (changes.removed.isNotEmpty()) appendLine("移除课程：${changes.removed.joinToString("、")}")
-            if (changes.roomChanged.isNotEmpty()) appendLine("教室变更：${changes.roomChanged.joinToString("、")}")
-            if (changes.timeChanged.isNotEmpty()) appendLine("时间变更：${changes.timeChanged.joinToString("、")}")
-            if (changes.examAdded.isNotEmpty()) appendLine("新增考试：${changes.examAdded.joinToString("、")}")
-            if (changes.examRemoved.isNotEmpty()) appendLine("移除考试：${changes.examRemoved.joinToString("、")}")
+            if (changes.added.isNotEmpty()) {
+                appendLine(addedTemplate.format(changes.added.joinToString(separator)))
+            }
+            if (changes.removed.isNotEmpty()) {
+                appendLine(removedTemplate.format(changes.removed.joinToString(separator)))
+            }
+            if (changes.roomChanged.isNotEmpty()) {
+                appendLine(roomTemplate.format(changes.roomChanged.joinToString(separator)))
+            }
+            if (changes.timeChanged.isNotEmpty()) {
+                appendLine(timeTemplate.format(changes.timeChanged.joinToString(separator)))
+            }
+            if (changes.weekChanged.isNotEmpty()) {
+                appendLine(weeksTemplate.format(changes.weekChanged.joinToString(separator)))
+            }
+            if (changes.teacherChanged.isNotEmpty()) {
+                appendLine(teacherTemplate.format(changes.teacherChanged.joinToString(separator)))
+            }
+            if (changes.examAdded.isNotEmpty()) {
+                appendLine(examsAddedTemplate.format(changes.examAdded.joinToString(separator)))
+            }
+            if (changes.examRemoved.isNotEmpty()) {
+                appendLine(examsRemovedTemplate.format(changes.examRemoved.joinToString(separator)))
+            }
         }.trim()
         AppDialog(
             show = true,
-            title = "课表已更新",
+            title = stringResource(R.string.notification_changes_title),
             summary = null,
             onDismissRequest = { featureServices.pendingTimetableChanges.value = null },
         ) {
@@ -379,9 +412,9 @@ fun MainScreen(
                 }
             }
             AppDialogActions(
-                confirmText = "知道了",
+                confirmText = stringResource(R.string.dialog_got_it),
                 onConfirm = { featureServices.pendingTimetableChanges.value = null },
-                dismissText = "关闭",
+                dismissText = stringResource(R.string.dialog_close),
                 onDismiss = { featureServices.pendingTimetableChanges.value = null },
             )
         }
@@ -389,7 +422,7 @@ fun MainScreen(
     updateInfo?.let { info ->
         AppDialog(
             show = true,
-            title = "发现新版本",
+            title = stringResource(R.string.update_new_version_title),
             summary = null,
             onDismissRequest = { updateInfo = null },
         ) {
@@ -403,24 +436,26 @@ fun MainScreen(
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()),
             ) {
                 com.ovolife.app.ui.util.MarkdownText(
-                    markdown = info.changelog.ifBlank { "有新的版本可用" },
+                    markdown = info.changelog.ifBlank { stringResource(R.string.update_new_version_summary) },
                 )
             }
             AppDialogActions(
-                confirmText = "更新",
+                confirmText = stringResource(R.string.update),
                 onConfirm = {
                     updateInfo = null
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         androidx.core.content.ContextCompat.checkSelfPermission(
                             context,
                             android.Manifest.permission.POST_NOTIFICATIONS,
                         ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                    ) {
+                    if (needsPermission) {
+                        pendingUpdateDownload = info
                         notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        UpdateDownloader.start(context, info.downloadUrl, info.sha256)
                     }
-                    UpdateDownloader.start(context, info.downloadUrl)
                 },
-                dismissText = "稍后",
+                dismissText = stringResource(R.string.dialog_later),
                 onDismiss = { updateInfo = null },
             )
         }
@@ -515,7 +550,12 @@ fun MainScreen(
                     if (isCurrentPage || contentReady) {
                         when (page) {
                             0 -> TimetablePager(templateApp.services, timetableLoginTrigger, bottomInnerPadding)
-                            1 -> campusSession?.let { CampusCardPager(it, featureServices.campusCard, campusLoginTrigger, bottomInnerPadding) }
+                            1 -> CampusCardPager(
+                                controller = featureServices.campusCard,
+                                loginTrigger = campusLoginTrigger,
+                                active = mainPagerState.pagerState.currentPage == 1,
+                                contentBottomPadding = bottomInnerPadding,
+                            )
                             2 -> SettingPager(navController, bottomInnerPadding)
                         }
                     }

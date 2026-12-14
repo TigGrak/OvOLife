@@ -31,14 +31,15 @@ class TemplateConfigurationTest {
     }
 
     @Test
-    fun obsoleteStorageAndDirectBatteryExemptionPermissionsAreNotPackaged() {
+    fun obsoleteAndBroadStoragePermissionsAreNotPackaged() {
         @Suppress("DEPRECATION")
         val permissions = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions.orEmpty().toSet()
         assertFalse(Manifest.permission.READ_EXTERNAL_STORAGE in permissions)
         assertFalse(Manifest.permission.WRITE_EXTERNAL_STORAGE in permissions)
         assertFalse(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS in permissions)
-        assertTrue(Manifest.permission.MANAGE_EXTERNAL_STORAGE in permissions)
+        // The app has no file-manager use case; broad all-files access must not be requested.
+        assertFalse(Manifest.permission.MANAGE_EXTERNAL_STORAGE in permissions)
     }
 
     @Test

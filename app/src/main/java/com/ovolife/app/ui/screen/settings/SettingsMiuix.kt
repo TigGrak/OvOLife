@@ -150,7 +150,11 @@ fun SettingPagerMiuix(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            items = listOf("不更新", "仅正式版", "包括预览版"),
+                            items = listOf(
+                                stringResource(R.string.update_channel_never),
+                                stringResource(R.string.update_channel_stable),
+                                stringResource(R.string.update_channel_prerelease),
+                            ),
                             selectedIndex = uiState.updateChannel.coerceIn(0, 2),
                             onSelectedIndexChange = actions.onSetUpdateChannel,
                         )
@@ -166,13 +170,13 @@ fun SettingPagerMiuix(
                             com.ovolife.app.permission.PermissionManager(miuixContext)
                         }
                         ArrowPreference(
-                            title = "后台运行与自启动",
-                            summary = "允许自启动，避免通知被系统拦截",
+                            title = stringResource(R.string.settings_background_autostart),
+                            summary = stringResource(R.string.settings_background_autostart_summary),
                             startAction = {
                                 Icon(
                                     Icons.Rounded.Settings,
                                     modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = "后台运行与自启动",
+                                    contentDescription = stringResource(R.string.settings_background_autostart),
                                     tint = colorScheme.onBackground
                                 )
                             },
@@ -188,13 +192,13 @@ fun SettingPagerMiuix(
                             },
                         )
                         ArrowPreference(
-                            title = "忽略电池优化",
-                            summary = "防止后台刷新和通知被省电策略限制",
+                            title = stringResource(R.string.settings_ignore_battery_optimization),
+                            summary = stringResource(R.string.settings_ignore_battery_optimization_summary),
                             startAction = {
                                 Icon(
                                     Icons.Rounded.BatterySaver,
                                     modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = "忽略电池优化",
+                                    contentDescription = stringResource(R.string.settings_ignore_battery_optimization),
                                     tint = colorScheme.onBackground
                                 )
                             },

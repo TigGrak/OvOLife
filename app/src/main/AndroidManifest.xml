@@ -6,9 +6,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
 
@@ -16,7 +17,6 @@
         android:name=".TemplateApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:directBootAware="true"
         android:fullBackupContent="@xml/backup_rules"
         android:hasFragileUserData="true"
         android:icon="@mipmap/ic_launcher"
@@ -51,16 +51,36 @@
             android:theme="@style/Theme.OvOLife"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name="com.sztu.life.login.WebLoginActivity"
+            android:exported="false"
+            android:theme="@style/Theme.OvOLife"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name="com.ovolife.app.ui.util.UpdateDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <activity
+            android:name="com.ovolife.app.ui.util.UpdateInstallActivity"
+            android:exported="false"
+            android:theme="@style/Theme.OvOLife" />
+
         <receiver
-            android:name="com.ovolife.app.ui.util.UpdateDownloadReceiver"
-            android:exported="false">
+            android:name="com.sztu.life.notification.ClassReminderReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="com.sztu.life.widget.WidgetActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="com.sztu.life.notification.ReminderBootReceiver"
+            android:exported="true">
             <intent-filter>
-                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

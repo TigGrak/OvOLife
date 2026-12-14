@@ -85,5 +85,29 @@ class TimetableDiffTest {
         assertEquals(listOf("大物"), diff.added)
         assertEquals(listOf("高数"), diff.removed)
     }
+
+    @Test
+    fun detectsWeekRangeChanges() {
+        val old = timetable(course("高数"))
+        val new = timetable(
+            course("高数").copy(weeks = listOf(WeekRange(1, 8))),
+            revision = 2,
+        )
+        val diff = TimetableDiff.compute(old, new)
+        assertTrue(diff.weekChanged.single().startsWith("高数："))
+        assertTrue(diff.hasAny)
+    }
+
+    @Test
+    fun detectsTeacherChanges() {
+        val old = timetable(course("高数"))
+        val new = timetable(
+            course("高数").copy(teacher = "张老师"),
+            revision = 2,
+        )
+        val diff = TimetableDiff.compute(old, new)
+        assertTrue(diff.teacherChanged.single().startsWith("高数："))
+        assertTrue(diff.hasAny)
+    }
 }
 

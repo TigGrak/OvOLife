@@ -25,14 +25,10 @@ fun SettingPager(
         onPauseOrDispose { }
     }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
     val actions = SettingsScreenActions(
         onSetCheckUpdate = viewModel::setCheckUpdate,
         onSetCheckPrerelease = viewModel::setCheckPrerelease,
-        onSetUpdateChannel = { channel ->
-            viewModel.setUpdateChannel(channel)
-            com.ovolife.app.ui.util.triggerUpdateCheck(context, channel)
-        },
+        onSetUpdateChannel = { channel -> viewModel.setUpdateChannel(channel) },
         onOpenTheme = { navigator.push(Route.ColorPalette) },
         onSetUiModeIndex = { index ->
             viewModel.setUiMode(if (index == 0) UiMode.Miuix.value else UiMode.Material.value)

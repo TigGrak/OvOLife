@@ -282,7 +282,8 @@ class HomeUpdateCardTest {
     }
 
     private fun await(condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000
+        // 30s: baseline flake showed WebView first paint can exceed 15s on the headless emulator.
+        val deadline = SystemClock.uptimeMillis() + 30_000
         while (!condition()) {
             if (SystemClock.uptimeMillis() >= deadline) {
                 runCatching { capture("update-timeout") }

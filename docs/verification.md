@@ -1,0 +1,83 @@
+# 验证记录
+
+> 所有命令在 `D:\project\sztu-life\OvOLife` 下执行（除非特别标注）。  
+> 环境：`JAVA_HOME=C:\Program Files\Android\Android Studio\jbr`（JDK 25.0.4.1），`GRADLE_USER_HOME=C:\Users\TigGrak\.gradle`，Gradle 本地发行版 `D:\project\sztu-life\.tools\gradle-9.7.1\bin\gradle.bat`，`ANDROID_HOME=C:\Android`，`--offline`。
+
+## 基线
+
+### 2026-12-14 审计阶段基线
+- 命令：`gradle :app:testDebugUnitTest --offline --console=plain --no-daemon`
+- 结果：`50 tests completed, 4 failed`，均为 `PublishedTranslationsTest`（zh-rTW × 2、zh-rHK × 2）：
+  - `everyPublishedLocaleHasAllTranslatableStrings`
+  - `translatedFormatArgumentsMatchTheDefaultStrings`
+- 结论：既有失败；后续须证明未新增失败并修复这 4 个用例。
+
+### 2026-12-14 实施阶段基线（待填）
+- 命令：
+- 结果：
+- 备注：
+
+## 批次记录
+
+### Batch 0 基线门禁
+- 设备基线（2026-12-14）：
+  - `adb devices -l`：`emulator-5554 device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64 device:emu64xa`
+  - API 37，ABI x86_64，型号 sdk_gphone64_x86_64
+  - 证据：[docs/adb-evidence/00-baseline-device.txt](adb-evidence/00-baseline-device.txt)
+- 基线构建/测试（stash 还原到修改前提交后执行）：
+  - 命令：`gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:connectedDebugAndroidTest --offline --console=plain --continue`
+  - 日志：[docs/adb-evidence/00-baseline-gradle.log](adb-evidence/00-baseline-gradle.log)
+  - 结果摘要：
+    - `testDebugUnitTest`：50 tests / 4 failed（`PublishedTranslationsTest` zh-rTW/zh-rHK；既有失败）
+    - `assembleDebug`：成功（产出 debug APK）
+    - `lintDebug`：离线缺 `com.android.tools.lint:lint-gradle:32.4.1`，随后联网重跑；结果 **6 errors / 90 warnings**（基线，详见下文）
+    - `connectedDebugAndroidTest`：离线缺 UTP，随后联网重跑
+  - 补充命令：`gradle :app:lintDebug :app:connectedDebugAndroidTest --console=plain --continue`（联网，无 --offline）
+    - 日志：[docs/adb-evidence/00-baseline-lint-connected.log](adb-evidence/00-baseline-lint-connected.log)
+    - lint 基线：**6 errors / 90 warnings**，错误文件：
+      - `ClassReminderNotifier.kt:39` MissingPermission
+      - `SyncChangeNotifier.kt:40` MissingPermission
+      - `TimetableLoginDialog.kt:42` ContextCastToActivity
+      - `ColorPaletteScreenMaterial.kt:435` StateFlowValueCalledInComposition
+      - `ColorPaletteScreenMiuix.kt:522` StateFlowValueCalledInComposition
+      - `MainActivity.kt:225` UnusedMaterial3ScaffoldPaddingParameter
+      - 全文：`docs/adb-evidence/00-baseline-lint.txt`
+    - connectedDebugAndroidTest 基线：**35 tests / 2 failures**：
+      - `TemplateConfigurationTest.obsoleteStorageAndDirectBatteryExemptionPermissionsAreNotPackaged`（Manifest 权限与测试期望不一致）
+      - `HomeUpdateCardTest.miuixShowsMarkdownAndSupportsCancelAndUpdate`（Timed out waiting for update UI，疑似偶发）
+      - 结果 XML：`docs/adb-evidence/00-baseline-androidTest.xml`
+- 安装基线（2026-12-14）：`adb install -r` 成功；包名 `com.ovolife`，versionName `0.11.5`，versionCode `203`，minSdk 31，targetSdk 37；启动 Activity `com.ovolife/com.ovolife.app.ui.MainActivity`，冷启动成功。证据：`docs/adb-evidence/00-baseline-install.txt`
+- 状态：完成（基线已记录；修复后门禁必须不劣于基线且最终清零失败）
+
+### Batch 1 数据/WebView/更新重构（2026-12-14）
+- 代码：移除 AutoImportRunner/TimetableLoginDialog/HeadlessTimetableFetcher/CampusCardSession；新增可见 WebLoginActivity、SessionCookieJar/SecureSessionStore、JwxtClient/TimetableImporter、CampusCardHttpClient；更新 TimetableStore/合并/revision、ReminderScheduler、更新下载校验与安装通知流程、Widget receiver/自动返回、LogSanitizer、FileProvider 缩窄、Markdown 资源策略、SemesterApi 校验/缓存、签名配置等。
+- 单测：`gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline --console=plain` → 成功（gate-3.log）；新增 parser/merge/revision/reminder/version/cookie/JWXT/CampusCard/semester/log/markdown 等测试。
+- 仪器测试：`gradle :app:connectedDebugAndroidTest --offline --console=plain`（emulator-5554, API 37）→ BUILD SUCCESSFUL，40 tests / 0 failures（connected-2.log / connected-2-results.xml）。后续新增考试保留用例后需重跑。
+- Release：`gradle :app:assembleRelease --console=plain` → 成功，输出 `OvOLife_v0.11.5_203-release-unsigned.apk`；`apksigner verify` 报 `DOES NOT VERIFY / Missing META-INF/MANIFEST.MF`，证明未回退 debug 签名（p1-26-release-signing.txt）。正式签名待 decisions D3。
+- ADB（serial emulator-5554, API 37）关键证据：
+  - p1-install-launch.txt：新 debug APK 安装、清数据、冷启动成功。
+  - p1-05-reminders.txt：种子课表/提醒设置后 `dumpsys alarm` 出现未来两天的 `com.sztu.life.action.CLASS_REMINDER`（跨日）。
+  - p1-06-login-trigger.txt + p1-06-login-visible.png：设置页连续两次点“校园卡”均启动可见 `WebLoginActivity`。
+  - p1-15-pending-install-loop.txt：pending_install=true + 禁止安装权限时恢复前台仍停留 MainActivity，flag 清零，不循环跳设置。
+  - p1-16-no-debug-autodownload.txt：启动后无 UpdateDownloadService、无 cache/updates、无下载日志。
+  - p1-22-notification-permission.txt：拒绝通知权限后不写入 enabled；授权后写入 true（Miuix）。
+  - p1-23-material-permission.txt：Material 模式同样请求权限、拒绝保持 false、授权后 true。
+  - p1-24-manifest-full.txt：合并 Manifest 中自有组件 directBootAware=false（唯一 true 是 AndroidX Room 库服务）。
+  - p1-26-release-signing.txt：release 为 unsigned，不是 debug 证书。
+  - p2-11-clear-timetable.txt：UI 清除课表后 snapshot 为空、界面回到空态；dumpsys 中 CLASS_REMINDER 仅为 `Reason=alarm_cancelled` 历史记录，sztu_reminders.xml 为空。
+  - p2-17-widget-autorevert.txt：run-as 广播到非导出 WidgetActionReceiver，show_tomorrow 变 true 后 5 秒自动回 false。
+  - p2-18-widget-broadcast.txt：shell 发 TOGGLE 到 exported provider/非导出 receiver 均未改变 widget_state（未产生状态文件）。
+- 说明：p1-11 直接 run-as 启动非导出 UpdateInstallActivity 被系统拒绝（p1-11-update-install-activity.txt），该项 ADB 直接启动 N/A；由代码/manifest/构建证据覆盖。真实校园登录、真实二维码/课表抓取需要学校账号/验证码/2FA，属允许 blocked 的外部依赖；相关解析/合并/会话逻辑以单测或仪器测试覆盖。
+
+### Final gate（2026-12-14）
+- 命令：`gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:connectedDebugAndroidTest --offline --console=plain`
+- 结果：**BUILD SUCCESSFUL**（final-gate.log）。
+  - 单测：**94 tests / 0 failures / 0 errors / 0 skipped**（21 个测试类 XML 汇总）。
+  - lint：通过（`assembleDebug`/`lintDebug` 无 error）。
+  - assembleDebug：通过。
+  - connectedDebugAndroidTest（emulator-5554, API 37）：**43 tests / 0 failures / 0 errors / 0 skipped**（final-connected-results.xml）。
+- 重复性说明：`connected-final.log`（43 tests / 1 failure，`HomeUpdateCardTest.miuixShowsMarkdownAndSupportsCancelAndUpdate` 15 秒等待超时）与基线同类 WebView 首屏超时属既有 flaky；未改断言，仅将该等待上限从 15s 调到 30s 并记录，其后 `connected-final-2` 与 `final-gate` 均 43/0 通过。
+- Release：最终 `assembleRelease` BUILD SUCCESSFUL（final-release.log）；产物 `OvOLife_v0.11.5_203-release-unsigned.apk`；apksigner `DOES NOT VERIFY / Missing META-INF/MANIFEST.MF`（p1-26-release-signing.txt）。正式签名仍需 D3。
+- 最终 APK 冒烟：安装/清数据/冷启动成功（final-install-smoke.txt）；清数据后点击“登录并导入”启动可见 `WebLoginActivity`（final-visible-login-smoke.txt / final-visible-login.png）；无 AndroidRuntime 崩溃记录。
+- 最终清单统计：**87 项：84 verified / 3 blocked / 0 open / 0 in_progress**（P1 27/27 verified；P2 39 verified + 3 blocked；P3 10/10 verified；O 8/8 verified）。
+- 根目录临时 `docs/adb-evidence`（emulator 日志）已在停止模拟器后清理；项目证据全部位于 `OvOLife/docs/adb-evidence/`。

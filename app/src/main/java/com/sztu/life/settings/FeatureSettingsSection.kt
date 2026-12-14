@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.School
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
-import com.sztu.life.ui.AppTextField
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Text
@@ -47,22 +47,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
+import com.ovolife.app.R
 import com.ovolife.app.templateApp
+import com.sztu.life.SztuServices
 import com.ovolife.app.ui.component.material.SegmentedColumn
 import com.ovolife.app.ui.component.material.SegmentedDropdownItem
 import com.ovolife.app.ui.component.material.SegmentedListItem
 import com.ovolife.app.ui.component.material.SegmentedSwitchItem
 import com.sztu.life.account.AccountKind
-import com.sztu.life.account.SecureAccountStore
 import com.sztu.life.notification.ReminderScheduler
-import com.sztu.life.timetable.data.FeaturePreferencesStore
-import com.sztu.life.timetable.data.TimetableStore
+import com.sztu.life.session.SessionKind
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -77,6 +77,67 @@ private val REFRESH_DAYS = listOf(1, 3, 7, 14, 30)
 private val REMINDER_MINUTES = listOf(5, 10, 15, 30)
 
 /**
+ * Shared notification toggle for both Miuix and Material: the preference only becomes true after
+ * POST_NOTIFICATIONS is actually granted (Android 13+).
+ */
+@Composable
+private fun rememberNotificationsToggle(): (Boolean) -> Unit {
+    val services = templateApp.services
+    val context = LocalContext.current
+    var pendingEnable by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted && pendingEnable) {
+            services.featurePreferences.update { it.copy(notificationsEnabled = true) }
+            ReminderScheduler.reschedule(context)
+        }
+        pendingEnable = false
+    }
+    return { value ->
+        if (!value) {
+            services.featurePreferences.update { it.copy(notificationsEnabled = false) }
+            ReminderScheduler.reschedule(context)
+        } else {
+            val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
+            if (needsPermission) {
+                pendingEnable = true
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                services.featurePreferences.update { it.copy(notificationsEnabled = true) }
+                ReminderScheduler.reschedule(context)
+            }
+        }
+    }
+}
+
+@Composable
+private fun sessionSummary(services: SztuServices, kind: AccountKind, session: SessionKind): String {
+    if (services.sessions.has(session)) return stringResource(R.string.settings_session_active)
+    services.accounts.username(kind)?.let { username ->
+        return stringResource(R.string.account_saved_summary, username)
+    }
+    return stringResource(
+        when (kind) {
+            AccountKind.TIMETABLE -> R.string.account_timetable_summary
+            AccountKind.CAMPUS_CARD -> R.string.account_campus_card_summary
+        },
+    )
+}
+
+@Composable
+private fun accountLabel(kind: AccountKind): String = stringResource(
+    when (kind) {
+        AccountKind.TIMETABLE -> R.string.account_timetable_label
+        AccountKind.CAMPUS_CARD -> R.string.account_campus_card_label
+    },
+)
+
+/**
  * SztuLife rows appended to the UI Kit's own settings page — same cards and preference rows, no
  * extra section headings, so the page stays the built-in settings layout.
  */
@@ -87,13 +148,13 @@ fun FeatureSettingsCardMiuix() {
     val features by services.featurePreferences.values.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var accountKind by remember { mutableStateOf<AccountKind?>(null) }
     var clearConfirm by remember { mutableStateOf(false) }
     var showSemesterDialog by remember { mutableStateOf(false) }
     val colorScheme = MiuixTheme.colorScheme
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { }
+    val toggleNotifications = rememberNotificationsToggle()
+    val refreshDayLabels = REFRESH_DAYS.map { stringResource(R.string.settings_auto_refresh_days, it) } +
+        stringResource(R.string.settings_auto_refresh_never)
+    val reminderMinuteLabels = REMINDER_MINUTES.map { stringResource(R.string.settings_reminder_minutes, it) }
 
     Card(
         modifier = Modifier
@@ -101,8 +162,8 @@ fun FeatureSettingsCardMiuix() {
             .fillMaxWidth(),
     ) {
         SwitchPreference(
-            title = "显示周末",
-            summary = "在课表中显示周六、周日",
+            title = stringResource(R.string.settings_show_weekends),
+            summary = stringResource(R.string.settings_show_weekends_summary),
             startAction = {
                 Icon(
                     Icons.Rounded.CalendarMonth,
@@ -115,8 +176,8 @@ fun FeatureSettingsCardMiuix() {
             onCheckedChange = { value -> services.featurePreferences.update { it.copy(showWeekends = value) } },
         )
         OverlayDropdownPreference(
-            title = "自动刷新",
-            summary = "定期检查课表变化",
+            title = stringResource(R.string.settings_auto_refresh),
+            summary = stringResource(R.string.settings_auto_refresh_summary),
             startAction = {
                 Icon(
                     Icons.Rounded.Refresh,
@@ -125,19 +186,18 @@ fun FeatureSettingsCardMiuix() {
                     modifier = Modifier.padding(end = 6.dp),
                 )
             },
-            items = REFRESH_DAYS.map { "$it 天" } + "不自动刷新",
+            items = refreshDayLabels,
             selectedIndex = REFRESH_DAYS.indexOf(features.autoRefreshDays)
                 .let { if (it < 0) REFRESH_DAYS.size else it },
             onSelectedIndexChange = { index ->
                 val days = if (index >= REFRESH_DAYS.size) 0 else REFRESH_DAYS[index]
                 services.featurePreferences.update { it.copy(autoRefreshDays = days) }
-                ReminderScheduler.reschedule(context)
                 com.sztu.life.sync.TimetableSyncScheduler.reschedule(context, days)
             },
         )
         SwitchPreference(
-            title = "课程提醒",
-            summary = "上课前发送本地通知",
+            title = stringResource(R.string.settings_class_reminders),
+            summary = stringResource(R.string.settings_class_reminders_summary),
             startAction = {
                 Icon(
                     Icons.Rounded.NotificationsActive,
@@ -147,20 +207,7 @@ fun FeatureSettingsCardMiuix() {
                 )
             },
             checked = features.notificationsEnabled,
-            onCheckedChange = { value ->
-                if (
-                    value &&
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    androidx.core.content.ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.POST_NOTIFICATIONS,
-                    ) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                services.featurePreferences.update { it.copy(notificationsEnabled = value) }
-                ReminderScheduler.reschedule(context)
-            },
+            onCheckedChange = { value -> toggleNotifications(value) },
         )
         AnimatedVisibility(
             visible = features.notificationsEnabled,
@@ -168,8 +215,8 @@ fun FeatureSettingsCardMiuix() {
             exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150)),
         ) {
             OverlayDropdownPreference(
-                title = "提前提醒",
-                summary = "上课前多久发送通知",
+                title = stringResource(R.string.settings_reminder_lead_time),
+                summary = stringResource(R.string.settings_reminder_lead_time_summary),
                 startAction = {
                     Icon(
                         Icons.Rounded.NotificationsActive,
@@ -178,7 +225,7 @@ fun FeatureSettingsCardMiuix() {
                         modifier = Modifier.padding(end = 6.dp),
                     )
                 },
-                items = REMINDER_MINUTES.map { "$it 分钟" },
+                items = reminderMinuteLabels,
                 selectedIndex = REMINDER_MINUTES.indexOf(features.reminderMinutes).coerceAtLeast(0),
                 onSelectedIndexChange = { index ->
                     services.featurePreferences.update { it.copy(reminderMinutes = REMINDER_MINUTES[index]) }
@@ -187,8 +234,8 @@ fun FeatureSettingsCardMiuix() {
             )
         }
         ArrowPreference(
-            title = AccountKind.TIMETABLE.label,
-            summary = services.accounts.summary(AccountKind.TIMETABLE) ?: AccountKind.TIMETABLE.summary,
+            title = accountLabel(AccountKind.TIMETABLE),
+            summary = sessionSummary(services, AccountKind.TIMETABLE, SessionKind.TIMETABLE),
             startAction = {
                 Icon(
                     Icons.Rounded.School,
@@ -203,8 +250,8 @@ fun FeatureSettingsCardMiuix() {
             },
         )
         ArrowPreference(
-            title = AccountKind.CAMPUS_CARD.label,
-            summary = services.accounts.summary(AccountKind.CAMPUS_CARD) ?: AccountKind.CAMPUS_CARD.summary,
+            title = accountLabel(AccountKind.CAMPUS_CARD),
+            summary = sessionSummary(services, AccountKind.CAMPUS_CARD, SessionKind.CAMPUS_CARD),
             startAction = {
                 Icon(
                     Icons.Rounded.CreditCard,
@@ -217,8 +264,21 @@ fun FeatureSettingsCardMiuix() {
                 scope.launch { mainPagerState.animateToPage(1) } },
         )
         ArrowPreference(
-            title = "清除课表",
-            summary = "删除本机保存的课表数据",
+            title = stringResource(R.string.settings_semester_start),
+            summary = features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) },
+            startAction = {
+                Icon(
+                    Icons.Rounded.CalendarMonth,
+                    contentDescription = null,
+                    tint = colorScheme.onBackground,
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+            },
+            onClick = { showSemesterDialog = true },
+        )
+        ArrowPreference(
+            title = stringResource(R.string.settings_clear_timetable),
+            summary = stringResource(R.string.settings_clear_timetable_summary),
             startAction = {
                 Icon(
                     Icons.Rounded.Delete,
@@ -238,29 +298,20 @@ fun FeatureSettingsCardMiuix() {
             onDismiss = { showSemesterDialog = false },
             onSave = { value ->
                 services.featurePreferences.update { it.copy(semesterStart = value) }
+                ReminderScheduler.reschedule(context)
                 showSemesterDialog = false
             },
         )
     }
 
-    accountKind?.let { kind ->
-        AccountDialog(
-            kind = kind,
-            store = services.accounts,
-            onDismiss = { accountKind = null },
-            onSaved = { accountKind = null },
-        )
-    }
     if (clearConfirm) {
         ConfirmDialog(
-            title = "清除课表",
-            message = "将删除本机保存的课表数据，此操作不可撤销。",
+            title = stringResource(R.string.settings_clear_timetable),
+            message = stringResource(R.string.settings_clear_timetable_confirm_message),
             onDismiss = { clearConfirm = false },
             onConfirm = {
-                scope.launch {
-                    services.timetableStore.clear()
-                    clearConfirm = false
-                }
+                services.clearTimetableData()
+                clearConfirm = false
             },
         )
     }
@@ -273,12 +324,12 @@ fun FeatureSettingsColumnMaterial() {
     val features by services.featurePreferences.values.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var accountKind by remember { mutableStateOf<AccountKind?>(null) }
     var clearConfirm by remember { mutableStateOf(false) }
     var showSemesterDialog by remember { mutableStateOf(false) }
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { }
+    val toggleNotifications = rememberNotificationsToggle()
+    val refreshDayLabels = REFRESH_DAYS.map { stringResource(R.string.settings_auto_refresh_days, it) } +
+        stringResource(R.string.settings_auto_refresh_never)
+    val reminderMinuteLabels = REMINDER_MINUTES.map { stringResource(R.string.settings_reminder_minutes, it) }
 
     SegmentedColumn(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -286,8 +337,8 @@ fun FeatureSettingsColumnMaterial() {
             add {
                 SegmentedSwitchItem(
                     icon = Icons.Rounded.CalendarMonth,
-                    title = "显示周末",
-                    summary = "在课表中显示周六、周日",
+                    title = stringResource(R.string.settings_show_weekends),
+                    summary = stringResource(R.string.settings_show_weekends_summary),
                     checked = features.showWeekends,
                     onCheckedChange = { value -> services.featurePreferences.update { it.copy(showWeekends = value) } },
                 )
@@ -295,9 +346,9 @@ fun FeatureSettingsColumnMaterial() {
             add {
                 SegmentedDropdownItem(
                     icon = Icons.Rounded.Refresh,
-                    title = "自动刷新",
-                    summary = "定期检查课表变化",
-                    items = REFRESH_DAYS.map { "$it 天" } + "不自动刷新",
+                    title = stringResource(R.string.settings_auto_refresh),
+                    summary = stringResource(R.string.settings_auto_refresh_summary),
+                    items = refreshDayLabels,
                     selectedIndex = REFRESH_DAYS.indexOf(features.autoRefreshDays)
                         .let { if (it < 0) REFRESH_DAYS.size else it },
                     onItemSelected = { index ->
@@ -310,13 +361,10 @@ fun FeatureSettingsColumnMaterial() {
             add {
                 SegmentedSwitchItem(
                     icon = Icons.Rounded.NotificationsActive,
-                    title = "课程提醒",
-                    summary = "上课前发送本地通知",
+                    title = stringResource(R.string.settings_class_reminders),
+                    summary = stringResource(R.string.settings_class_reminders_summary),
                     checked = features.notificationsEnabled,
-                    onCheckedChange = { value ->
-                        services.featurePreferences.update { it.copy(notificationsEnabled = value) }
-                        ReminderScheduler.reschedule(context)
-                    },
+                    onCheckedChange = { value -> toggleNotifications(value) },
                 )
             }
             add {
@@ -327,9 +375,9 @@ fun FeatureSettingsColumnMaterial() {
                 ) {
                     SegmentedDropdownItem(
                     icon = Icons.Rounded.NotificationsActive,
-                    title = "提前提醒",
-                    summary = "上课前多久发送通知",
-                    items = REMINDER_MINUTES.map { "$it 分钟" },
+                    title = stringResource(R.string.settings_reminder_lead_time),
+                    summary = stringResource(R.string.settings_reminder_lead_time_summary),
+                    items = reminderMinuteLabels,
                     selectedIndex = REMINDER_MINUTES.indexOf(features.reminderMinutes).coerceAtLeast(0),
                     onItemSelected = { index ->
                         services.featurePreferences.update { it.copy(reminderMinutes = REMINDER_MINUTES[index]) }
@@ -344,9 +392,9 @@ fun FeatureSettingsColumnMaterial() {
                 templateApp.services.timetableLoginTrigger.value++
                 scope.launch { mainPagerState.animateToPage(0) }
             },
-                    headlineContent = { Text(AccountKind.TIMETABLE.label) },
+                    headlineContent = { Text(accountLabel(AccountKind.TIMETABLE)) },
                     supportingContent = {
-                        Text(services.accounts.summary(AccountKind.TIMETABLE) ?: AccountKind.TIMETABLE.summary)
+                        Text(sessionSummary(services, AccountKind.TIMETABLE, SessionKind.TIMETABLE))
                     },
                     leadingContent = { androidx.compose.material3.Icon(Icons.Rounded.School, null) },
                 )
@@ -355,18 +403,28 @@ fun FeatureSettingsColumnMaterial() {
                 SegmentedListItem(
                     onClick = { templateApp.services.campusLoginTrigger.value++
                 scope.launch { mainPagerState.animateToPage(1) } },
-                    headlineContent = { Text(AccountKind.CAMPUS_CARD.label) },
+                    headlineContent = { Text(accountLabel(AccountKind.CAMPUS_CARD)) },
                     supportingContent = {
-                        Text(services.accounts.summary(AccountKind.CAMPUS_CARD) ?: AccountKind.CAMPUS_CARD.summary)
+                        Text(sessionSummary(services, AccountKind.CAMPUS_CARD, SessionKind.CAMPUS_CARD))
                     },
                     leadingContent = { androidx.compose.material3.Icon(Icons.Rounded.CreditCard, null) },
                 )
             }
             add {
                 SegmentedListItem(
+                    onClick = { showSemesterDialog = true },
+                    headlineContent = { Text(stringResource(R.string.settings_semester_start)) },
+                    supportingContent = {
+                        Text(features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) })
+                    },
+                    leadingContent = { androidx.compose.material3.Icon(Icons.Rounded.CalendarMonth, null) },
+                )
+            }
+            add {
+                SegmentedListItem(
                     onClick = { clearConfirm = true },
-                    headlineContent = { Text("清除课表") },
-                    supportingContent = { Text("删除本机保存的课表数据") },
+                    headlineContent = { Text(stringResource(R.string.settings_clear_timetable)) },
+                    supportingContent = { Text(stringResource(R.string.settings_clear_timetable_summary)) },
                     leadingContent = { androidx.compose.material3.Icon(Icons.Rounded.Delete, null) },
                 )
             }
@@ -380,83 +438,21 @@ fun FeatureSettingsColumnMaterial() {
             onDismiss = { showSemesterDialog = false },
             onSave = { value ->
                 services.featurePreferences.update { it.copy(semesterStart = value) }
+                ReminderScheduler.reschedule(context)
                 showSemesterDialog = false
             },
         )
     }
 
-    accountKind?.let { kind ->
-        AccountDialog(
-            kind = kind,
-            store = services.accounts,
-            onDismiss = { accountKind = null },
-            onSaved = { accountKind = null },
-        )
-    }
     if (clearConfirm) {
         ConfirmDialog(
-            title = "清除课表",
-            message = "将删除本机保存的课表数据，此操作不可撤销。",
+            title = stringResource(R.string.settings_clear_timetable),
+            message = stringResource(R.string.settings_clear_timetable_confirm_message),
             onDismiss = { clearConfirm = false },
             onConfirm = {
-                scope.launch {
-                    services.timetableStore.clear()
-                    clearConfirm = false
-                }
+                services.clearTimetableData()
+                clearConfirm = false
             },
-        )
-    }
-}
-
-@Composable
-private fun AccountDialog(
-    kind: AccountKind,
-    store: SecureAccountStore,
-    onDismiss: () -> Unit,
-    onSaved: () -> Unit,
-) {
-    val existing = remember(kind) { store.load(kind) }
-    var username by remember(kind) { mutableStateOf(existing?.username.orEmpty()) }
-    var password by remember(kind) { mutableStateOf("") }
-
-    AppDialog(
-        show = true,
-        title = kind.label,
-        summary = "密码使用 Android Keystore 加密后保存在本机",
-        onDismissRequest = onDismiss,
-    ) {
-        AppTextField(value = username, onValueChange = { username = it }, label = "学号 / 用户名")
-        AppTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = if (existing != null) "新密码（留空不修改）" else "密码",
-            password = true,
-        )
-        if (existing != null) {
-            androidx.compose.material3.TextButton(
-                onClick = {
-                    store.clear(kind)
-                    onSaved()
-                },
-            ) {
-                androidx.compose.material3.Text(
-                    text = "删除账号",
-                    color = MiuixTheme.colorScheme.error,
-                )
-            }
-        }
-        AppDialogActions(
-            confirmText = "保存",
-            onConfirm = {
-                val finalPassword = password.ifBlank { existing?.password.orEmpty() }
-                if (username.isNotBlank() && finalPassword.isNotBlank()) {
-                    store.save(kind, username.trim(), finalPassword)
-                }
-                onSaved()
-            },
-            dismissText = "取消",
-            onDismiss = onDismiss,
-            confirmEnabled = username.isNotBlank(),
         )
     }
 }
@@ -475,9 +471,9 @@ private fun ConfirmDialog(
         onDismissRequest = onDismiss,
     ) {
         AppDialogActions(
-            confirmText = "清除",
+            confirmText = stringResource(R.string.settings_clear_timetable_confirm),
             onConfirm = onConfirm,
-            dismissText = "取消",
+            dismissText = stringResource(R.string.dialog_cancel),
             onDismiss = onDismiss,
         )
     }
@@ -512,16 +508,17 @@ private fun SemesterStartDialog(
                         onSave(date.toString())
                     }
                 },
-            ) { androidx.compose.material3.Text("保存") }
+            ) { androidx.compose.material3.Text(stringResource(R.string.dialog_save)) }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text("取消") }
+            androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text(stringResource(R.string.dialog_cancel)) }
         },
     ) {
         DatePicker(state = state)
     }
     }
 }
+
 
 
 

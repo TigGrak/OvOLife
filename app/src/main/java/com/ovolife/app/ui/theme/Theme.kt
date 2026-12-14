@@ -27,7 +27,7 @@ enum class ColorMode(val value: Int) {
     val isSystem: Boolean get() = value == 0 || value == 3
     val isDark: Boolean get() = value == 2 || value == 5 || value == 6
     val isAmoled: Boolean get() = value == 6
-    val isMonet: Boolean get() = value >= 3
+    val isMonet: Boolean get() = value in 3..5
 
     fun toNonMonetMode(): Int = when (this) {
         MONET_SYSTEM -> 0
@@ -40,6 +40,7 @@ enum class ColorMode(val value: Int) {
         SYSTEM -> 3
         LIGHT -> 4
         DARK -> 5
+        DARK_AMOLED -> 5
         else -> value
     }
 }

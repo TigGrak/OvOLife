@@ -1,0 +1,30 @@
+package com.sztu.life.net
+
+import java.net.URI
+
+object SztuUrls {
+    const val JWXT_BASE = "https://jwxt.sztu.edu.cn"
+    const val JWXT_HOME = "$JWXT_BASE/"
+    const val JWXT_TIMETABLE = "$JWXT_BASE/jsxsd/xskb/xskb_list.do"
+    const val JWXT_EXAMS = "$JWXT_BASE/jsxsd/xsks/xsksap_list"
+    const val CAMPUS_BASE = "https://sjdxykt.sztu.edu.cn"
+    const val CAMPUS_QR = "$CAMPUS_BASE/user/showQRcode"
+    const val SEMESTERS_URL = "https://ovolife.pages.dev/semesters.json"
+
+    fun isSchoolHost(host: String?): Boolean {
+        val h = host?.lowercase().orEmpty()
+        return h == "sztu.edu.cn" || h.endsWith(".sztu.edu.cn")
+    }
+
+    /** Only HTTPS pages on school domains may be loaded by the in-app login WebView. */
+    fun isAllowedLoginUrl(url: String): Boolean {
+        val parsed = runCatching { URI(url) }.getOrNull() ?: return false
+        return parsed.scheme.equals("https", ignoreCase = true) && isSchoolHost(parsed.host)
+    }
+
+    fun isJwxtReadyUrl(url: String): Boolean =
+        url.contains("xsMain", ignoreCase = true) || url.contains("xskb_list.do", ignoreCase = true)
+
+    fun isCampusReadyUrl(url: String): Boolean =
+        url.contains("showQRcode", ignoreCase = true)
+}

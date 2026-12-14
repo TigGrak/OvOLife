@@ -9,7 +9,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.ovolife.app.R
 import com.ovolife.app.templateApp
 import com.ovolife.app.ui.component.material.SegmentedColumn
 import com.ovolife.app.ui.component.material.SegmentedDropdownItem
@@ -20,7 +22,6 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val REVERT_OPTIONS = listOf(0, 3, 5, 8, 10)
-private val REVERT_LABELS = listOf("不自动返回", "3 秒", "5 秒", "8 秒", "10 秒")
 
 private fun indexOfSeconds(seconds: Int): Int =
     REVERT_OPTIONS.indexOf(seconds).takeIf { it >= 0 } ?: 1
@@ -30,14 +31,16 @@ fun WidgetAutoRevertCardMiuix() {
     val services = templateApp.services
     val context = LocalContext.current
     val features by services.featurePreferences.values.collectAsState()
+    val revertLabels = listOf(stringResource(R.string.widget_auto_revert_never)) +
+        REVERT_OPTIONS.filter { it > 0 }.map { stringResource(R.string.widget_auto_revert_seconds, it) }
     Card(
         modifier = Modifier
             .padding(top = 12.dp)
             .fillMaxWidth(),
     ) {
         OverlayDropdownPreference(
-            title = "小组件自动返回",
-            summary = "切换到明天后自动回到今天",
+            title = stringResource(R.string.widget_auto_revert_title),
+            summary = stringResource(R.string.widget_auto_revert_summary),
             startAction = {
                 Icon(
                     Icons.Rounded.Autorenew,
@@ -46,7 +49,7 @@ fun WidgetAutoRevertCardMiuix() {
                     modifier = Modifier.padding(end = 6.dp),
                 )
             },
-            items = REVERT_LABELS,
+            items = revertLabels,
             selectedIndex = indexOfSeconds(features.widgetAutoRevertSeconds),
             onSelectedIndexChange = { index ->
                 services.featurePreferences.update {
@@ -63,15 +66,17 @@ fun WidgetAutoRevertColumnMaterial() {
     val services = templateApp.services
     val context = LocalContext.current
     val features by services.featurePreferences.values.collectAsState()
+    val revertLabels = listOf(stringResource(R.string.widget_auto_revert_never)) +
+        REVERT_OPTIONS.filter { it > 0 }.map { stringResource(R.string.widget_auto_revert_seconds, it) }
     SegmentedColumn(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         content = listOf(
             {
                 SegmentedDropdownItem(
                     icon = Icons.Rounded.Autorenew,
-                    title = "小组件自动返回",
-                    summary = "切换到明天后自动回到今天",
-                    items = REVERT_LABELS,
+                    title = stringResource(R.string.widget_auto_revert_title),
+                    summary = stringResource(R.string.widget_auto_revert_summary),
+                    items = revertLabels,
                     selectedIndex = indexOfSeconds(features.widgetAutoRevertSeconds),
                     onItemSelected = { index ->
                         services.featurePreferences.update {

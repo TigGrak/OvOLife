@@ -1,0 +1,45 @@
+=== 2026-12-14T22:34:53.9208558+08:00 serial=emulator-5554 api=37
+Broadcasting: Intent { act=com.sztu.life.widget.TOGGLE_TOMORROW flg=0x400000 cmp=com.ovolife/com.sztu.life.widget.WidgetActionReceiver }
+
+Exception occurred while executing 'broadcast':
+java.lang.SecurityException: Permission Denial: broadcast asks to run as user -2 but is calling from uid u0a365; this requires android.permission.INTERACT_ACROSS_USERS_FULL or android.permission.INTERACT_ACROSS_USERS
+	at com.android.server.wm.Session$$ExternalSyntheticBUOutline1.m(R8$$SyntheticClass:0)
+	at com.android.server.am.UserController.handleIncomingUser(UserController.java:3421)
+	at com.android.server.am.BroadcastController.broadcastIntentLockedTraced(BroadcastController.java:1017)
+	at com.android.server.am.BroadcastController.broadcastIntentLocked(BroadcastController.java:877)
+	at com.android.server.am.BroadcastController.broadcastIntentWithFeature(BroadcastController.java:811)
+	at com.android.server.am.ActivityManagerService.broadcastIntentWithFeature(ActivityManagerService.java:15262)
+	at com.android.server.am.ActivityManagerShellCommand.runSendBroadcast(ActivityManagerShellCommand.java:1250)
+	at com.android.server.am.ActivityManagerShellCommand.onCommand(ActivityManagerShellCommand.java:289)
+	at com.android.modules.utils.BasicShellCommandHandler.exec(BasicShellCommandHandler.java:97)
+	at android.os.ShellCommand.exec(ShellCommand.java:39)
+	at com.android.server.am.ActivityManagerService.onShellCommand(ActivityManagerService.java:11188)
+	at android.os.Binder.shellCommand(Binder.java:1088)
+	at android.os.Binder.onTransact(Binder.java:946)
+	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:5876)
+	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:3288)
+	at android.os.Binder.execTransactInternal(Binder.java:1369)
+	at android.os.Binder.execTransact(Binder.java:1323)
+--- widget_state after toggle (before revert) ---
+cat: shared_prefs/widget_state.xml: No such file or directory
+--- alarm entry ---
+    RTC_WAKEUP #24: Alarm{cdd59db type 0 origWhen 1797293700000 whenElapsed 36143664 com.ovolife}
+      operation=PendingIntent{6022c78: PendingIntentRecord{549af51 com.ovolife broadcastIntent}}
+    RTC_WAKEUP #46: Alarm{d7083b6 type 0 origWhen 1797898500000 whenElapsed 640943664 com.ovolife}
+      operation=PendingIntent{5cdb8b7: PendingIntentRecord{b699824 com.ovolife broadcastIntent}}
+--- widget_state after revert window ---
+cat: shared_prefs/widget_state.xml: No such file or directory
+--- retry with --user 0 ---
+Broadcasting: Intent { act=com.sztu.life.widget.TOGGLE_TOMORROW flg=0x400000 cmp=com.ovolife/com.sztu.life.widget.WidgetActionReceiver }
+Broadcast completed: result=0
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="show_tomorrow" value="true" />
+    <long name="show_tomorrow_until" value="1797258906425" />
+</map>
+--- after revert ---
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="show_tomorrow" value="false" />
+    <long name="show_tomorrow_until" value="0" />
+</map>

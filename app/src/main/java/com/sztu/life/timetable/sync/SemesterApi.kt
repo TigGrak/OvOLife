@@ -1,41 +1,46 @@
 package com.sztu.life.timetable.sync
 
+import com.ovolife.app.templateApp
+import com.sztu.life.net.HttpClients
+import com.sztu.life.net.SztuUrls
+import com.sztu.life.timetable.data.FeaturePreferencesStore
 import com.sztu.life.timetable.domain.WeekMath
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.Request
 
-/** Fetches the semester calendar and stores the current first Monday as the baseline. */
+/** Fetches and validates the semester calendar, caching the last good body + ETag. */
 object SemesterApi {
 
-    private const val URL = "https://ovolife.pages.dev/semesters.json"
+    private const val PREFS = "sztu_semester_cache"
+    private const val KEY_BODY = "body"
+    private const val KEY_ETAG = "etag"
 
-    fun syncBaseline(services: com.sztu.life.SztuServices) {
-        val body = runCatching {
-            val conn = URL(URL).openConnection() as HttpURLConnection
-            conn.connectTimeout = 8000
-            conn.readTimeout = 8000
-            conn.requestMethod = "GET"
-            if (conn.responseCode != 200) return
-            conn.inputStream.bufferedReader().use { it.readText() }
-        }.getOrNull() ?: return
+    fun syncBaseline(services: com.sztu.life.SztuServices) = syncBaseline(services.featurePreferences)
 
-        val firstMonday = runCatching {
-            val semesters = JSONObject(body).optJSONArray("semesters") ?: return
-            val today = WeekMath.today().toString()
-            for (i in 0 until semesters.length()) {
-                val item = semesters.optJSONObject(i) ?: continue
-                val start = item.optString("startDate")
-                val end = item.optString("endDate")
-                if (start.isNotBlank() && end.isNotBlank() && today in start..end) {
-                    return@runCatching item.optString("firstMonday").takeIf { it.isNotBlank() }
+    fun syncBaseline(preferences: FeaturePreferencesStore) {
+        val prefs = templateApp.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        val cached = prefs.getString(KEY_BODY, null)
+        val etag = prefs.getString(KEY_ETAG, null)
+        val request = Request.Builder()
+            .url(SztuUrls.SEMESTERS_URL)
+            .header("Accept", "application/json")
+            .apply { if (!etag.isNullOrBlank()) header("If-None-Match", etag) }
+            .build()
+        runCatching {
+            HttpClients.base().newCall(request).execute().use { response ->
+                val body = when {
+                    response.code == 304 -> cached
+                    response.isSuccessful -> response.body?.string()
+                    else -> null
+                } ?: return@use
+                if (response.isSuccessful) {
+                    prefs.edit()
+                        .putString(KEY_BODY, body)
+                        .putString(KEY_ETAG, response.header("ETag"))
+                        .apply()
                 }
+                val semester = SemesterCalendar.current(body, WeekMath.today()) ?: return@use
+                preferences.update { it.copy(semesterStart = semester.firstMonday.toString()) }
             }
-            null
-        }.getOrNull() ?: return
-
-        services.featurePreferences.update { it.copy(semesterStart = firstMonday) }
+        }
     }
 }
-
-

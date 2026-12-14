@@ -73,6 +73,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -201,7 +202,7 @@ fun ColorPaletteScreenMaterial(
                     listOf(ColorMode.SYSTEM) to stringResource(R.string.settings_theme_mode_system),
                     listOf(ColorMode.LIGHT) to stringResource(R.string.settings_theme_mode_light),
                     listOf(ColorMode.DARK) to stringResource(R.string.settings_theme_mode_dark),
-                    listOf(ColorMode.DARK_AMOLED) to stringResource(R.string.settings_theme_mode_dark)
+                    listOf(ColorMode.DARK_AMOLED) to stringResource(R.string.settings_theme_mode_amoled)
                 )
 
                 options.chunked(4).forEach { rowOptions ->
@@ -389,6 +390,7 @@ private fun ThemePreviewCard(
     val screenHeight = configuration.screenHeightDp.toFloat()
     val screenRatio = screenWidth / screenHeight
     val useRail = useNavigationRail(enableFloatingBottomBar = false)
+    val featurePrefs by com.ovolife.app.templateApp.services.featurePreferences.values.collectAsState()
     val dynamicColor = keyColor == 0
 
     val colorScheme = if (dynamicColor) {
@@ -432,7 +434,7 @@ private fun ThemePreviewCard(
                     onSurface = colorScheme.onSurface,
                     onSurfaceVariant = colorScheme.onSurfaceVariant,
                     outline = colorScheme.outlineVariant,
-                    showWeekends = com.ovolife.app.templateApp.services.featurePreferences.values.value.showWeekends,
+                    showWeekends = featurePrefs.showWeekends,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

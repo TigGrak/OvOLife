@@ -1,0 +1,29 @@
+=== 2026-12-14T22:34:08.4801742+08:00 serial=emulator-5554 api=37
+mkdir: Needs 1 argument (see "mkdir --help")
+cp: shared_prefs/sztu_timetable.xml: No such file or directory
+cp: shared_prefs/sztu_feature_prefs.xml: No such file or directory
+Activity: com.ovolife/.app.ui.MainActivity
+TotalTime: 2364
+WaitTime: 2366
+Complete
+--- alarms for com.ovolife ---
+--- copy seed files ---
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="snapshot">{"term":"2026-2027-1","firstMonday":"2026-08-31","courses":[{"id":"c1","name":"高数","teacher":"陈立","room":"C-101","weekday":2,"startPeriod":1,"endPeriod":2,"weeks":[{"start":1,"end":20}],"colorIndex":0,"note":""}],"revision":1,"updatedAt":0}</string>
+</map>
+Activity: com.ovolife/.app.ui.MainActivity
+TotalTime: 2768
+WaitTime: 2770
+Complete
+--- alarms for com.ovolife ---
+    RTC_WAKEUP #24: Alarm{5c7e717 type 0 origWhen 1797293700000 whenElapsed 36143664 com.ovolife}
+      tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+      operation=PendingIntent{1509704: PendingIntentRecord{e6bb4ed com.ovolife broadcastIntent}}
+    RTC_WAKEUP #46: Alarm{14a6f22 type 0 origWhen 1797898500000 whenElapsed 640943664 com.ovolife}
+      tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+      operation=PendingIntent{d9ddb3: PendingIntentRecord{9c21f70 com.ovolife broadcastIntent}}
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 

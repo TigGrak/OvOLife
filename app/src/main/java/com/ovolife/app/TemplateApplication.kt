@@ -67,10 +67,8 @@ class TemplateApplication : Application(), ViewModelStoreOwner {
         super.onCreate()
         templateApp = this
 
-        if (!isUserUnlocked()) {
-            return
-        }
-
+        // The app is no longer directBootAware: all components start after the user is unlocked,
+        // so services must always be initialized here.
         services = SztuServices(this, applicationScope)
         com.sztu.life.notification.ClassReminderNotifier.ensureChannel(this)
         applyFirstRunDefaults()

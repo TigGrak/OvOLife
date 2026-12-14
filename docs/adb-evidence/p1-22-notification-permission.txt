@@ -1,0 +1,17 @@
+=== 2026-12-14T22:33:52.0155416+08:00 serial=emulator-5554 api=37
+--- after tapping reminder switch with permission revoked ---
+要允许“OvOLife”向您发送通知吗？
+允许
+不允许
+--- feature prefs after denial ---
+cat: shared_prefs/sztu_feature_prefs.xml: No such file or directory
+--- feature prefs after grant ---
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <int name="widget_auto_revert_seconds" value="3" />
+    <boolean name="show_weekends" value="true" />
+    <int name="reminder_minutes" value="15" />
+    <boolean name="notifications_enabled" value="true" />
+    <string name="semester_start"></string>
+    <int name="auto_refresh_days" value="1" />
+</map>

@@ -1,0 +1,518 @@
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\util\UpdateDownloadService.kt:170: Warning: Implicitly using the default locale is a common source of bugs: Use String.format(Locale, ...) instead [DefaultLocale]
+        String.format("%.1f MB", bytes / 1024.0 / 1024.0)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "DefaultLocale":
+   Calling String#toLowerCase() or #toUpperCase() without specifying an
+   explicit locale is a common source of bugs. The reason for that is that
+   those methods will use the current locale on the user's device, and even
+   though the code appears to work correctly when you are developing the app,
+   it will fail in some locales. For example, in the Turkish locale, the
+   uppercase replacement for i is not I.
+
+   If you want the methods to just perform ASCII replacement, for example to
+   convert an enum name, call String#toUpperCase(Locale.ROOT) instead. If you
+   really want to use the current locale, call
+   String#toUpperCase(Locale.getDefault()) instead.
+
+   https://developer.android.com/reference/java/util/Locale.html#default_locale
+
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\permission\PermissionManager.kt:56: Warning: Use of REQUEST_IGNORE_BATTERY_OPTIMIZATIONS violates the Play Store Content Policy regarding acceptable use cases, as described in https://developer.android.com/training/monitoring-device-state/doze-standby.html [BatteryLife]
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "BatteryLife":
+   This issue flags code that either
+   * negatively affects battery life, or
+   * uses APIs that have recently changed behavior to prevent background tasks
+   from consuming memory and battery excessively.
+
+   Generally, you should be using WorkManager instead.
+
+   For more details on how to update your code, please see
+   https://developer.android.com/topic/performance/background-optimization
+
+
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\component\markdown\GithubMarkdown.kt:210: Warning: WebViewClient should implement onRenderProcessGone to handle render process crashes or out-of-memory errors. Otherwise, the app will crash when the render process is shut down. [MissingOnRenderProcessGone from androidx.webkit]
+                    class MarkdownWebViewClient : WebViewClient() {
+                                                  ~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\timetable\importer\WebImportActivity.kt:87: Warning: WebViewClient should implement onRenderProcessGone to handle render process crashes or out-of-memory errors. Otherwise, the app will crash when the render process is shut down. [MissingOnRenderProcessGone from androidx.webkit]
+                            webViewClient = object : WebViewClient() {
+                                                     ~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\timetable\importer\WebImportActivity.kt:87: Warning: WebViewClient should implement onRenderProcessGone to handle render process crashes or out-of-memory errors. Otherwise, the app will crash when the render process is shut down. [MissingOnRenderProcessGone from androidx.webkit]
+                            webViewClient = object : WebViewClient() {
+                                                     ~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\login\WebLoginActivity.kt:67: Warning: WebViewClient should implement onRenderProcessGone to handle render process crashes or out-of-memory errors. Otherwise, the app will crash when the render process is shut down. [MissingOnRenderProcessGone from androidx.webkit]
+        view.webViewClient = object : WebViewClient() {
+                                      ~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\login\WebLoginActivity.kt:67: Warning: WebViewClient should implement onRenderProcessGone to handle render process crashes or out-of-memory errors. Otherwise, the app will crash when the render process is shut down. [MissingOnRenderProcessGone from androidx.webkit]
+        view.webViewClient = object : WebViewClient() {
+                                      ~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "MissingOnRenderProcessGone":
+   If a WebView's render process is shut down, the app will crash unless the
+   WebViewClient implements onRenderProcessGone and returns true. It is highly
+   recommended to handle this callback.
+
+   https://developer.android.com/develop/ui/views/layout/webapps/handle-termination
+
+   Vendor: Android Open Source Project
+   Identifier: androidx.webkit
+   Feedback: https://issuetracker.google.com/issues/new?component=460423
+
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:10: Warning: A newer version of androidx.navigationevent:navigationevent-compose than 1.1.2 is available: 1.2.0 [GradleDependency]
+navigationevent = "1.1.2"
+                  ~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:13: Warning: A newer version of androidx.compose.material3:material3 than 1.5.0-alpha28 is available: 1.5.0 [GradleDependency]
+material3 = "1.5.0-alpha28"
+            ~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "GradleDependency":
+   This detector looks for usages of libraries where the version you are using
+   is not the current stable release. Using older versions is fine, and there
+   are cases where you deliberately want to stick with an older version.
+   However, you may simply not be aware that a more recent version is
+   available, and that is what this lint check helps find.
+
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:4: Warning: A newer version of org.jetbrains.kotlin.android than 2.4.20 is available: 2.5.0 [NewerVersionAvailable]
+kotlin = "2.4.20"
+         ~~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:4: Warning: A newer version of org.jetbrains.kotlin.plugin.compose than 2.4.20 is available: 2.5.0 [NewerVersionAvailable]
+kotlin = "2.4.20"
+         ~~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:4: Warning: A newer version of org.jetbrains.kotlin.plugin.serialization than 2.4.20 is available: 2.5.0 [NewerVersionAvailable]
+kotlin = "2.4.20"
+         ~~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:9: Warning: A newer version of org.jetbrains.kotlinx:kotlinx-serialization-json than 1.11.0 is available: 1.13.0 [NewerVersionAvailable]
+kotlinx-serialization = "1.11.0"
+                        ~~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:11: Warning: A newer version of org.commonmark:commonmark than 0.30.0 is available: 0.33.0 [NewerVersionAvailable]
+commonmark = "0.30.0"
+             ~~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:11: Warning: A newer version of org.commonmark:commonmark-ext-autolink than 0.30.0 is available: 0.33.0 [NewerVersionAvailable]
+commonmark = "0.30.0"
+             ~~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:11: Warning: A newer version of org.commonmark:commonmark-ext-gfm-strikethrough than 0.30.0 is available: 0.33.0 [NewerVersionAvailable]
+commonmark = "0.30.0"
+             ~~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:11: Warning: A newer version of org.commonmark:commonmark-ext-gfm-tables than 0.30.0 is available: 0.33.0 [NewerVersionAvailable]
+commonmark = "0.30.0"
+             ~~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:11: Warning: A newer version of org.commonmark:commonmark-ext-task-list-items than 0.30.0 is available: 0.33.0 [NewerVersionAvailable]
+commonmark = "0.30.0"
+             ~~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:15: Warning: A newer version of org.jetbrains.kotlinx:kotlinx-datetime than 0.6.2 is available: 0.8.0 [NewerVersionAvailable]
+datetime = "0.6.2"
+           ~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:17: Warning: A newer version of org.jsoup:jsoup than 1.18.3 is available: 1.24.1 [NewerVersionAvailable]
+jsoup = "1.18.3"
+        ~~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:20: Warning: A newer version of com.squareup.okhttp3:okhttp-bom than 5.5.0 is available: 5.5.1 [NewerVersionAvailable]
+okhttp = "5.5.0"
+         ~~~~~~~
+D:\project\sztu-life\OvOLife\gradle\libs.versions.toml:21: Warning: A newer version of org.lsposed.hiddenapibypass:hiddenapibypass than 6.1 is available: 6.2 [NewerVersionAvailable]
+hiddenapibypass = "6.1"
+                  ~~~~~
+
+   Explanation for issues of type "NewerVersionAvailable":
+   This detector checks with a central repository to see if there are newer
+   versions available for the dependencies used by this project. This is
+   similar to the GradleDependency check, which checks for newer versions
+   available in the Android SDK tools and libraries, but this works with any
+   MavenCentral dependency, and connects to the library every time, which
+   makes it more flexible but also much slower.
+
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\MainActivity.kt:395: Warning: Using Configuration.screenHeightDp instead of LocalWindowInfo.current.containerSize [ConfigurationScreenWidthHeight from androidx.compose.ui]
+                        max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.45f)
+                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\MainActivity.kt:433: Warning: Using Configuration.screenHeightDp instead of LocalWindowInfo.current.containerSize [ConfigurationScreenWidthHeight from androidx.compose.ui]
+                        max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.30f)
+                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "ConfigurationScreenWidthHeight":
+   Configuration.screenWidthDp and Configuration.screenHeightDp have different
+   insets behaviour depending on target SDK version, and are rounded to the
+   nearest Dp. This means that using these values in composition to size a
+   layout can result in issues, as these values do not accurately represent
+   the actual available window size. Instead it is recommended to use
+   WindowInfo.containerSize which accurately represents the window size.
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.ui
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
+
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\ui\AppDialog.kt:136: Warning: Modifier parameter should be the first optional parameter [ModifierParameter from androidx.compose.ui]
+    modifier: Modifier = Modifier,
+    ~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\ui\MiniTimetablePreview.kt:47: Warning: Modifier parameter should be the first optional parameter [ModifierParameter from androidx.compose.ui]
+    modifier: Modifier = Modifier,
+    ~~~~~~~~
+
+   Explanation for issues of type "ModifierParameter":
+   The first (or only) Modifier parameter in a Composable function should
+   follow the following rules:
+   - Be named modifier
+   - Have a type of Modifier
+   - Either have no default value, or have a default value of Modifier
+   - If optional, be the first optional parameter in the parameter list
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.ui
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
+
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:162: Warning: Formatting %d followed by words ("days"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="settings_auto_refresh_days">%1$d days</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:198: Warning: Formatting %d followed by words ("courses"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="timetable_refresh_added">Updated: %1$d courses added</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:199: Warning: Formatting %d followed by words ("courses"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="timetable_refresh_removed">Updated: %1$d courses removed</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:200: Warning: Formatting %d followed by words ("added"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="timetable_refresh_added_removed">Updated: %1$d added, %2$d removed</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:210: Warning: Formatting %d followed by words ("weeks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="timetable_week_picker_summary">%1$d weeks in total</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:221: Warning: Formatting %d followed by words ("classes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="widget_footer_tomorrow">%1$d classes tomorrow</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:222: Warning: Formatting %d followed by words ("classes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="widget_footer_remaining">%1$d classes left</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:230: Warning: Formatting %d followed by words ("courses"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="web_import_success">Imported %1$d courses</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:260: Warning: Formatting %d followed by words ("weeks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="timetable_preview_weeks">%1$d weeks</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "PluralsCandidate":
+   This lint check looks for potential errors in internationalization where
+   you have translated a message which involves a quantity and it looks like
+   other parts of the string may need grammatical changes.
+
+   For example, rather than something like this:
+     <string name="try_again">Try again in %d seconds.</string>
+   you should be using a plural:
+      <plurals name="try_again">
+           <item quantity="one">Try again in %d second</item>
+           <item quantity="other">Try again in %d seconds</item>
+       </plurals>
+   This will ensure that in other languages the right set of translations are
+   provided for the different quantity classes.
+
+   (This check depends on some heuristics, so it may not accurately determine
+   whether a string really should be a quantity. You can use tools:ignore to
+   filter out false positives.
+
+   https://developer.android.com/guide/topics/resources/string-resource.html#Plurals
+
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\notification\ReminderScheduler.kt:71: Warning: Unnecessary; SDK_INT is never < 31 [ObsoleteSdkInt]
+            val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\widget\TodayTimetableWidgetProvider.kt:205: Warning: Unnecessary; SDK_INT is never < 31 [ObsoleteSdkInt]
+            val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager?.canScheduleExactAlarms() == true
+                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\util\UpdateDownloadService.kt:192: Warning: Unnecessary; SDK_INT is always >= 31 [ObsoleteSdkInt]
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\util\UpdateDownloader.kt:27: Warning: Unnecessary; SDK_INT is always >= 31 [ObsoleteSdkInt]
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\util\UpdateDownloader.kt:60: Warning: Unnecessary; SDK_INT is always >= 31 [ObsoleteSdkInt]
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\util\UpdateDownloader.kt:76: Warning: Unnecessary; SDK_INT is always >= 31 [ObsoleteSdkInt]
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "ObsoleteSdkInt":
+   This check flags version checks that are not necessary, because the
+   minSdkVersion (or surrounding known API level) is already at least as high
+   as the version checked for.
+
+   Similarly, it also looks for resources in -vNN folders, such as values-v14
+   where the version qualifier is less than or equal to the minSdkVersion,
+   where the contents should be merged into the best folder.
+
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_loading.xml:5: Warning: Possible overdraw: Root element paints background #F7F9FF with a theme that also paints a background (inferred theme is @style/Theme.OvOLife) [Overdraw]
+    android:background="#F7F9FF"
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "Overdraw":
+   If you set a background drawable on a root view, then you should use a
+   custom theme where the theme background is null. Otherwise, the theme
+   background will be painted first, only to have your custom background
+   completely cover it; this is called "overdraw".
+
+   NOTE: This detector relies on figuring out which layouts are associated
+   with which activities based on scanning the Java code, and it's currently
+   doing that using an inexact pattern matching algorithm. Therefore, it can
+   incorrectly conclude which activity the layout is associated with and then
+   wrongly complain that a background-theme is hidden.
+
+   If you want your custom background on multiple pages, then you should
+   consider making a custom theme with your custom background and just using
+   that theme instead of a root element background.
+
+   Of course it's possible that your custom drawable is translucent and you
+   want it to be mixed with the background. However, you will get better
+   performance if you pre-mix the background with your drawable and use that
+   resulting image or color as a custom theme background instead.
+
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:25: Warning: The resource R.string.home appears to be unused [UnusedResources]
+    <string name="home">Home</string>
+            ~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:34: Warning: The resource R.string.settings_check_prerelease appears to be unused [UnusedResources]
+    <string name="settings_check_prerelease">Include pre-releases</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:35: Warning: The resource R.string.settings_check_prerelease_summary appears to be unused [UnusedResources]
+    <string name="settings_check_prerelease_summary">Also detect GitHub pre-release versions.</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\values\strings.xml:94: Warning: The resource R.string.widget_description appears to be unused [UnusedResources]
+    <string name="widget_description">Shows today classes, time and room.</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UnusedResources":
+   Unused resources make applications larger and slow down builds.
+
+
+   The unused resource check can ignore tests. If you want to include
+   resources that are only referenced from tests, consider packaging them in a
+   test source set instead.
+
+   You can include test sources in the unused resource check by setting the
+   system property lint.unused-resources.include-tests=true, and to exclude
+   them (usually for performance reasons), use
+   lint.unused-resources.exclude-tests=true.
+
+   Available options:
+
+   **skip-libraries** (default is true):
+   Whether the unused resource check should skip reporting unused resources in libraries.
+
+   Many libraries will declare resources that are part of the library surface; other modules depending on the library will also reference the resources. To avoid reporting all these resources as unused (in the context of a library), the unused resource check normally skips reporting unused resources in libraries. Instead, run the unused resource check on the consuming app module (along with `checkDependencies=true`).
+
+   However, there are cases where you want to check that all the resources declared in a library are used; in that case, you can disable the skip option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UnusedResources">
+           <option name="skip-libraries" value="true" />
+       </issue>
+   </lint>
+   ```
+
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_course_item.xml:38: Warning: Avoid using sizes smaller than 11sp: 9sp [SmallSp]
+            android:textSize="9sp" />
+            ~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_course_item.xml:46: Warning: Avoid using sizes smaller than 11sp: 9sp [SmallSp]
+        android:textSize="9sp"
+        ~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_ovolife.xml:49: Warning: Avoid using sizes smaller than 11sp: 10sp [SmallSp]
+                    android:textSize="10sp" />
+                    ~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_ovolife.xml:103: Warning: Avoid using sizes smaller than 11sp: 10sp [SmallSp]
+            android:textSize="10sp" />
+            ~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "SmallSp":
+   Avoid using sizes smaller than 11sp.
+
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\timetable\data\FeaturePreferencesStore.kt:34: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        prefs.edit()
+        ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\MainActivity.kt:134: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+            updatePrefs.edit().putBoolean("pending_install", false).apply()
+            ~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\MainActivity.kt:151: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+            updatePrefs.edit()
+            ~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\notification\ReminderScheduler.kt:60: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                .setData(Uri.parse("sztu-reminder://$code"))
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\notification\ReminderScheduler.kt:80: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        prefs.edit().putStringSet(KEY_CODES, codes.map { it.toString() }.toSet()).apply()
+        ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\notification\ReminderScheduler.kt:100: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                .setData(Uri.parse("sztu-reminder://$code"))
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\notification\ReminderScheduler.kt:112: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        prefs.edit().remove(KEY_CODES).apply()
+        ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\account\SecureAccountStore.kt:39: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        prefs.edit()
+        ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\account\SecureAccountStore.kt:63: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        prefs.edit().remove(kind.key).remove(usernameKey(kind)).apply()
+        ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\timetable\sync\SemesterApi.kt:36: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+                    prefs.edit()
+                    ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\session\SessionStore.kt:70: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        prefs.edit().putString(kind.key, encrypted).apply()
+        ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\session\SessionStore.kt:75: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        prefs.edit().remove(kind.key).apply()
+        ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\screen\settings\SettingsMaterial.kt:148: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                                            android.net.Uri.parse("package:${context.packageName}"),
+                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\screen\settings\SettingsMaterial.kt:170: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                                                android.net.Uri.parse("package:${context.packageName}"),
+                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\screen\settings\SettingsMiuix.kt:188: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                                            android.net.Uri.parse("package:${miuixContext.packageName}"),
+                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\screen\settings\SettingsMiuix.kt:213: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                                                android.net.Uri.parse("package:${miuixContext.packageName}"),
+                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\TemplateApplication.kt:53: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        meta.edit().putBoolean("first_run_defaults", true).apply()
+        ~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\TemplateApplication.kt:60: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        prefs.edit().putBoolean("stale_work_cleared", true).apply()
+        ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\timetable\data\TimetableStore.kt:48: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        prefs.edit().apply {
+        ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\timetable\data\TimetableStore.kt:64: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        prefs.edit().remove(KEY_TIMETABLE).remove(KEY_BACKUP).apply()
+        ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\widget\TodayTimetableWidgetProvider.kt:187: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+                prefs.edit().putBoolean("show_tomorrow", false).putLong("show_tomorrow_until", 0L).apply()
+                ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\widget\TodayTimetableWidgetProvider.kt:200: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+                prefs.edit().putLong("show_tomorrow_until", 0L).apply()
+                ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\widget\TodayTimetableWidgetProvider.kt:204: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+            prefs.edit().putLong("show_tomorrow_until", triggerAt).apply()
+            ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\util\UpdateDownloader.kt:30: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            ^
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\util\UpdateDownloader.kt:40: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        ^
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\util\UpdateDownloader.kt:63: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+            prefs.edit().putBoolean(PENDING_INSTALL, true).apply()
+            ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\util\UpdateDownloader.kt:79: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+            prefs.edit().putBoolean(PENDING_INSTALL, true).apply()
+            ~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\ovolife\app\ui\util\UpdateDownloader.kt:98: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                    Uri.parse("package:${context.packageName}"),
+                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\java\com\sztu\life\widget\WidgetActionReceiver.kt:33: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+                    prefs.edit()
+                    ~~~~~~~~~~~~
+
+   Explanation for issues of type "UseKtx":
+   The Android KTX libraries decorates the Android platform SDK as well as
+   various libraries with more convenient extension functions available from
+   Kotlin, allowing you to use default parameters, named parameters, and
+   more.
+
+   Available options:
+
+   **remove-defaults** (default is true):
+   Whether to skip arguments that match the defaults provided by the extension.
+
+   Extensions often provide default values for some of the parameters. For example:
+   ```kotlin
+   fun Path.readLines(charset: Charset = Charsets.UTF_8): List<String> { return Files.readAllLines(this, charset) }
+   ```
+   This lint check will by default automatically omit parameters that match the default, so if your code was calling
+
+   ```kotlin
+   Files.readAllLines(file, Charset.UTF_8)
+   ```
+   lint would replace this with
+   ```kotlin
+   file.readLines()
+   ```
+   rather than
+
+   ```kotlin
+   file.readLines(Charset.UTF_8
+   ```
+   You can turn this behavior off using this option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="remove-defaults" value="true" />
+       </issue>
+   </lint>
+   ```
+
+   **require-present** (default is true):
+   Whether to only offer extensions already available.
+
+   This option lets you only have lint suggest extension replacements if those extensions are already available on the class path (in other words, you're already depending on the library containing the extension method.)
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="require-present" value="true" />
+       </issue>
+   </lint>
+   ```
+
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_course_item.xml:45: Warning: Hardcoded string "已结束", should use @string resource [HardcodedText]
+        android:text="已结束"
+        ~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_loading.xml:13: Warning: Hardcoded string "SZTU Life", should use @string resource [HardcodedText]
+        android:text="SZTU Life"
+        ~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_loading.xml:22: Warning: Hardcoded string "今日课程加载中…", should use @string resource [HardcodedText]
+        android:text="今日课程加载中…"
+        ~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_ovolife.xml:39: Warning: Hardcoded string "今日课程", should use @string resource [HardcodedText]
+                    android:text="今日课程"
+                    ~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_ovolife.xml:48: Warning: Hardcoded string "OvOLife", should use @string resource [HardcodedText]
+                    android:text="OvOLife"
+                    ~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_ovolife.xml:57: Warning: Hardcoded string "切换今天明天", should use @string resource [HardcodedText]
+                android:contentDescription="切换今天明天"
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_ovolife.xml:68: Warning: Hardcoded string "打开校园码", should use @string resource [HardcodedText]
+                android:contentDescription="打开校园码"
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_ovolife.xml:93: Warning: Hardcoded string "没有课程", should use @string resource [HardcodedText]
+                android:text="没有课程"
+                ~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "HardcodedText":
+   Hardcoding text attributes directly in layout files is bad for several
+   reasons:
+
+   * When creating configuration variations (for example for landscape or
+   portrait) you have to repeat the actual text (and keep it up to date when
+   making changes)
+
+   * The application cannot be translated to other languages by just adding
+   new translations for existing string resources.
+
+   There are quickfixes to automatically extract this hardcoded string into a
+   resource lookup.
+
+D:\project\sztu-life\OvOLife\app\src\main\res\layout\widget_course_item.xml:22: Warning: When you define paddingStart you should probably also define paddingEnd for right-to-left symmetry [RtlSymmetry]
+        android:paddingStart="8dp">
+        ~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "RtlSymmetry":
+   If you specify padding or margin on the left side of a layout, you should
+   probably also specify padding on the right side (and vice versa) for
+   right-to-left layout symmetry.
+
+0 errors, 88 warnings

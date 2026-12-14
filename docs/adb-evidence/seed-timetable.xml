@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="snapshot">{"term":"2026-2027-1","firstMonday":"2026-08-31","courses":[{"id":"c1","name":"高数","teacher":"陈立","room":"C-101","weekday":2,"startPeriod":1,"endPeriod":2,"weeks":[{"start":1,"end":20}],"colorIndex":0,"note":""}],"revision":1,"updatedAt":0}</string>
+</map>

@@ -57,4 +57,61 @@ class TimetableHtmlParserTest {
         val result = TimetableHtmlParser.parse("<html><body><p>登录</p></body></html>")
         assertTrue(result.isFailure)
     }
+
+    @Test
+    fun parsesRealJwxtCellOrderWithRoomAfterWeekLine() {
+        val real = """
+            <html><body><table>
+              <tr><th>节次</th><th>星期一</th><th>星期二</th><th>星期三</th></tr>
+              <tr>
+                <td>第1-2节</td>
+                <td>高等数学<br>陈立<br>[1-2节] 1-16(周)<br>C-5 101</td>
+                <td>大学英语<br>林晓<br>[1-2节] 1-16(周)<br>B-2 305</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td>第5-6节</td>
+                <td>程序设计基础<br>周屿<br>[5-6节] 2-14(周)<br>C-5 402<br>---<br>数据结构<br>周屿<br>[7-8节] 2-14(周)<br>C-5 403</td>
+                <td></td><td></td>
+              </tr>
+            </table></body></html>
+        """.trimIndent()
+        val timetable = TimetableHtmlParser.parse(real, term = "2026-2027-1", firstMonday = "2026-08-31").getOrThrow()
+        val math = timetable.courses.first { it.name == "高等数学" }
+        assertEquals("C-5 101", math.room)
+        assertEquals("陈立", math.teacher)
+        val data = timetable.courses.first { it.name == "数据结构" }
+        assertEquals("C-5 403", data.room)
+        assertEquals(7, data.startPeriod)
+        assertEquals(8, data.endPeriod)
+    }
+
+    @Test
+    fun doesNotTreatCourseNameWithOddEvenCharacterAsWeeklyFilter() {
+        val html = """
+            <html><body><table>
+              <tr><td>节次</td><td>周一</td><td>周二</td><td>周三</td></tr>
+              <tr><td>1-2</td><td>单片机原理<br>王老师<br>A-1<br>1-16周</td><td></td><td></td></tr>
+              <tr><td>3-4</td><td></td><td></td><td></td></tr>
+            </table></body></html>
+        """.trimIndent()
+        val timetable = TimetableHtmlParser.parse(html).getOrThrow()
+        val course = timetable.courses.single()
+        assertEquals(1, course.weeks.size)
+        assertEquals(1, course.weeks.first().start)
+        assertEquals(16, course.weeks.first().end)
+    }
+
+    @Test
+    fun splitsDisjointPeriodsIntoSeparateCourses() {
+        val html = """
+            <html><body><table>
+              <tr><td>节次</td><td>周一</td><td>周二</td><td>周三</td></tr>
+              <tr><td>1-2,7-8</td><td>实验课<br>李老师<br>[1-2,7-8节] 1-16周<br>LAB-1</td><td></td><td></td></tr>
+              <tr><td>3-4</td><td></td><td></td><td></td></tr>
+            </table></body></html>
+        """.trimIndent()
+        val timetable = TimetableHtmlParser.parse(html).getOrThrow()
+        assertEquals(listOf(1, 7), timetable.courses.map { it.startPeriod }.sorted())
+    }
 }

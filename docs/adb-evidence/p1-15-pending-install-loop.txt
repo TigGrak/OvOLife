@@ -1,0 +1,17 @@
+=== 2026-12-14T22:36:12.5144310+08:00 serial=emulator-5554 api=37
+--- before launch ---
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="pending_install" value="true" />
+</map>
+TotalTime: 2605
+WaitTime: 2607
+Complete
+--- after resume ---
+
+    topResumedActivity=ActivityRecord{173883948 u0 com.ovolife/.app.ui.MainActivity t622}
+
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="pending_install" value="false" />
+</map>

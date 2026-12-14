@@ -60,6 +60,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.ovolife.app.R
 import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.ovolife.app.ui.LocalUiMode
@@ -106,12 +109,23 @@ fun TimetableContent(
     contentBottomPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val today = remember { WeekMath.today() }
+    var today by remember { mutableStateOf(WeekMath.today()) }
+    var nowTime by remember { mutableStateOf(WeekMath.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            today = WeekMath.today()
+            nowTime = WeekMath.now()
+        }
+    }
     val firstMonday = WeekMath.parseDate(preferences.semesterStart)
         ?: WeekMath.parseDate(timetable.firstMonday)
     val currentWeek = WeekMath.weekNumber(firstMonday, today).let { if (it <= 0) 1 else it }
     val maxWeek = remember(timetable) {
         timetable.courses.flatMap { it.weeks }.maxOfOrNull { it.end }?.coerceAtLeast(1) ?: 16
+    }
+    val coursesByWeek = remember(timetable.revision, maxWeek) {
+        (1..maxWeek).associateWith { week -> timetable.courses.filter { it.activeIn(week) } }
     }
     val weekPagerState = rememberPagerState(
         initialPage = (currentWeek - 1).coerceIn(0, maxWeek - 1),
@@ -127,6 +141,11 @@ fun TimetableContent(
 
     LaunchedEffect(timetable.revision) {
         weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1))
+    }
+    LaunchedEffect(today) {
+        if (weekPagerState.currentPage != (currentWeek - 1).coerceIn(0, maxWeek - 1)) {
+            weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1))
+        }
     }
 
     val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
@@ -161,7 +180,8 @@ fun TimetableContent(
                     dates = WeekMath.datesOfWeek(firstMonday, pageWeek),
                     today = today,
                     showWeekends = preferences.showWeekends,
-                    courses = timetable.courses.filter { it.activeIn(pageWeek) },
+                    courses = coursesByWeek[pageWeek].orEmpty(),
+                    nowTime = nowTime,
                     selectedDay = selectedDay.coerceIn(1, visibleDays),
                     colors = colors,
                     onSelectDay = { selectedDay = it },
@@ -294,7 +314,11 @@ private fun TimetableHeader(
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             ) {
                 Text(
-                    text = if (hasTimetable) "$week 周" else "课表",
+                    text = if (hasTimetable) {
+                        stringResource(R.string.timetable_week_number, week)
+                    } else {
+                        stringResource(R.string.tab_timetable)
+                    },
                     fontSize = 21.sp,
                     lineHeight = 25.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -317,7 +341,7 @@ private fun TimetableHeader(
         ) {
             com.sztu.life.ui.KitTopBarIconButton(
                 icon = Icons.Rounded.MyLocation,
-                contentDescription = "回到本周",
+                contentDescription = stringResource(R.string.timetable_jump_current_week),
                 onClick = onJumpToCurrentWeek,
             )
         }
@@ -351,7 +375,7 @@ private fun TimetableHeader(
                     } else {
                         com.sztu.life.ui.KitTopBarIconButton(
                             icon = Icons.Rounded.Refresh,
-                            contentDescription = "刷新课表",
+                            contentDescription = stringResource(R.string.timetable_refresh_action),
                             onClick = onRefresh,
                         )
                     }
@@ -367,6 +391,7 @@ private fun WeekGrid(
     today: LocalDate,
     showWeekends: Boolean,
     courses: List<Course>,
+    nowTime: kotlinx.datetime.LocalTime,
     selectedDay: Int,
     colors: PageColors,
     onSelectDay: (Int) -> Unit,
@@ -378,6 +403,7 @@ private fun WeekGrid(
 ) {
     val isMaterial = LocalUiMode.current == UiMode.Material
     val days = if (showWeekends) (1..7).toList() else (1..5).toList()
+    val coursesByDay = remember(courses) { courses.groupBy { it.weekday } }
     val hourCount = 24
     Box(modifier = modifier) {
         BoxWithConstraints(
@@ -414,13 +440,6 @@ private fun WeekGrid(
                     val axisWidth = 26.dp
                     val columnWidth = (maxWidth - axisWidth) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
-            var nowTime by remember { mutableStateOf(WeekMath.now()) }
-            LaunchedEffect(Unit) {
-                while (true) {
-                    kotlinx.coroutines.delay(30_000)
-                    nowTime = WeekMath.now()
-                }
-            }
             val nowMinutes = nowTime.hour * 60 + nowTime.minute
             val timePosition = nowMinutes / 60f
             val selectedIndex = days.indexOf(selectedDay)
@@ -490,7 +509,7 @@ private fun WeekGrid(
             }
 
             days.forEachIndexed { dayIndex, d ->
-                courses.filter { it.weekday == d }.forEach { course ->
+                coursesByDay[d].orEmpty().forEach { course ->
                     val color = courseColors[kotlin.math.abs(course.name.hashCode()) % courseColors.size]
                     Box(
                         modifier = Modifier
@@ -627,17 +646,17 @@ fun TimetableEmptyState(colors: PageColors, onImport: () -> Unit, modifier: Modi
                 )
             }
             Spacer(Modifier.height(14.dp))
-            Text("还没有课表", fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+            Text(stringResource(R.string.timetable_empty_title), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "登录教务系统后导入本学期课表",
+                text = stringResource(R.string.timetable_empty_subtitle),
                 fontSize = 13.sp,
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(10.dp))
             TextButton(onClick = onImport) {
-                Text("登录并导入", color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.timetable_empty_action), color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -655,8 +674,8 @@ private fun WeekPickerDialog(
 ) {
     AppDialog(
         show = show,
-        title = "选择教学周",
-        summary = "共 $maxWeek 周",
+        title = stringResource(R.string.timetable_week_picker_title),
+        summary = stringResource(R.string.timetable_week_picker_summary, maxWeek),
         onDismissRequest = onDismiss,
     ) {
         val rows = (1..maxWeek).chunked(5)
@@ -703,7 +722,7 @@ private fun WeekPickerDialog(
             }
         }
         AppDialogActions(
-            confirmText = "关闭",
+            confirmText = stringResource(R.string.dialog_close),
             onConfirm = onDismiss,
             onDismiss = null,
             topPadding = 6.dp,
@@ -718,32 +737,51 @@ private fun CourseDetailDialog(
     colors: PageColors,
     onDismiss: () -> Unit,
 ) {
+    val weekdayLabels = stringArrayResource(R.array.weekday_long)
+    val timePeriodLabel = stringResource(
+        R.string.course_detail_time_period_line,
+        weekdayLabels.getOrElse(course.weekday - 1) { "" },
+        course.startPeriod,
+        course.endPeriod,
+    )
+    val weeksLabel = weeksLabel(course)
     AppDialog(
         show = show,
         title = course.name,
         summary = if (term.isNotBlank()) term else null,
         onDismissRequest = onDismiss,
     ) {
-        DetailRow("教师", course.teacher, colors)
+        DetailRow(stringResource(R.string.course_detail_teacher), course.teacher, colors)
         DetailRow(
-            "时间",
+            stringResource(R.string.course_detail_time),
             buildString {
-                append("${WeekMath.weekdayNames[course.weekday - 1]} · 第${course.startPeriod}-${course.endPeriod}节")
+                append(timePeriodLabel)
                 val start = WeekMath.period(course.startPeriod)
                 val end = WeekMath.period(course.endPeriod)
                 if (start != null && end != null) append(" · ${start.start}-${end.end}")
             },
             colors,
         )
-        DetailRow("地点", course.room, colors)
-        DetailRow("周次", course.weeksLabel(), colors)
-        if (course.note.isNotBlank()) DetailRow("备注", course.note, colors)
+        DetailRow(stringResource(R.string.course_detail_location), course.room, colors)
+        DetailRow(stringResource(R.string.course_detail_weeks), weeksLabel, colors)
+        if (course.note.isNotBlank()) {
+            DetailRow(stringResource(R.string.course_detail_note), course.note, colors)
+        }
         AppDialogActions(
-            confirmText = "知道了",
+            confirmText = stringResource(R.string.dialog_got_it),
             onConfirm = onDismiss,
             onDismiss = null,
         )
     }
+}
+
+@Composable
+private fun weeksLabel(course: Course): String {
+    if (course.weeks.isEmpty()) return stringResource(R.string.course_detail_weeks_tbd)
+    val ranges = course.weeks.sortedBy { it.start }.joinToString(",") { range ->
+        if (range.start == range.end) "${range.start}" else "${range.start}-${range.end}"
+    }
+    return stringResource(R.string.course_detail_weeks_label, ranges)
 }
 
 @Composable
@@ -818,6 +856,7 @@ private fun WeekdayHeader(
     isMaterial: Boolean,
 ) {
     val days = if (showWeekends) (1..7).toList() else (1..5).toList()
+    val weekdayShortLabels = stringArrayResource(R.array.weekday_short)
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -852,7 +891,7 @@ private fun WeekdayHeader(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = WeekMath.weekdayShort[d - 1],
+                    text = weekdayShortLabels[d - 1],
                     fontSize = 11.sp,
                     lineHeight = 13.sp,
                     fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
@@ -899,7 +938,11 @@ private fun MaterialTimetableHeader(
                     .padding(horizontal = 4.dp, vertical = 2.dp),
             ) {
                 Text(
-                    text = if (hasTimetable) "$week 周" else "课表",
+                    text = if (hasTimetable) {
+                        stringResource(R.string.timetable_week_number, week)
+                    } else {
+                        stringResource(R.string.tab_timetable)
+                    },
                     fontSize = 22.sp,
                     lineHeight = 26.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -918,7 +961,7 @@ private fun MaterialTimetableHeader(
             if (!isCurrentWeek) {
                 com.sztu.life.ui.KitTopBarIconButton(
                     icon = Icons.Rounded.MyLocation,
-                    contentDescription = "回到本周",
+                    contentDescription = stringResource(R.string.timetable_jump_current_week),
                     onClick = onJumpToCurrentWeek,
                 )
             }
@@ -934,7 +977,7 @@ private fun MaterialTimetableHeader(
                 } else {
                     com.sztu.life.ui.KitTopBarIconButton(
                         icon = Icons.Rounded.Refresh,
-                        contentDescription = "刷新课表",
+                        contentDescription = stringResource(R.string.timetable_refresh_action),
                         onClick = onRefresh,
                     )
                 }

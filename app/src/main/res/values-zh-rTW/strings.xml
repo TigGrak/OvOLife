@@ -26,6 +26,8 @@
     <string name="send_log">傳送日誌</string>
     <string name="settings_check_update">檢查更新</string>
     <string name="settings_check_update_summary">開啟本應用程式時，自動檢查更新</string>
+    <string name="settings_check_prerelease">接收預發布版本</string>
+    <string name="settings_check_prerelease_summary">同時檢測 GitHub Pre-release 版本</string>
     <string name="new_version_available">版本 %1$s 現已開放下載，點選開始更新。</string>
     <string name="update_changelog">更新說明</string>
     <string name="update">更新</string>
@@ -41,6 +43,7 @@
     <string name="settings_theme_mode_system">跟隨系統</string>
     <string name="settings_theme_mode_light">淺色</string>
     <string name="settings_theme_mode_dark">深色</string>
+    <string name="settings_theme_mode_amoled">AMOLED</string>
     <string name="settings_theme_summary">選擇應用的主題模式。</string>
     <string name="settings_enable_predictive_back">預測式返回手勢</string>
     <string name="settings_enable_predictive_back_summary">啟用預測式返回手勢支援。</string>
@@ -88,7 +91,172 @@
     <string name="widget_name">今日課程</string>
     <string name="widget_description">顯示今日課程、時間與地點，後台同步後自動更新。</string>
     <string name="notification_channel_classes">上課提醒</string>
+    <string name="notification_channel_classes_desc">上課前傳送的課程提醒</string>
+    <string name="notification_class_title">%1$s · %2$s</string>
+    <string name="notification_class_soon">即將上課</string>
+    <string name="notification_class_room">地點：%1$s</string>
     <string name="notification_channel_changes">課表變動</string>
+    <string name="notification_channel_changes_desc">定時同步發現課程變動時提醒</string>
+    <string name="notification_changes_title">課表已更新</string>
+    <string name="notification_changes_added">新增：%1$s</string>
+    <string name="notification_changes_removed">移除：%1$s</string>
+    <string name="notification_changes_room">教室變更：%1$s</string>
+    <string name="notification_changes_time">時間變更：%1$s</string>
+    <string name="notification_changes_week">週次變更：%1$s</string>
+    <string name="notification_changes_teacher">教師變更：%1$s</string>
+    <string name="notification_changes_exam_added">新增考試：%1$s</string>
+    <string name="notification_changes_exam_removed">移除考試：%1$s</string>
+    <string name="action_back">返回</string>
+    <string name="action_refresh">重新整理</string>
+    <string name="dialog_cancel">取消</string>
+    <string name="dialog_save">儲存</string>
+    <string name="dialog_close">關閉</string>
+    <string name="dialog_got_it">知道了</string>
+    <string name="dialog_later">稍後</string>
+    <string name="update_notification_permission_required">需要通知權限才能接收更新安裝通知</string>
+    <string name="update_check_disabled">已關閉更新檢查</string>
+    <string name="update_up_to_date">已是最新版本</string>
+    <string name="update_check_failed">檢查更新失敗</string>
+    <string name="update_new_version_title">發現新版本</string>
+    <string name="update_new_version_summary">有新的版本可用</string>
+    <string name="update_channel_never">不更新</string>
+    <string name="update_channel_stable">僅正式版</string>
+    <string name="update_channel_prerelease">包括預覽版</string>
+    <string name="update_no_download_url">找不到下載網址</string>
+    <string name="update_allow_unknown_sources_continue">請允許安裝未知應用程式，返回後自動繼續下載</string>
+    <string name="update_download_started">已開始下載，可於通知列查看進度</string>
+    <string name="update_package_missing">安裝包不存在，請重新下載</string>
+    <string name="update_allow_unknown_sources_retry">請允許安裝未知來源應用程式後重試</string>
+    <string name="update_installer_unavailable">無法開啟安裝程式</string>
+    <string name="update_download_preparing">準備下載…</string>
+    <string name="update_download_incomplete">下載不完整</string>
+    <string name="update_package_verification_failed">安裝包驗證失敗</string>
+    <string name="update_download_failed">下載失敗</string>
+    <string name="update_notification_title">OvOLife 更新</string>
+    <string name="update_notification_download_complete">OvOLife 下載完成</string>
+    <string name="update_notification_install_prompt">點擊安裝更新</string>
+    <string name="update_notification_download_failed">OvOLife 下載失敗</string>
+    <string name="update_notification_channel_name">應用程式更新</string>
+    <string name="update_notification_channel_description">下載應用程式更新時的進度與結果通知</string>
+    <string name="changes_list_separator">、</string>
+    <string name="timetable_changes_added">新增課程：%1$s</string>
+    <string name="timetable_changes_removed">移除課程：%1$s</string>
+    <string name="timetable_changes_room">教室變更：%1$s</string>
+    <string name="timetable_changes_time">時間變更：%1$s</string>
+    <string name="timetable_changes_weeks">週次變更：%1$s</string>
+    <string name="timetable_changes_teacher">教師變更：%1$s</string>
+    <string name="timetable_changes_exams_added">新增考試：%1$s</string>
+    <string name="timetable_changes_exams_removed">移除考試：%1$s</string>
+    <string name="settings_session_active">已登入（工作階段有效）</string>
+    <string name="account_timetable_label">教務系統</string>
+    <string name="account_campus_card_label">校園卡</string>
+    <string name="account_timetable_summary">用於匯入學期課表</string>
+    <string name="account_campus_card_summary">校園碼與餘額查詢</string>
+    <string name="account_saved_summary">已儲存 · %1$s</string>
+    <string name="settings_show_weekends">顯示週末</string>
+    <string name="settings_show_weekends_summary">在課表中顯示週六、週日</string>
+    <string name="settings_auto_refresh">自動重新整理</string>
+    <string name="settings_auto_refresh_summary">定期檢查課表變更</string>
+    <string name="settings_auto_refresh_days">%1$d 天</string>
+    <string name="settings_auto_refresh_never">不自動重新整理</string>
+    <string name="settings_class_reminders">課程提醒</string>
+    <string name="settings_class_reminders_summary">上課前傳送本機通知</string>
+    <string name="settings_reminder_lead_time">提前提醒</string>
+    <string name="settings_reminder_lead_time_summary">上課前多久傳送通知</string>
+    <string name="settings_reminder_minutes">%1$d 分鐘</string>
+    <string name="settings_semester_start">學期起始日</string>
+    <string name="settings_semester_start_unset">未設定（依課表推算）</string>
+    <string name="settings_clear_timetable">清除課表</string>
+    <string name="settings_clear_timetable_summary">刪除課表、已儲存的教務登入和提醒</string>
+    <string name="settings_clear_timetable_confirm_message">將刪除課表、已儲存的教務登入和提醒，此操作無法復原。</string>
+    <string name="settings_clear_timetable_confirm">清除</string>
+    <string name="widget_auto_revert_title">小工具自動返回</string>
+    <string name="widget_auto_revert_summary">切換到明天後自動回到今天</string>
+    <string name="widget_auto_revert_never">不自動返回</string>
+    <string name="widget_auto_revert_seconds">%1$d 秒</string>
+    <string name="settings_background_autostart">背景執行與自動啟動</string>
+    <string name="settings_background_autostart_summary">允許自動啟動，避免通知被系統攔截</string>
+    <string name="settings_ignore_battery_optimization">忽略電池最佳化</string>
+    <string name="settings_ignore_battery_optimization_summary">避免背景重新整理和通知受省電策略限制</string>
+    <string name="campus_loading_title">正在載入校園卡</string>
+    <string name="campus_loading_subtitle">請稍候…</string>
+    <string name="campus_logout_title">登出校園卡</string>
+    <string name="campus_logout_summary">登出後需要重新輸入學號和驗證碼</string>
+    <string name="campus_logout_summary_optional">登出後可能需要重新輸入學號和驗證碼</string>
+    <string name="campus_logout_confirm">登出</string>
+    <string name="campus_logged_out_title">尚未登入校園卡</string>
+    <string name="campus_logged_out_subtitle">登入後可查看餘額與校園碼。</string>
+    <string name="campus_login_action">登入校園卡</string>
+    <string name="campus_balance_label">校園卡餘額</string>
+    <string name="campus_code_content_description">校園碼</string>
+    <string name="campus_code_unavailable">尚未取得校園碼</string>
+    <string name="campus_load_failed">校園卡載入失敗</string>
+    <string name="campus_relogin_action">重新登入</string>
+    <string name="campus_code_none">暫無校園碼</string>
+    <string name="timetable_refresh_added">已更新，新增 %1$d 門課程</string>
+    <string name="timetable_refresh_removed">已更新，移除 %1$d 門課程</string>
+    <string name="timetable_refresh_added_removed">已更新，新增 %1$d 門、移除 %2$d 門課程</string>
+    <string name="timetable_refresh_failed">課表重新整理失敗</string>
+    <string name="timetable_manual_import_action">網頁手動匯入</string>
+    <string name="timetable_week_number">第 %1$d 週</string>
+    <string name="timetable_jump_current_week">回到本週</string>
+    <string name="timetable_refresh_action">重新整理課表</string>
+    <string name="timetable_empty_title">還沒有課表</string>
+    <string name="timetable_empty_subtitle">登入教務系統後匯入本學期課表</string>
+    <string name="timetable_empty_action">登入並匯入</string>
+    <string name="timetable_week_picker_title">選擇教學週</string>
+    <string name="timetable_week_picker_summary">共 %1$d 週</string>
+    <string name="course_detail_teacher">教師</string>
+    <string name="course_detail_time">時間</string>
+    <string name="course_detail_location">地點</string>
+    <string name="course_detail_weeks">週次</string>
+    <string name="course_detail_note">備註</string>
+    <string name="course_detail_time_period_line">%1$s · 第%2$d-%3$d節</string>
+    <string name="course_detail_weeks_label">%1$s 週</string>
+    <string name="course_detail_weeks_tbd">週次待定</string>
+    <string name="widget_title_tomorrow">明日課程</string>
+    <string name="widget_title_today">今日課程</string>
+    <string name="widget_footer_tomorrow">明天 %1$d 節課</string>
+    <string name="widget_footer_remaining">還剩 %1$d 節</string>
+    <string name="web_import_https_only">只允許開啟學校網域的 HTTPS 頁面</string>
+    <string name="web_navigation_external_blocked">已阻止離開學校網域的跳轉</string>
+    <string name="web_import_render_process_gone">WebView 算繪程序已結束，請重新開啟</string>
+    <string name="web_import_webview_create_failed">無法建立網頁檢視：%1$s</string>
+    <string name="web_import_unknown_error">未知錯誤</string>
+    <string name="web_import_read_page_failed">無法讀取頁面內容</string>
+    <string name="web_import_failed">匯入失敗，請確認已開啟課表頁</string>
+    <string name="web_import_success">已匯入 %1$d 門課程</string>
+    <string name="web_import_title">教務系統</string>
+    <string name="web_import_current_page">匯入目前頁面</string>
+    <string name="web_import_url_label">教務系統網址</string>
+    <string name="web_import_go">前往</string>
+    <string name="web_login_create_failed">無法建立登入頁面</string>
+    <string name="web_login_connection_failed">無法連線教務系統：%1$s</string>
+    <string name="web_login_render_process_gone">WebView 算繪程序已結束，請重試</string>
+    <string name="web_login_no_session">登入成功但沒有取得工作階段，請重試</string>
+    <string-array name="weekday_short">
+        <item>一</item>
+        <item>二</item>
+        <item>三</item>
+        <item>四</item>
+        <item>五</item>
+        <item>六</item>
+        <item>日</item>
+    </string-array>
+    <string-array name="weekday_long">
+        <item>週一</item>
+        <item>週二</item>
+        <item>週三</item>
+        <item>週四</item>
+        <item>週五</item>
+        <item>週六</item>
+        <item>週日</item>
+    </string-array>
+    <string name="password_show">顯示密碼</string>
+    <string name="password_hide">隱藏密碼</string>
+    <string name="action_cancel">取消</string>
+    <string name="timetable_preview_weeks">%1$d 週</string>
 </resources>
+
 
 

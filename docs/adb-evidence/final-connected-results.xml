@@ -1,0 +1,111 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="43" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-14T14:49:36" hostname="localhost">
+  <testsuite name="com.ovolife.app.data.repository.SettingsDefaultsTest" tests="2" failures="0" errors="0" skipped="0" time="0.001" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="savedDisabledValuesAreRespectedByNewRepositoryInstances" classname="com.ovolife.app.data.repository.SettingsDefaultsTest" time="0.001" />
+    <testcase name="unsetPreferencesEnableBlurAndPredictiveBackWithoutWritingOverrides" classname="com.ovolife.app.data.repository.SettingsDefaultsTest" time="0.000" />
+  </testsuite>
+  <testsuite name="com.ovolife.app.permission.TemplateConfigurationTest" tests="4" failures="0" errors="0" skipped="0" time="0.001" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="uiTextUsesTheSelectedLanguageAndEnglishFallback" classname="com.ovolife.app.permission.TemplateConfigurationTest" time="0.000" />
+    <testcase name="launcherUsesAdaptiveIconWithoutLegacyPngs" classname="com.ovolife.app.permission.TemplateConfigurationTest" time="0.001" />
+    <testcase name="permissionExamplesUseSupportedSettingsIntents" classname="com.ovolife.app.permission.TemplateConfigurationTest" time="0.000" />
+    <testcase name="obsoleteAndBroadStoragePermissionsAreNotPackaged" classname="com.ovolife.app.permission.TemplateConfigurationTest" time="0.000" />
+  </testsuite>
+  <testsuite name="com.ovolife.app.ui.component.markdown.GithubMarkdownTest" tests="8" failures="0" errors="0" skipped="0" time="19.627" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="recoveryWaitsUntilResumedAndUsesNewContent" classname="com.ovolife.app.ui.component.markdown.GithubMarkdownTest" time="2.089" />
+    <testcase name="materialRecoversFromActualRendererCrash" classname="com.ovolife.app.ui.component.markdown.GithubMarkdownTest" time="3.289" />
+    <testcase name="disposingContentRemovesViewAndReopeningCreatesFreshView" classname="com.ovolife.app.ui.component.markdown.GithubMarkdownTest" time="0.803" />
+    <testcase name="pageFinishedCompletesLoadingWithoutAVisualCommit" classname="com.ovolife.app.ui.component.markdown.GithubMarkdownTest" time="0.644" />
+    <testcase name="actionButtonUsesLocalizedPlainText" classname="com.ovolife.app.ui.component.markdown.GithubMarkdownTest" time="0.758" />
+    <testcase name="repeatedCrashesStopRetryingAndNewContentCanLoad" classname="com.ovolife.app.ui.component.markdown.GithubMarkdownTest" time="8.516" />
+    <testcase name="miuixRecoversFromActualRendererCrash" classname="com.ovolife.app.ui.component.markdown.GithubMarkdownTest" time="2.873" />
+    <testcase name="updatedLoadingCallbackReceivesCompletionWithoutRecreatingView" classname="com.ovolife.app.ui.component.markdown.GithubMarkdownTest" time="0.655" />
+  </testsuite>
+  <testsuite name="com.ovolife.app.ui.screen.home.HomePermissionCardTest" tests="4" failures="0" errors="0" skipped="0" time="2.609" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="materialMissingCardShowsVersionAndOpensPermissions" classname="com.ovolife.app.ui.screen.home.HomePermissionCardTest" time="0.963" />
+    <testcase name="miuixGrantedCardShowsVersionAndOpensPermissions" classname="com.ovolife.app.ui.screen.home.HomePermissionCardTest" time="0.704" />
+    <testcase name="miuixMissingCardShowsVersionAndOpensPermissions" classname="com.ovolife.app.ui.screen.home.HomePermissionCardTest" time="0.410" />
+    <testcase name="materialGrantedCardShowsVersionAndOpensPermissions" classname="com.ovolife.app.ui.screen.home.HomePermissionCardTest" time="0.532" />
+  </testsuite>
+  <testsuite name="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" tests="10" failures="0" errors="0" skipped="0" time="13.424" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="materialDarkModeShowsMarkdownAndSupportsCancelAndUpdate" classname="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" time="2.693" />
+    <testcase name="miuixDisablingChecksRemovesTheNoticeAndDialog" classname="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" time="0.946" />
+    <testcase name="materialShowsMarkdownAndSupportsCancelAndUpdate" classname="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" time="2.071" />
+    <testcase name="materialHidesEqualOlderAndUnavailableVersions" classname="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" time="0.465" />
+    <testcase name="materialEmptyChangelogOpensDownloadWithoutADialog" classname="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" time="0.389" />
+    <testcase name="miuixEmptyChangelogOpensDownloadWithoutADialog" classname="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" time="1.076" />
+    <testcase name="miuixDarkModeShowsMarkdownAndSupportsCancelAndUpdate" classname="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" time="2.179" />
+    <testcase name="materialDisablingChecksRemovesTheNoticeAndDialog" classname="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" time="0.821" />
+    <testcase name="miuixShowsMarkdownAndSupportsCancelAndUpdate" classname="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" time="2.308" />
+    <testcase name="miuixHidesEqualOlderAndUnavailableVersions" classname="com.ovolife.app.ui.screen.home.HomeUpdateCardTest" time="0.476" />
+  </testsuite>
+  <testsuite name="com.ovolife.app.ui.screen.permission.PermissionHeaderTest" tests="3" failures="0" errors="0" skipped="0" time="4.912" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="miuixHeaderCollapsesAndReturnsWithBlurEnabled" classname="com.ovolife.app.ui.screen.permission.PermissionHeaderTest" time="1.896" />
+    <testcase name="miuixHeaderCollapsesAndReturnsWithBlurDisabled" classname="com.ovolife.app.ui.screen.permission.PermissionHeaderTest" time="1.772" />
+    <testcase name="materialHeaderStartsCompactAndReturnsAfterScrolling" classname="com.ovolife.app.ui.screen.permission.PermissionHeaderTest" time="1.244" />
+  </testsuite>
+  <testsuite name="com.ovolife.app.ui.util.ApkVerifierTest" tests="2" failures="0" errors="0" skipped="0" time="0.048" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="invalidApkIsRejected" classname="com.ovolife.app.ui.util.ApkVerifierTest" time="0.011" />
+    <testcase name="installedDebugApkPassesPackageAndSignatureVerification" classname="com.ovolife.app.ui.util.ApkVerifierTest" time="0.037" />
+  </testsuite>
+  <testsuite name="com.ovolife.app.ui.util.DeviceNameHelperTest" tests="4" failures="0" errors="0" skipped="0" time="0.012" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="samsungFeatureXmlRejectsMissingInvalidOrMalformedValues" classname="com.ovolife.app.ui.util.DeviceNameHelperTest" time="0.004" />
+    <testcase name="samsungFeatureXmlReturnsTheTrimmedProductName" classname="com.ovolife.app.ui.util.DeviceNameHelperTest" time="0.002" />
+    <testcase name="samsungFeatureXmlSupportsStandardXmlText" classname="com.ovolife.app.ui.util.DeviceNameHelperTest" time="0.003" />
+    <testcase name="runtimeLookupMatchesTheSameRulesWithTheRealPlatformInputs" classname="com.ovolife.app.ui.util.DeviceNameHelperTest" time="0.003" />
+  </testsuite>
+  <testsuite name="com.sztu.life.account.SecureAccountStoreTest" tests="1" failures="0" errors="0" skipped="0" time="0.021" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="usernameIsCachedForUiAndClearedWithAccount" classname="com.sztu.life.account.SecureAccountStoreTest" time="0.021" />
+  </testsuite>
+  <testsuite name="com.sztu.life.campuscard.CampusCardLogoutTest" tests="1" failures="0" errors="0" skipped="0" time="0.005" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="logoutClearsCampusSessionAndStateWithoutTouchingTimetableSession" classname="com.sztu.life.campuscard.CampusCardLogoutTest" time="0.005" />
+  </testsuite>
+  <testsuite name="com.sztu.life.campuscard.QrImageRefreshTest" tests="1" failures="0" errors="0" skipped="0" time="0.407" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="newBase64ReplacesDecodedQrImage" classname="com.sztu.life.campuscard.QrImageRefreshTest" time="0.407" />
+  </testsuite>
+  <testsuite name="com.sztu.life.data.TimetableStoreInstrumentedTest" tests="2" failures="0" errors="0" skipped="0" time="0.115" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="savingANewTimetableKeepsExistingExams" classname="com.sztu.life.data.TimetableStoreInstrumentedTest" time="0.036" />
+    <testcase name="separateStoresSeeUpdatesAndRevisionIncrements" classname="com.sztu.life.data.TimetableStoreInstrumentedTest" time="0.079" />
+  </testsuite>
+  <testsuite name="com.sztu.life.session.SecureSessionStoreTest" tests="1" failures="0" errors="0" skipped="0" time="0.028" timestamp="2026-12-14T14:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="encryptsSessionsPerServiceAndClearsOnlyTheRequestedService" classname="com.sztu.life.session.SecureSessionStoreTest" time="0.028" />
+  </testsuite>
+</testsuites>

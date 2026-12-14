@@ -17,7 +17,7 @@
 
 OvOLife 提供课表、校园卡、课程提醒与桌面小组件，支持 Miuix 与 Material 3 Expressive 两套界面风格。
 
-当前仅为预览版
+当前仅为预览版；发布主线为 `OvOLife/`，根工程与 `ksu-app/` 为历史/归档线。本版本使用可见 WebView 登录 + OkHttp 会话数据层，旧版隐藏 WebView 后台登录已移除。
 
 ## 功能
 
@@ -30,7 +30,7 @@ OvOLife 提供课表、校园卡、课程提醒与桌面小组件，支持 Miuix
 
 ## 构建
 
-环境要求：JDK 17+、Android SDK 37、Gradle Wrapper。
+环境要求：JDK 21+（当前使用 Java 25 / Android Studio JBR，Gradle toolchain 21）；Android SDK 37、Gradle Wrapper。
 
 ```bash
 # Windows
@@ -46,7 +46,7 @@ gradlew.bat :app:assembleDebug
 sdk.dir=/path/to/Android/Sdk
 ```
 
-发布包输出：`app/build/outputs/apk/release/OvOLife_v<version>_<code>-release.apk`
+发布包输出：`app/build/outputs/apk/release/OvOLife_v<version>_<code>-release.apk`。正式发布必须在本地 `signing.properties` 或 CI 环境变量提供 keystore（详见 `docs/signing.md`），否则 release 产物为 unsigned，不会回退到 debug 签名。
 
 ## 目录结构
 
@@ -60,7 +60,7 @@ gradle/                            Wrapper 与版本目录
 
 ## 隐私
 
-应用不上传任何个人数据。学号、密码仅保存在本机 SharedPreferences；课表与校园卡数据仅在本机处理。仓库不包含账号、密钥或签名文件。
+应用不上传任何个人数据。登录由可见 WebView 完成，登录后的会话 Cookie 使用 Android Keystore + AES-GCM 加密后保存在本机，教务与校园卡按服务隔离；新版本不再保存账号密码。课表与校园卡数据仅在本机处理。仓库不包含账号、密钥或签名文件。诊断日志只包含本进程 logcat 并做 Cookie/token/URL 查询串脱敏。详见 `docs/PRIVACY.md` 与 `docs/signing.md`。
 
 ## 许可证
 

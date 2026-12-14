@@ -8,6 +8,7 @@ data class PermissionState(
     val overlay: Boolean = false,
 ) {
     val requiredGranted: Boolean
-        get() = storage && notification && microphone && batteryWhitelist
+        // Only POST_NOTIFICATIONS is a required runtime permission for the app's real features.
+        get() = notification
 }
 

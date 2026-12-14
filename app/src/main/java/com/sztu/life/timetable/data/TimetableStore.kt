@@ -22,13 +22,33 @@ class TimetableStore(context: Context) {
     private val _timetable = MutableStateFlow(read())
     val timetable: StateFlow<Timetable> = _timetable.asStateFlow()
 
+    private val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == KEY_TIMETABLE) {
+            val reloaded = read()
+            if (reloaded != _timetable.value) _timetable.value = reloaded
+        }
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun close() {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     fun save(value: Timetable) {
         val before = _timetable.value
-        val stamped = normalizeTerm(value).copy(
-            revision = value.revision + 1,
+        val merged = TimetableMerge.mergeExams(before, value)
+        val stamped = normalizeTerm(merged).copy(
+            revision = TimetableCodec.nextRevision(before.revision, value.revision),
             updatedAt = System.currentTimeMillis(),
         )
-        prefs.edit().putString(KEY_TIMETABLE, json.encodeToString(Timetable.serializer(), stamped)).apply()
+        val previousRaw = prefs.getString(KEY_TIMETABLE, null)
+        prefs.edit().apply {
+            if (previousRaw != null) putString(KEY_BACKUP, previousRaw)
+            putString(KEY_TIMETABLE, json.encodeToString(Timetable.serializer(), stamped))
+        }.apply()
         _timetable.value = stamped
         val changes = runCatching { TimetableDiff.compute(before, stamped) }.getOrDefault(TimetableChanges())
         if (changes.hasAny) {
@@ -36,13 +56,17 @@ class TimetableStore(context: Context) {
                 com.ovolife.app.templateApp.services.pendingTimetableChanges.value = changes
             }
         }
-        com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext)
+        runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext) }
+        runCatching { com.sztu.life.notification.ReminderScheduler.reschedule(appContext) }
     }
 
     fun clear() {
-        prefs.edit().remove(KEY_TIMETABLE).apply()
+        prefs.edit().remove(KEY_TIMETABLE).remove(KEY_BACKUP).apply()
         _timetable.value = Timetable()
-        com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext)
+        runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext) }
+        runCatching {
+            com.sztu.life.notification.ReminderScheduler.cancelAll(appContext)
+        }
     }
 
     fun reload() {
@@ -50,8 +74,10 @@ class TimetableStore(context: Context) {
     }
 
     private fun read(): Timetable {
-        val raw = prefs.getString(KEY_TIMETABLE, null) ?: return Timetable()
-        val decoded = runCatching { json.decodeFromString(Timetable.serializer(), raw) }.getOrDefault(Timetable())
+        val raw = prefs.getString(KEY_TIMETABLE, null)
+        val backup = prefs.getString(KEY_BACKUP, null)
+        if (raw == null && backup == null) return Timetable()
+        val decoded = TimetableCodec.decode(raw, backup, json) ?: return Timetable()
         return normalizeTerm(decoded)
     }
 
@@ -70,8 +96,6 @@ class TimetableStore(context: Context) {
     private companion object {
         const val PREFS = "sztu_timetable"
         const val KEY_TIMETABLE = "snapshot"
+        const val KEY_BACKUP = "snapshot_backup"
     }
 }
-
-
-

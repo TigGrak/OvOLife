@@ -1,7 +1,15 @@
 package com.sztu.life.campuscard
 
+import com.sztu.life.account.AccountKind
 import com.sztu.life.account.SecureAccountStore
+import com.sztu.life.net.HttpClients
+import com.sztu.life.net.SessionCookieJar
+import com.sztu.life.net.SessionExpiredException
+import com.sztu.life.net.WebCookieCleaner
+import com.sztu.life.session.SessionKind
+import com.sztu.life.session.SessionPersistence
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,71 +24,67 @@ data class CampusCardData(
 sealed interface CampusCardState {
     data object LoggedOut : CampusCardState
     data object Loading : CampusCardState
-    data class LoginRequired(
-        val captchaBase64: String,
-        val message: String?,
-        val token: Long = System.nanoTime(),
-    ) : CampusCardState
-
     data class Ready(val data: CampusCardData) : CampusCardState
     data class Failed(val message: String) : CampusCardState
 }
 
-/** Holds campus-card state; the WebView session lives in the foreground activity. */
+/** Holds campus-card state and refreshes it through native HTTP using the saved session cookie. */
 class CampusCardController(
     private val accountStore: SecureAccountStore,
+    private val sessions: SessionPersistence,
     private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow<CampusCardState>(CampusCardState.LoggedOut)
     val state: StateFlow<CampusCardState> = _state.asStateFlow()
+    private var refreshJob: Job? = null
 
-    fun savedUsername(): String =
-        accountStore.username(com.sztu.life.account.AccountKind.CAMPUS_CARD).orEmpty()
+    fun hasSession(): Boolean = sessions.has(SessionKind.CAMPUS_CARD)
 
-    fun loading() {
-        _state.value = CampusCardState.Loading
+    fun restoreSession() {
+        if (hasSession() && _state.value is CampusCardState.LoggedOut) refresh()
     }
 
-    fun requireCaptcha(base64: String, message: String?) {
-        _state.value = CampusCardState.LoginRequired(base64, message)
-    }
-
-    fun ready(balance: String, qrImageBase64: String) {
-        _state.value = CampusCardState.Ready(
-            CampusCardData(balance = balance, qrImageBase64 = qrImageBase64, refreshing = false),
-        )
-    }
-
-    fun beginRefresh() {
-        val current = _state.value
-        _state.value = if (current is CampusCardState.Ready) {
-            current.copy(data = current.data.copy(refreshing = true))
-        } else {
-            CampusCardState.Loading
+    fun refresh() {
+        if (refreshJob?.isActive == true) return
+        refreshJob = scope.launch {
+            val current = _state.value
+            if (!hasSession()) {
+                _state.value = CampusCardState.LoggedOut
+                return@launch
+            }
+            _state.value = if (current is CampusCardState.Ready) {
+                current.copy(data = current.data.copy(refreshing = true))
+            } else {
+                CampusCardState.Loading
+            }
+            val jar = SessionCookieJar(sessions, SessionKind.CAMPUS_CARD)
+            val client = HttpClients.base().newBuilder().cookieJar(jar).build()
+            try {
+                val snapshot = CampusCardHttpClient(client).fetch()
+                _state.value = CampusCardState.Ready(
+                    CampusCardData(balance = snapshot.balance, qrImageBase64 = snapshot.qrImageBase64),
+                )
+            } catch (error: SessionExpiredException) {
+                sessions.clear(SessionKind.CAMPUS_CARD)
+                accountStore.clear(AccountKind.CAMPUS_CARD)
+                WebCookieCleaner.clear(SessionKind.CAMPUS_CARD)
+                _state.value = CampusCardState.LoggedOut
+            } catch (error: Exception) {
+                _state.value = if (current is CampusCardState.Ready) {
+                    current.copy(data = current.data.copy(refreshing = false))
+                } else {
+                    CampusCardState.Failed(error.message ?: "校园卡加载失败")
+                }
+            }
         }
-    }
-
-    fun refreshFinished() {
-        val current = _state.value
-        if (current is CampusCardState.Ready && current.data.refreshing) {
-            _state.value = current.copy(data = current.data.copy(refreshing = false))
-        }
-    }
-
-    fun error(message: String) {
-        _state.value = CampusCardState.Failed(message)
     }
 
     fun logout() {
-        accountStore.clear(com.sztu.life.account.AccountKind.CAMPUS_CARD)
+        refreshJob?.cancel()
+        refreshJob = null
+        sessions.clear(SessionKind.CAMPUS_CARD)
+        accountStore.clear(AccountKind.CAMPUS_CARD)
+        WebCookieCleaner.clear(SessionKind.CAMPUS_CARD)
         _state.value = CampusCardState.LoggedOut
     }
-
-    fun saveAccount(username: String, password: String) {
-        scope.launch {
-            accountStore.save(com.sztu.life.account.AccountKind.CAMPUS_CARD, username, password)
-        }
-    }
 }
-
-

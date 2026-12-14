@@ -1,0 +1,28 @@
+=== 2026-12-14T22:38:02.7965430+08:00 serial=emulator-5554 api=37
+TotalTime: 2118
+WaitTime: 2120
+Complete
+--- permission dialog / texts ---
+要允许“OvOLife”向您发送通知吗？
+允许
+不允许
+--- feature prefs after Material denial ---
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="show_weekends" value="true" />
+    <int name="auto_refresh_days" value="0" />
+    <string name="semester_start"></string>
+    <boolean name="notifications_enabled" value="false" />
+    <int name="reminder_minutes" value="15" />
+    <int name="widget_auto_revert_seconds" value="3" />
+</map>
+--- feature prefs after Material grant ---
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <int name="widget_auto_revert_seconds" value="3" />
+    <boolean name="show_weekends" value="true" />
+    <int name="reminder_minutes" value="15" />
+    <boolean name="notifications_enabled" value="true" />
+    <int name="auto_refresh_days" value="0" />
+    <string name="semester_start"></string>
+</map>

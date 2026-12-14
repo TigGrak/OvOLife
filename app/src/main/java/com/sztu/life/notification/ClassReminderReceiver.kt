@@ -1,0 +1,47 @@
+package com.sztu.life.notification
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import com.sztu.life.timetable.data.FeaturePreferencesStore
+import com.sztu.life.timetable.data.TimetableStore
+
+/** AlarmManager fires this when a class reminder is due. */
+class ClassReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ReminderScheduler.ACTION_CLASS_REMINDER) return
+        val prefs = FeaturePreferencesStore(context).values.value
+        if (!prefs.notificationsEnabled) return
+        val courseId = intent.getStringExtra(ReminderScheduler.EXTRA_COURSE_ID).orEmpty()
+        if (courseId.isNotBlank()) {
+            val timetable = TimetableStore(context).timetable.value
+            if (timetable.courses.none { it.id == courseId }) return
+        }
+        val name = intent.getStringExtra(ReminderScheduler.EXTRA_NAME) ?: return
+        val room = intent.getStringExtra(ReminderScheduler.EXTRA_ROOM).orEmpty()
+        val time = intent.getStringExtra(ReminderScheduler.EXTRA_TIME).orEmpty()
+        ClassReminderNotifier.notify(context, name, room, time)
+    }
+}
+
+/** Re-arms reminders after reboot/app update, since AlarmManager entries do not survive. */
+class ReminderBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            -> ReminderScheduler.reschedule(context)
+        }
+    }
+}
+
+/** Daily top-up: extends the rolling 14-day alarm window without opening the app. */
+class ReminderRefreshWorker(
+    appContext: Context,
+    params: androidx.work.WorkerParameters,
+) : androidx.work.CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): androidx.work.ListenableWorker.Result {
+        ReminderScheduler.reschedule(applicationContext)
+        return androidx.work.ListenableWorker.Result.success()
+    }
+}

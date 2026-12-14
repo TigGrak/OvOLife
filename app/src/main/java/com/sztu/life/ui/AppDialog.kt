@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.TextRange
@@ -162,7 +163,9 @@ fun AppTextField(
                     IconButton(onClick = { visible = !visible }) {
                         Icon(
                             imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = if (visible) "隐藏密码" else "显示密码",
+                            contentDescription = stringResource(
+                                if (visible) com.ovolife.app.R.string.password_hide else com.ovolife.app.R.string.password_show,
+                            ),
                             tint = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackgroundVariant,
                         )
                     }
@@ -182,7 +185,9 @@ fun AppTextField(
                     IconButton(onClick = { visible = !visible }) {
                         Icon(
                             imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = if (visible) "隐藏密码" else "显示密码",
+                            contentDescription = stringResource(
+                                if (visible) com.ovolife.app.R.string.password_hide else com.ovolife.app.R.string.password_show,
+                            ),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -272,11 +277,12 @@ fun AppTextField(
 fun AppDialogActions(
     confirmText: String,
     onConfirm: () -> Unit,
-    dismissText: String = "取消",
+    dismissText: String = "",
     onDismiss: (() -> Unit)? = null,
     confirmEnabled: Boolean = true,
     topPadding: Dp = 10.dp,
 ) {
+    val resolvedDismissText = dismissText.ifBlank { stringResource(com.ovolife.app.R.string.action_cancel) }
     when (LocalUiMode.current) {
         UiMode.Miuix -> Row(
             modifier = Modifier.fillMaxWidth().padding(top = topPadding),
@@ -284,7 +290,7 @@ fun AppDialogActions(
         ) {
             if (onDismiss != null) {
                 MiuixTextButton(
-                    text = dismissText,
+                    text = resolvedDismissText,
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
@@ -303,7 +309,7 @@ fun AppDialogActions(
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
         ) {
             if (onDismiss != null) {
-                TextButton(onClick = onDismiss) { Text(dismissText) }
+                TextButton(onClick = onDismiss) { Text(resolvedDismissText) }
             }
             Spacer(Modifier.weight(1f))
             TextButton(

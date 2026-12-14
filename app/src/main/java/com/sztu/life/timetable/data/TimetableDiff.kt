@@ -1,20 +1,22 @@
 package com.sztu.life.timetable.data
 
-import com.sztu.life.timetable.model.Timetable
-
 import com.sztu.life.timetable.model.Course
+import com.sztu.life.timetable.model.Timetable
 
 data class TimetableChanges(
     val added: List<String> = emptyList(),
     val removed: List<String> = emptyList(),
     val roomChanged: List<String> = emptyList(),
     val timeChanged: List<String> = emptyList(),
+    val weekChanged: List<String> = emptyList(),
+    val teacherChanged: List<String> = emptyList(),
     val examAdded: List<String> = emptyList(),
     val examRemoved: List<String> = emptyList(),
 ) {
     val hasAny: Boolean
         get() = added.isNotEmpty() || removed.isNotEmpty() || roomChanged.isNotEmpty() ||
-            timeChanged.isNotEmpty() || examAdded.isNotEmpty() || examRemoved.isNotEmpty()
+            timeChanged.isNotEmpty() || weekChanged.isNotEmpty() || teacherChanged.isNotEmpty() ||
+            examAdded.isNotEmpty() || examRemoved.isNotEmpty()
 }
 
 object TimetableDiff {
@@ -23,10 +25,10 @@ object TimetableDiff {
         if (old.revision == 0) return TimetableChanges()
         val oldCourses = old.courses
         val newCourses = new.courses
-        val oldExams = oldCourses.filter { it.isExam() }
-        val newExams = newCourses.filter { it.isExam() }
-        val oldNormal = oldCourses.filterNot { it.isExam() }
-        val newNormal = newCourses.filterNot { it.isExam() }
+        val oldExams = oldCourses.filter { TimetableMerge.isExam(it) }
+        val newExams = newCourses.filter { TimetableMerge.isExam(it) }
+        val oldNormal = oldCourses.filterNot { TimetableMerge.isExam(it) }
+        val newNormal = newCourses.filterNot { TimetableMerge.isExam(it) }
 
         val oldByName = oldNormal.groupBy { it.name }
         val newByName = newNormal.groupBy { it.name }
@@ -35,10 +37,12 @@ object TimetableDiff {
         val removed = (oldByName.keys - newByName.keys).toList()
         val roomChanged = mutableListOf<String>()
         val timeChanged = mutableListOf<String>()
+        val weekChanged = mutableListOf<String>()
+        val teacherChanged = mutableListOf<String>()
 
         for (name in oldByName.keys intersect newByName.keys) {
-            val before = oldByName[name].orEmpty()
-            val after = newByName[name].orEmpty()
+            val before: List<Course> = oldByName[name].orEmpty()
+            val after: List<Course> = newByName[name].orEmpty()
             val beforeTimes = before.map { it.describeTime() }.toSet()
             val afterTimes = after.map { it.describeTime() }.toSet()
             if (beforeTimes != afterTimes) {
@@ -51,6 +55,18 @@ object TimetableDiff {
                 roomChanged += "$name：" + beforeRooms.joinToString("、") + " → " +
                     afterRooms.joinToString("、")
             }
+            val beforeWeeks = before.map { it.describeWeeks() }.toSet()
+            val afterWeeks = after.map { it.describeWeeks() }.toSet()
+            if (beforeWeeks != afterWeeks) {
+                weekChanged += "$name：" + beforeWeeks.joinToString("、") + " → " +
+                    afterWeeks.joinToString("、")
+            }
+            val beforeTeachers = before.map { it.teacher }.filter { it.isNotBlank() }.toSet()
+            val afterTeachers = after.map { it.teacher }.filter { it.isNotBlank() }.toSet()
+            if (beforeTeachers != afterTeachers) {
+                teacherChanged += "$name：" + beforeTeachers.joinToString("、") + " → " +
+                    afterTeachers.joinToString("、")
+            }
         }
 
         val oldExamNames = oldExams.map { it.examName() }.toSet()
@@ -61,14 +77,14 @@ object TimetableDiff {
             removed = removed.sorted(),
             roomChanged = roomChanged.sorted(),
             timeChanged = timeChanged.sorted(),
+            weekChanged = weekChanged.sorted(),
+            teacherChanged = teacherChanged.sorted(),
             examAdded = (newExamNames - oldExamNames).sorted(),
             examRemoved = (oldExamNames - newExamNames).sorted(),
         )
     }
 
-    private fun Course.isExam(): Boolean = name.startsWith("[考试]") || note == "考试"
     private fun Course.examName(): String = name.removePrefix("[考试]")
-    private fun Course.timeKey(): String = "$weekday-$startPeriod-$endPeriod"
 
     private fun Course.describeTime(): String {
         val day = when (weekday) {
@@ -82,5 +98,7 @@ object TimetableDiff {
         }
         return "$day $startPeriod-$endPeriod 节"
     }
-}
 
+    private fun Course.describeWeeks(): String =
+        weeks.sortedBy { it.start }.joinToString(",") { "${it.start}-${it.end}" }
+}

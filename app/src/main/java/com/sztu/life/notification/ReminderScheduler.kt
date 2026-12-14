@@ -1,79 +1,141 @@
 package com.sztu.life.notification
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
-import androidx.work.Data
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.sztu.life.timetable.data.FeaturePreferencesStore
 import com.sztu.life.timetable.data.TimetableStore
 import com.sztu.life.timetable.domain.WeekMath
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
 import java.util.concurrent.TimeUnit
 
 /**
- * Schedules one one-shot WorkManager job per remaining course today. Jobs are tagged so a
- * timetable/preference change can replace them cleanly.
+ * Schedules exact class reminders for the next two weeks and keeps them topped up with a
+ * daily WorkManager job. Reminders are recomputed on every app start, import and save.
  */
 object ReminderScheduler {
 
-    private const val TAG = "class-reminder"
+    private const val PREFS = "sztu_reminders"
+    private const val KEY_CODES = "scheduled_codes"
+    private const val DAILY_WORK = "class-reminder-daily-refresh"
+    const val ACTION_CLASS_REMINDER = "com.sztu.life.action.CLASS_REMINDER"
+    const val EXTRA_COURSE_ID = "course_id"
+    const val EXTRA_NAME = "course_name"
+    const val EXTRA_ROOM = "course_room"
+    const val EXTRA_TIME = "course_start"
 
     fun reschedule(context: Context) {
-        val workManager = WorkManager.getInstance(context)
-        workManager.cancelAllWorkByTag(TAG)
-
-        val preferences = FeaturePreferencesStore(context).values.value
-        if (!preferences.notificationsEnabled) return
-
-        val timetable = TimetableStore(context).timetable.value
-        if (timetable.courses.isEmpty()) return
-
+        val app = context.applicationContext
+        val preferences = FeaturePreferencesStore(app).values.value
+        val timetable = TimetableStore(app).timetable.value
+        if (!preferences.notificationsEnabled || timetable.courses.isEmpty()) {
+            cancelAll(app)
+            return
+        }
         val baseline = preferences.semesterStart.ifBlank { timetable.firstMonday }
         val firstMonday = WeekMath.parseDate(baseline)
-        val today = WeekMath.today()
-        val week = WeekMath.weekNumber(firstMonday, today)
         val now = System.currentTimeMillis()
-        val weekday = today.dayOfWeek.ordinal + 1
-
-        timetable.courses
-            .filter { course ->
-                course.weekday == weekday &&
-                    (firstMonday == null || week <= 0 || course.activeIn(week))
+        val today = WeekMath.today()
+        val planned = ReminderPlanner.plan(
+            courses = timetable.courses,
+            firstMonday = firstMonday,
+            fromDate = today,
+            nowMillis = now,
+            reminderMinutes = preferences.reminderMinutes,
+        )
+        cancelScheduledAlarms(app)
+        val alarmManager = app.getSystemService(AlarmManager::class.java) ?: return
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val codes = mutableSetOf<Int>()
+        for (item in planned) {
+            val code = "${item.course.id}|${item.triggerAtMillis}".hashCode()
+            if (!codes.add(code)) continue
+            val intent = Intent(app, ClassReminderReceiver::class.java)
+                .setAction(ACTION_CLASS_REMINDER)
+                .setData(Uri.parse("sztu-reminder://$code"))
+                .putExtra(EXTRA_COURSE_ID, item.course.id)
+                .putExtra(EXTRA_NAME, item.course.name)
+                .putExtra(EXTRA_ROOM, item.course.room)
+                .putExtra(EXTRA_TIME, WeekMath.period(item.course.startPeriod)?.start.orEmpty())
+            val pending = PendingIntent.getBroadcast(
+                app,
+                code,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+            runCatching {
+                if (exact) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pending)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pending)
+                }
             }
-            .forEach { course ->
-                val start = WeekMath.period(course.startPeriod)?.start ?: return@forEach
-                val startMillis = runCatching {
-                    LocalDateTime(today, LocalTime.parse(start))
-                        .toInstant(TimeZone.currentSystemDefault())
-                        .toEpochMilliseconds()
-                }.getOrNull() ?: return@forEach
+        }
+        prefs.edit().putStringSet(KEY_CODES, codes.map { it.toString() }.toSet()).apply()
+        scheduleDailyRefresh(app)
+    }
 
-                val delay = startMillis - preferences.reminderMinutes * 60_000L - now
-                if (delay <= 0) return@forEach
+    fun cancelAll(context: Context) {
+        val app = context.applicationContext
+        cancelScheduledAlarms(app)
+        runCatching {
+            WorkManager.getInstance(app).cancelUniqueWork(DAILY_WORK)
+        }
+    }
 
-                val request = OneTimeWorkRequestBuilder<ClassReminderWorker>()
-                    .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-                    .setInputData(
-                        Data.Builder()
-                            .putString(ClassReminderWorker.KEY_NAME, course.name)
-                            .putString(ClassReminderWorker.KEY_ROOM, course.room)
-                            .putString(ClassReminderWorker.KEY_TIME, start)
-                            .build(),
-                    )
-                    .addTag(TAG)
-                    .build()
-
-                workManager.enqueueUniqueWork(
-                    "class-reminder-${course.id}-$today",
-                    ExistingWorkPolicy.REPLACE,
-                    request,
-                )
+    private fun cancelScheduledAlarms(context: Context) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val codes = prefs.getStringSet(KEY_CODES, emptySet()).orEmpty()
+        codes.forEach { codeText ->
+            val code = codeText.toIntOrNull() ?: return@forEach
+            val intent = Intent(context, ClassReminderReceiver::class.java)
+                .setAction(ACTION_CLASS_REMINDER)
+                .setData(Uri.parse("sztu-reminder://$code"))
+            val pending = PendingIntent.getBroadcast(
+                context,
+                code,
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            )
+            if (pending != null) {
+                alarmManager.cancel(pending)
+                pending.cancel()
             }
+        }
+        prefs.edit().remove(KEY_CODES).apply()
+    }
+
+    private fun scheduleDailyRefresh(context: Context) {
+        val request = PeriodicWorkRequestBuilder<ReminderRefreshWorker>(1, TimeUnit.DAYS)
+            .setInitialDelay(millisUntilNextMidnight(), TimeUnit.MILLISECONDS)
+            .build()
+        runCatching {
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                DAILY_WORK,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request,
+            )
+        }
+    }
+
+    private fun millisUntilNextMidnight(): Long {
+        val now = System.currentTimeMillis()
+        val zone = java.util.TimeZone.getDefault()
+        val calendar = java.util.Calendar.getInstance(zone).apply {
+            timeInMillis = now
+            add(java.util.Calendar.DAY_OF_YEAR, 1)
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 5)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        return (calendar.timeInMillis - now).coerceAtLeast(60_000L)
     }
 }
-
-

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -165,12 +166,21 @@ fun ColorPaletteScreenMiuix(
                         stringResource(id = R.string.settings_theme_mode_system),
                         stringResource(id = R.string.settings_theme_mode_light),
                         stringResource(id = R.string.settings_theme_mode_dark),
+                        stringResource(id = R.string.settings_theme_mode_amoled),
                     )
                     TabRow(
                         tabs = themeItems,
-                        selectedTabIndex = (if (uiState.themeMode >= 3) uiState.themeMode - 3 else uiState.themeMode).coerceIn(0, 2),
+                        selectedTabIndex = when (uiState.themeMode) {
+                            6 -> 3
+                            in 3..5 -> uiState.themeMode - 3
+                            else -> uiState.themeMode.coerceIn(0, 2)
+                        },
                         onTabSelected = { index ->
-                            actions.onSetThemeMode(index)
+                            if (index == 3) {
+                                actions.onSetColorMode(com.ovolife.app.ui.theme.ColorMode.DARK_AMOLED)
+                            } else {
+                                actions.onSetThemeMode(index)
+                            }
                         },
                     )
 
@@ -473,6 +483,7 @@ private fun ThemePreviewCardMiuix(
     val screenHeight = configuration.screenHeightDp.toFloat()
     val screenRatio = screenWidth / screenHeight
     val useRail = useNavigationRail(enableFloatingBottomBar)
+    val featurePrefs by com.ovolife.app.templateApp.services.featurePreferences.values.collectAsState()
 
     val seedColor = if (keyColor == 0) colorScheme.primary else Color(keyColor)
     val effectiveStyle = if (keyColor == 0) PaletteStyle.TonalSpot else paletteStyle
@@ -519,7 +530,7 @@ private fun ThemePreviewCardMiuix(
                     onSurface = textColor,
                     onSurfaceVariant = textColor.copy(alpha = 0.7f),
                     outline = colorScheme.outline,
-                    showWeekends = com.ovolife.app.templateApp.services.featurePreferences.values.value.showWeekends,
+                    showWeekends = featurePrefs.showWeekends,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

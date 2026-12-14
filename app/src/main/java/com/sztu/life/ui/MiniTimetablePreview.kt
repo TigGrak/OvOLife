@@ -23,6 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import com.ovolife.app.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -44,7 +47,7 @@ fun MiniTimetablePreview(
     modifier: Modifier = Modifier,
 ) {
     val dayCount = if (showWeekends) 7 else 5
-    val dayLabels = listOf("一", "二", "三", "四", "五", "六", "日").take(dayCount)
+        val dayLabels = stringArrayResource(R.array.weekday_short).take(dayCount)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -53,7 +56,7 @@ fun MiniTimetablePreview(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("14 周", fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = onSurface)
+                Text(stringResource(R.string.timetable_preview_weeks, 14), fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = onSurface)
                 Text("12.7 - 12.13", fontSize = 5.sp, lineHeight = 7.sp, color = onSurfaceVariant)
             }
             Icon(

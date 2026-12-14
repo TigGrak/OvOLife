@@ -2,6 +2,9 @@ package com.sztu.life.timetable.importer
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -31,11 +34,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
+import com.ovolife.app.R
 import com.ovolife.app.templateApp
-import com.sztu.life.notification.ReminderScheduler
+import com.sztu.life.net.JwxtHtml
+import com.sztu.life.net.SztuUrls
+import com.sztu.life.session.SecureSessionStore
+import com.sztu.life.session.SessionKind
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONTokener
 
@@ -59,20 +68,69 @@ class WebImportActivity : ComponentActivity() {
                     onBack = { if (webView?.canGoBack() == true) webView?.goBack() else finish() },
                     onRefresh = { webView?.reload() },
                     onImport = { importCurrentPage() },
-                    onGo = { webView?.loadUrl(address) },
+                    onGo = {
+                        if (SztuUrls.isAllowedLoginUrl(address.trim())) {
+                            webView?.loadUrl(address.trim())
+                        } else {
+                            Toast.makeText(this@WebImportActivity, getString(R.string.web_import_https_only), Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     webViewFactory = { context ->
-                        WebView(context).apply {
+                        runCatching {
+                            WebView(context).apply {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.databaseEnabled = true
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             webViewClient = object : WebViewClient() {
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     super.onPageFinished(view, url)
                                     if (!url.isNullOrBlank()) address = url
                                 }
+
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                ): Boolean {
+                                    val target = request?.url?.toString().orEmpty()
+                                    if (target.startsWith("about:")) return false
+                                    if (SztuUrls.isAllowedLoginUrl(target)) return false
+                                    Toast.makeText(
+                                        this@WebImportActivity,
+                                        getString(R.string.web_navigation_external_blocked),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    return true
+                                }
+
+                                override fun onRenderProcessGone(
+                                    view: WebView?,
+                                    detail: RenderProcessGoneDetail?,
+                                ): Boolean {
+                                    webView?.destroy()
+                                    webView = null
+                                    Toast.makeText(
+                                        this@WebImportActivity,
+                                        getString(R.string.web_import_render_process_gone),
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                    finish()
+                                    return true
+                                }
                             }
                             loadUrl(DEFAULT_URL)
                             webView = this
+                            }
+                        }.getOrElse { error ->
+                            android.widget.TextView(context).apply {
+                                text = this@WebImportActivity.getString(
+                                    R.string.web_import_webview_create_failed,
+                                    error.message ?: this@WebImportActivity.getString(R.string.web_import_unknown_error),
+                                )
+                                setPadding(32, 32, 32, 32)
+                            }
                         }
                     },
                 )
@@ -87,29 +145,32 @@ class WebImportActivity : ComponentActivity() {
                 (JSONTokener(raw).nextValue() as? String).orEmpty()
             }.getOrDefault("")
             if (html.isBlank()) {
-                Toast.makeText(this, "无法读取页面内容", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.web_import_read_page_failed), Toast.LENGTH_SHORT).show()
                 return@evaluateJavascript
             }
-            TimetableHtmlParser.parse(html)
-                .onSuccess { timetable ->
-                    runCatching {
-            com.sztu.life.timetable.sync.SemesterApi.syncBaseline(com.ovolife.app.templateApp.services)
-        }
-        templateApp.services.timetableStore.save(timetable)
-                    ReminderScheduler.reschedule(this)
-                    lifecycleScope.launch {
-                        com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(this@WebImportActivity)
-                    }
-                    Toast.makeText(this, "已导入 ${timetable.courses.size} 门课程", Toast.LENGTH_SHORT).show()
-                    finish()
-                }
-                .onFailure { error ->
-                    Toast.makeText(
-                        this,
-                        error.message ?: "导入失败，请确认已打开课表页",
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
+            val sessionStore = SecureSessionStore(this)
+            CookieManager.getInstance().getCookie(SztuUrls.JWXT_TIMETABLE)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { sessionStore.save(SessionKind.TIMETABLE, it) }
+            val prefs = templateApp.services.featurePreferences.values.value
+            val parsed = JwxtHtml.parseTimetable(
+                html = html,
+                firstMondayFallback = prefs.semesterStart,
+            ) ?: TimetableHtmlParser.parse(html).getOrNull()
+            if (parsed == null) {
+                Toast.makeText(
+                    this,
+                    getString(R.string.web_import_failed),
+                    Toast.LENGTH_LONG,
+                ).show()
+                return@evaluateJavascript
+            }
+            templateApp.services.timetableStore.save(parsed)
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(templateApp.services) }
+            }
+            Toast.makeText(this, getString(R.string.web_import_success, parsed.courses.size), Toast.LENGTH_SHORT).show()
+            finish()
         }
     }
 
@@ -120,7 +181,7 @@ class WebImportActivity : ComponentActivity() {
     }
 
     companion object {
-        const val DEFAULT_URL = "https://jwxt.sztu.edu.cn"
+        const val DEFAULT_URL = SztuUrls.JWXT_HOME
     }
 }
 
@@ -133,23 +194,23 @@ private fun WebImportScreen(
     onRefresh: () -> Unit,
     onImport: () -> Unit,
     onGo: () -> Unit,
-    webViewFactory: (android.content.Context) -> WebView,
+    webViewFactory: (android.content.Context) -> android.view.View,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("教务系统") },
+                title = { Text(stringResource(R.string.web_import_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = onRefresh) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.action_refresh))
                     }
                     IconButton(onClick = onImport) {
-                        Icon(Icons.Rounded.Download, contentDescription = "导入当前页")
+                        Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.web_import_current_page))
                     }
                 },
             )
@@ -167,9 +228,9 @@ private fun WebImportScreen(
                     onValueChange = onAddressChange,
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    label = { Text("教务系统网址") },
+                    label = { Text(stringResource(R.string.web_import_url_label)) },
                 )
-                TextButton(onClick = onGo) { Text("前往") }
+                TextButton(onClick = onGo) { Text(stringResource(R.string.web_import_go)) }
             }
         },
     ) { padding ->

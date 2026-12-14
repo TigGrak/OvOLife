@@ -1,0 +1,48 @@
+package com.sztu.life.timetable.remote
+
+import com.sztu.life.net.HttpClients
+import com.sztu.life.net.SessionCookieJar
+import com.sztu.life.net.SessionExpiredException
+import com.sztu.life.session.SessionKind
+import com.sztu.life.session.SessionPersistence
+import com.sztu.life.timetable.data.FeaturePreferencesStore
+import com.sztu.life.timetable.data.TimetableStore
+import com.sztu.life.timetable.model.Timetable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+
+sealed interface TimetableRefreshResult {
+    data class Success(val timetable: Timetable) : TimetableRefreshResult
+    data object SessionExpired : TimetableRefreshResult
+    data class Failure(val message: String) : TimetableRefreshResult
+}
+
+/**
+ * Native HTTP timetable refresh. The session cookie was obtained from the visible login WebView
+ * and stored encrypted per service; no password is used here and no hidden WebView is involved.
+ */
+class TimetableImporter(
+    private val store: TimetableStore,
+    private val preferences: FeaturePreferencesStore,
+    private val sessions: SessionPersistence,
+    private val baseClient: OkHttpClient = HttpClients.base(),
+) {
+    suspend fun refresh(): TimetableRefreshResult = withContext(Dispatchers.IO) {
+        if (!sessions.has(SessionKind.TIMETABLE)) return@withContext TimetableRefreshResult.SessionExpired
+        val jar = SessionCookieJar(sessions, SessionKind.TIMETABLE)
+        val client = baseClient.newBuilder().cookieJar(jar).build()
+        val current = preferences.values.value
+        val fallback = current.semesterStart.ifBlank { store.timetable.value.firstMonday }
+        try {
+            val timetable = JwxtClient(client).fetch(firstMondayFallback = fallback)
+            store.save(timetable)
+            runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(preferences) }
+            TimetableRefreshResult.Success(store.timetable.value)
+        } catch (e: SessionExpiredException) {
+            TimetableRefreshResult.SessionExpired
+        } catch (e: Exception) {
+            TimetableRefreshResult.Failure(e.message ?: "刷新课表失败")
+        }
+    }
+}

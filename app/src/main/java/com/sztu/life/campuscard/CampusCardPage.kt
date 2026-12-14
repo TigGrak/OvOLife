@@ -75,9 +75,17 @@ import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
 import com.ovolife.app.ui.util.BlurredBar
 import com.ovolife.app.ui.util.rememberBlurBackdrop
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.sztu.life.login.WebLoginActivity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.ovolife.app.R
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
-import com.sztu.life.ui.AppTextField
 import com.sztu.life.ui.PageColors
 import com.sztu.life.ui.rememberPageColors
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -87,23 +95,23 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 
 @Composable
 fun CampusCardPager(
-    session: CampusCardSession,
     controller: CampusCardController,
     loginTrigger: Int,
+    active: Boolean,
     contentBottomPadding: Dp,
     contentTopPadding: Dp = 0.dp,
 ) {
     when (LocalUiMode.current) {
-        UiMode.Material -> CampusCardMaterial(session, controller, loginTrigger, contentBottomPadding)
-        UiMode.Miuix -> CampusCardMiuix(session, controller, loginTrigger, contentBottomPadding)
+        UiMode.Material -> CampusCardMaterial(controller, loginTrigger, active, contentBottomPadding)
+        UiMode.Miuix -> CampusCardMiuix(controller, loginTrigger, active, contentBottomPadding)
     }
 }
 
 @Composable
 private fun CampusCardMiuix(
-    session: CampusCardSession,
     controller: CampusCardController,
     loginTrigger: Int,
+    active: Boolean,
     contentBottomPadding: Dp,
     contentTopPadding: Dp = 0.dp,
 ) {
@@ -123,11 +131,11 @@ private fun CampusCardMiuix(
         topBar = {
             BlurredBar(backdrop) {
                 TopAppBar(
-                    title = "校园卡",
+                    title = stringResource(R.string.tab_campus),
                     color = barColor,
                     scrollBehavior = scrollBehavior,
                     actions = {
-                        CampusTopActions(state, session, controller)
+                        CampusTopActions(state, controller)
                     },
                 )
             }
@@ -140,7 +148,7 @@ private fun CampusCardMiuix(
             CampusCardBody(
                 state = state,
                 controller = controller,
-                session = session,
+                active = active,
                 loginTrigger = loginTrigger,
                 modifier = Modifier,
                 contentBottomPadding = contentBottomPadding + 16.dp,
@@ -152,9 +160,9 @@ private fun CampusCardMiuix(
 
 @Composable
 private fun CampusCardMaterial(
-    session: CampusCardSession,
     controller: CampusCardController,
     loginTrigger: Int,
+    active: Boolean,
     contentBottomPadding: Dp,
     contentTopPadding: Dp = 0.dp,
 ) {
@@ -170,7 +178,7 @@ private fun CampusCardMaterial(
         ),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text("校园卡") },
+                title = { Text(stringResource(R.string.tab_campus)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.pageBackground,
                     scrolledContainerColor = colors.pageBackground,
@@ -180,7 +188,7 @@ private fun CampusCardMaterial(
                 ),
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    CampusTopActions(state, session, controller)
+                    CampusTopActions(state, controller)
                 },
             )
         },
@@ -189,7 +197,7 @@ private fun CampusCardMaterial(
             CampusCardBody(
                 state = state,
                 controller = controller,
-                session = session,
+                active = active,
                 loginTrigger = loginTrigger,
                 modifier = Modifier,
                 contentBottomPadding = contentBottomPadding + 16.dp,
@@ -203,25 +211,38 @@ private fun CampusCardMaterial(
 private fun CampusCardBody(
     state: CampusCardState,
     controller: CampusCardController,
-    session: CampusCardSession,
     loginTrigger: Int,
+    active: Boolean,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
 ) {
     val colors = rememberPageColors()
-    var showLoginDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     var showLogoutConfirm by remember { mutableStateOf(false) }
-    var handledTrigger by rememberSaveable { mutableIntStateOf(0) }
-
-    LaunchedEffect(state) {
-        if (state is CampusCardState.Ready) showLoginDialog = false
+    var handledTrigger by remember { mutableIntStateOf(loginTrigger) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val loginLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) controller.refresh()
+    }
+    fun openLogin() {
+        loginLauncher.launch(WebLoginActivity.intent(context, WebLoginActivity.SERVICE_CAMPUS))
     }
     LaunchedEffect(loginTrigger) {
-        if (loginTrigger > handledTrigger) {
+        if (loginTrigger != handledTrigger) {
             handledTrigger = loginTrigger
-            showLoginDialog = true
-            com.ovolife.app.templateApp.services.campusLoginTrigger.value = 0
+            openLogin()
+        }
+    }
+    LaunchedEffect(active, controller, lifecycleOwner) {
+        if (!active) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                kotlinx.coroutines.delay(60_000L)
+                if (controller.state.value is CampusCardState.Ready) controller.refresh()
+            }
         }
     }
 
@@ -234,63 +255,22 @@ private fun CampusCardBody(
         when (state) {
             CampusCardState.LoggedOut -> LoggedOutCard(
                 colors = colors,
-                onLogin = {
-                    showLoginDialog = true
-                    session.startLogin()
-                },
+                onLogin = { openLogin() },
                 modifier = Modifier.fillMaxSize(),
             )
-            CampusCardState.Loading -> {
-                LoggedOutCard(
-                    colors = colors,
-                    onLogin = { showLoginDialog = true },
-                    modifier = Modifier.fillMaxSize(),
-                    title = "正在登录校园卡",
-                    subtitle = "请稍候…",
-                )
-                CampusLoginDialog(
-                        show = showLoginDialog,
-                        loading = true,
-                        captchaBase64 = null,
-                        token = 0L,
-                        message = null,
-                        controller = controller,
-                        colors = colors,
-                        onDismiss = { showLoginDialog = false },
-                        onSubmit = { _, _, _ -> },
-                        onRefreshCaptcha = {},
-                    )
-            }
-
-            is CampusCardState.LoginRequired -> {
-                LoggedOutCard(
-                    colors = colors,
-                    onLogin = { showLoginDialog = true },
-                    modifier = Modifier.fillMaxSize(),
-                    title = "需要登录校园卡",
-                    subtitle = state.message ?: "请输入学号、密码与验证码",
-                )
-                CampusLoginDialog(
-                        show = showLoginDialog,
-                        loading = false,
-                        captchaBase64 = state.captchaBase64,
-                        token = state.token,
-                        message = state.message,
-                        controller = controller,
-                        colors = colors,
-                        onDismiss = { showLoginDialog = false },
-                        onSubmit = { username, password, captcha ->
-                            session.submit(username, password, captcha)
-                        },
-                        onRefreshCaptcha = { session.refreshCaptchaOnly() },
-                    )
-            }
+            CampusCardState.Loading -> LoggedOutCard(
+                colors = colors,
+                onLogin = { },
+                modifier = Modifier.fillMaxSize(),
+                title = stringResource(R.string.campus_loading_title),
+                subtitle = stringResource(R.string.campus_loading_subtitle),
+            )
 
             is CampusCardState.Ready -> {
                 if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
                     ReadyCardMiuix(
                         data = state.data,
-                        onRefresh = { session.refreshData() },
+                        onRefresh = { controller.refresh() },
                         onLogout = { showLogoutConfirm = true },
                         modifier = Modifier.fillMaxSize(),
                         contentBottomPadding = contentBottomPadding,
@@ -300,7 +280,7 @@ private fun CampusCardBody(
                     ReadyCard(
                         data = state.data,
                         colors = colors,
-                        onRefresh = { session.refreshData() },
+                        onRefresh = { controller.refresh() },
                         onLogout = { showLogoutConfirm = true },
                         modifier = Modifier.fillMaxSize(),
                         contentBottomPadding = contentBottomPadding,
@@ -312,7 +292,7 @@ private fun CampusCardBody(
             is CampusCardState.Failed -> FailedCard(
                 message = state.message,
                 colors = colors,
-                onRetry = { session.startLogin() },
+                onRetry = { openLogin() },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -320,17 +300,17 @@ private fun CampusCardBody(
 
     AppDialog(
         show = showLogoutConfirm,
-        title = "退出校园卡登录",
-        summary = "退出后需要重新输入学号和验证码",
+        title = stringResource(R.string.campus_logout_title),
+        summary = stringResource(R.string.campus_logout_summary),
         onDismissRequest = { showLogoutConfirm = false },
     ) {
         AppDialogActions(
-            confirmText = "退出登录",
+            confirmText = stringResource(R.string.campus_logout_confirm),
             onConfirm = {
                 showLogoutConfirm = false
                 controller.logout()
             },
-            dismissText = "取消",
+            dismissText = stringResource(R.string.dialog_cancel),
             onDismiss = { showLogoutConfirm = false },
         )
     }
@@ -341,9 +321,11 @@ private fun LoggedOutCard(
     colors: PageColors,
     onLogin: () -> Unit,
     modifier: Modifier = Modifier,
-    title: String = "还没有登录校园卡",
-    subtitle: String = "登录后可查看余额与校园码。",
+    title: String? = null,
+    subtitle: String? = null,
 ) {
+    val resolvedTitle = title ?: stringResource(R.string.campus_logged_out_title)
+    val resolvedSubtitle = subtitle ?: stringResource(R.string.campus_logged_out_subtitle)
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
@@ -359,12 +341,12 @@ private fun LoggedOutCard(
                 Icon(Icons.Rounded.CreditCard, contentDescription = null, tint = colors.primary, modifier = Modifier.size(28.dp))
             }
             Spacer(Modifier.height(14.dp))
-            Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+            Text(resolvedTitle, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
             Spacer(Modifier.height(6.dp))
-            Text(subtitle, fontSize = 13.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(resolvedSubtitle, fontSize = 13.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             Spacer(Modifier.height(10.dp))
             TextButton(onClick = onLogin) {
-                Text("登录校园卡", color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.campus_login_action), color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -415,7 +397,7 @@ private fun ReadyCard(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("校园卡余额", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.campus_balance_label), fontSize = 12.sp, color = colors.onSurfaceVariant)
                     Text(data.balance, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
                 }
             }
@@ -443,12 +425,12 @@ private fun ReadyCard(
                     if (qrBitmap != null) {
                         Image(
                             bitmap = qrBitmap,
-                            contentDescription = "校园码",
+                            contentDescription = stringResource(R.string.campus_code_content_description),
                             modifier = Modifier.fillMaxSize().padding(10.dp),
                             contentScale = ContentScale.Fit,
                         )
                     } else {
-                        Text("暂未获取校园码", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                        Text(stringResource(R.string.campus_code_unavailable), fontSize = 12.sp, color = colors.onSurfaceVariant)
                     }
                 }
             }
@@ -468,101 +450,11 @@ private fun FailedCard(
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("校园卡加载失败", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+            Text(stringResource(R.string.campus_load_failed), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
             Spacer(Modifier.height(6.dp))
             Text(message, fontSize = 13.sp, color = colors.error, textAlign = TextAlign.Center)
             Spacer(Modifier.height(10.dp))
-            TextButton(onClick = onRetry) { Text("重新登录", color = colors.primary) }
-        }
-    }
-}
-
-@Composable
-private fun CampusLoginDialog(
-    show: Boolean,
-    loading: Boolean,
-    captchaBase64: String?,
-    token: Long,
-    message: String?,
-    controller: CampusCardController,
-    colors: PageColors,
-    onDismiss: () -> Unit,
-    onSubmit: (String, String, String) -> Unit,
-    onRefreshCaptcha: () -> Unit,
-) {
-    var username by remember { mutableStateOf(controller.savedUsername()) }
-    var password by remember { mutableStateOf("") }
-    var captcha by remember { mutableStateOf("") }
-    val captchaImage = remember(captchaBase64, token) { decodeBase64(captchaBase64.orEmpty()) }
-
-    AppDialog(
-        show = show,
-        title = "校园卡登录",
-        summary = if (loading) null else message ?: "输入学号、密码与验证码",
-        onDismissRequest = onDismiss,
-    ) {
-        if (loading) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 22.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    color = colors.primary,
-                    strokeWidth = 2.dp,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("正在登录…", fontSize = 13.sp, color = colors.onSurfaceVariant)
-            }
-            AppDialogActions(
-                confirmText = "关闭",
-                onConfirm = onDismiss,
-                onDismiss = null,
-                topPadding = 2.dp,
-            )
-        } else {
-            AppTextField(value = username, onValueChange = { username = it }, label = "学号")
-            AppTextField(value = password, onValueChange = { password = it }, label = "密码", password = true)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AppTextField(
-                    value = captcha,
-                    onValueChange = { captcha = it },
-                    label = "验证码",
-                    modifier = Modifier.weight(1f),
-                )
-                Box(
-                    modifier = Modifier
-                        .width(110.dp)
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colors.surfaceHigh)
-                        .clickable(onClick = onRefreshCaptcha),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (captchaImage != null) {
-                        Image(
-                            bitmap = captchaImage,
-                            contentDescription = "验证码",
-                            modifier = Modifier.fillMaxSize().padding(6.dp),
-                            contentScale = ContentScale.Fit,
-                        )
-                    } else {
-                        Text("点击刷新", fontSize = 11.sp, color = colors.onSurfaceVariant)
-                    }
-                }
-            }
-            AppDialogActions(
-                confirmText = "登录",
-                onConfirm = { onSubmit(username.trim(), password, captcha.trim()) },
-                dismissText = "取消",
-                onDismiss = onDismiss,
-                confirmEnabled = username.isNotBlank() && password.isNotBlank() && captcha.isNotBlank(),
-            )
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.campus_relogin_action), color = colors.primary) }
         }
     }
 }
@@ -633,7 +525,7 @@ private fun ReadyCardMiuix(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("校园卡余额", fontSize = 12.sp, color = colorScheme.onBackgroundVariant)
+                    Text(stringResource(R.string.campus_balance_label), fontSize = 12.sp, color = colorScheme.onBackgroundVariant)
                     Text(
                         data.balance,
                         fontSize = 26.sp,
@@ -662,12 +554,12 @@ private fun ReadyCardMiuix(
                     if (qrBitmap != null) {
                         Image(
                             bitmap = qrBitmap,
-                            contentDescription = "校园码",
+                            contentDescription = stringResource(R.string.campus_code_content_description),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit,
                         )
                     } else {
-                        Text("暂无校园码", fontSize = 12.sp, color = colorScheme.onBackgroundVariant)
+                        Text(stringResource(R.string.campus_code_none), fontSize = 12.sp, color = colorScheme.onBackgroundVariant)
                     }
                 }
             }
@@ -685,7 +577,6 @@ private fun ReadyCardMiuix(
 @Composable
 private fun CampusTopActions(
     state: CampusCardState,
-    session: CampusCardSession,
     controller: CampusCardController,
 ) {
     val colors = rememberPageColors()
@@ -727,15 +618,15 @@ private fun CampusTopActions(
                     } else {
                         com.sztu.life.ui.KitTopBarIconButton(
                             icon = Icons.Rounded.Refresh,
-                            contentDescription = "刷新",
-                            onClick = { session.refreshData() },
+                            contentDescription = stringResource(R.string.action_refresh),
+                            onClick = { controller.refresh() },
                         )
                     }
                 }
             }
             com.sztu.life.ui.KitTopBarIconButton(
                 icon = Icons.Rounded.Logout,
-                contentDescription = "退出登录",
+                contentDescription = stringResource(R.string.campus_logout_confirm),
                 onClick = { showLogoutConfirm = true },
             )
         }
@@ -743,17 +634,17 @@ private fun CampusTopActions(
 
     AppDialog(
         show = showLogoutConfirm,
-        title = "退出校园卡登录",
-        summary = "退出后可能需要重新输入学号和验证码",
+        title = stringResource(R.string.campus_logout_title),
+        summary = stringResource(R.string.campus_logout_summary_optional),
         onDismissRequest = { showLogoutConfirm = false },
     ) {
         AppDialogActions(
-            confirmText = "退出登录",
+            confirmText = stringResource(R.string.campus_logout_confirm),
             onConfirm = {
                 showLogoutConfirm = false
                 controller.logout()
             },
-            dismissText = "取消",
+            dismissText = stringResource(R.string.dialog_cancel),
             onDismiss = { showLogoutConfirm = false },
         )
     }
@@ -763,23 +654,11 @@ private fun CampusTopActions(
 
 
 
-private object QrImageCache {
-    var key: String = ""
-    var image: ImageBitmap? = null
+@Composable
+internal fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(initialValue = null, base64) {
+    value = withContext(Dispatchers.Default) { decodeBase64(base64) }
 }
 
-@Composable
-private fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(
-    initialValue = if (QrImageCache.key == base64) QrImageCache.image else null,
-    base64,
-) {
-    if (value == null) {
-        val decoded = withContext(Dispatchers.Default) { decodeBase64(base64) }
-        QrImageCache.key = base64
-        QrImageCache.image = decoded
-        value = decoded
-    }
-}
 
 
 

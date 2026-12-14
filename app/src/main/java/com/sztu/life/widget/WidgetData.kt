@@ -27,6 +27,7 @@ object WidgetData {
     }
 
     fun courses(context: Context, tomorrow: Boolean): List<Course> {
+        TodayTimetableWidgetProvider.normalizeTomorrow(context)
         val timetable = TimetableStore(context).timetable.value
         val prefs = FeaturePreferencesStore(context).values.value
         val target = WeekMath.today().plus(if (tomorrow) 1 else 0, DateTimeUnit.DAY)

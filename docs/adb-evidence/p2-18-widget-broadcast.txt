@@ -1,0 +1,11 @@
+=== 2026-12-14T22:34:46.1254485+08:00 serial=emulator-5554 api=37
+--- before ---
+cat: shared_prefs/widget_state.xml: No such file or directory
+--- broadcast to exported provider with TOGGLE action ---
+Broadcasting: Intent { act=com.sztu.life.widget.TOGGLE_TOMORROW flg=0x400000 cmp=com.ovolife/com.sztu.life.widget.TodayTimetableWidgetProvider }
+Broadcast completed: result=0
+--- broadcast to non-exported WidgetActionReceiver ---
+Broadcasting: Intent { act=com.sztu.life.widget.TOGGLE_TOMORROW flg=0x400000 cmp=com.ovolife/com.sztu.life.widget.WidgetActionReceiver }
+Broadcast completed: result=0
+--- after ---
+cat: shared_prefs/widget_state.xml: No such file or directory

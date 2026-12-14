@@ -1,97 +1,28 @@
 package com.sztu.life.timetable.importer
 
-import android.webkit.WebView
 import com.sztu.life.timetable.domain.WeekMath
 import com.sztu.life.timetable.model.Course
 import com.sztu.life.timetable.model.WeekRange
 import kotlinx.datetime.LocalDate
 import org.json.JSONArray
-import org.json.JSONTokener
 
-/** Fetches the Qiangzhi exam schedule inside the authenticated WebView and maps it to courses. */
+/** Maps the exam schedule table to exam courses in the same snapshot as normal classes. */
 object SztuExamImporter {
 
-    fun fetch(
-        view: WebView,
-        term: String,
-        firstMonday: String,
-        callback: (List<Course>) -> Unit,
-    ) {
-        val quotedTerm = org.json.JSONObject.quote(term)
-        val js = """
-            (function() {
-              var params = new URLSearchParams();
-              params.append('xqlbmc', '');
-              params.append('sxxnxq', '');
-              params.append('dqxnxq', '');
-              params.append('ckbz', '');
-              params.append('xnxqid', $quotedTerm);
-              params.append('xqlb', '');
-              params.append('key', '');
-              function rowsFromHtml(html) {
-                var doc = new DOMParser().parseFromString(html, 'text/html');
-                var table = doc.getElementById('dataList') || doc.querySelector('table');
-                if (!table) return [];
-                var rows = [];
-                var trs = table.querySelectorAll('tr');
-                for (var i = 0; i < trs.length; i++) {
-                  var cells = trs[i].querySelectorAll('th,td');
-                  var row = [];
-                  for (var j = 0; j < cells.length; j++) {
-                    row.push((cells[j].innerText || cells[j].textContent || '').trim());
-                  }
-                  if (row.length > 0) rows.push(row);
-                }
-                return rows;
-              }
-              fetch('/jsxsd/xsks/xsksap_list', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-                body: params.toString(),
-                credentials: 'include'
-              }).then(function(r) { return r.text(); }).then(function(html) {
-                var rows = rowsFromHtml(html);
-                if (rows.length >= 2) return JSON.stringify(rows);
-                return fetch('/jsxsd/xsks/xsksap_query?xnxqid=' + encodeURIComponent($quotedTerm), {
-                  credentials: 'include'
-                }).then(function(r) { return r.text(); }).then(function(html2) {
-                  return JSON.stringify(rowsFromHtml(html2));
-                });
-              }).catch(function() { return '[]'; });
-            })();
-        """.trimIndent()
-        view.evaluateJavascript(js) { result ->
-            val raw = runCatching { JSONTokener(result).nextValue() as? String }.getOrNull()
-            val parsed = parse(raw.orEmpty(), firstMonday)
-            android.util.Log.d(
-                "ExamImport",
-                "rows=" + runCatching { JSONArray(raw.orEmpty()).length() }.getOrDefault(0) +
-                    " courses=" + parsed.size,
-            )
-            callback(parsed)
-        }
-    }
-
-    fun parseRows(raw: String, firstMonday: String): List<Course> = parse(raw, firstMonday)
-
-    private fun parse(raw: String, firstMonday: String): List<Course> {
-        if (raw.isBlank()) return emptyList()
-        val rows = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
-        if (rows.length() < 2) return emptyList()
-        val header = rows.optJSONArray(0) ?: return emptyList()
-        val headerText = (0 until header.length()).map { header.optString(it).trim() }
-        val nameIndex = headerText.indexOfFirst { it.contains("课程名称") || it == "课程" }
+    fun parseRows(rows: List<List<String>>, firstMonday: String): List<Course> {
+        if (rows.size < 2) return emptyList()
+        val header = rows[0].map { it.trim() }
+        val nameIndex = header.indexOfFirst { it.contains("课程名称") || it == "课程" }
         if (nameIndex < 0) return emptyList()
-        val timeIndex = headerText.indexOfFirst { it.contains("考试时间") || it == "时间" }
-        val roomIndex = headerText.indexOfFirst { it.contains("考场") || it.contains("地点") }
+        val timeIndex = header.indexOfFirst { it.contains("考试时间") || it == "时间" }
+        val roomIndex = header.indexOfFirst { it.contains("考场") || it.contains("地点") }
         val baseline = runCatching { LocalDate.parse(firstMonday) }.getOrNull()
 
         return buildList {
-            for (i in 1 until rows.length()) {
-                val row = rows.optJSONArray(i) ?: continue
-                val name = row.optString(nameIndex).trim()
+            for (row in rows.drop(1)) {
+                val name = row.getOrNull(nameIndex)?.trim().orEmpty()
                 if (name.isBlank() || name.contains("未查询")) continue
-                val timeText = if (timeIndex >= 0) row.optString(timeIndex).trim() else ""
+                val timeText = if (timeIndex >= 0) row.getOrNull(timeIndex)?.trim().orEmpty() else ""
                 val parsed = parseTime(timeText) ?: continue
                 val weekday = parsed.date.dayOfWeek.ordinal + 1
                 val week = baseline?.let {
@@ -102,10 +33,10 @@ object SztuExamImporter {
                 val end = periodFor(parsed.endMinutes) ?: start
                 add(
                     Course(
-                        id = "exam-${parsed.date}-${name.hashCode()}",
+                        id = "exam-${parsed.date}-${name.hashCode()}-$start",
                         name = "[考试]$name",
                         teacher = "",
-                        room = if (roomIndex >= 0) row.optString(roomIndex).trim() else "",
+                        room = if (roomIndex >= 0) row.getOrNull(roomIndex)?.trim().orEmpty() else "",
                         weekday = weekday,
                         startPeriod = start,
                         endPeriod = end,
@@ -116,6 +47,16 @@ object SztuExamImporter {
                 )
             }
         }
+    }
+
+    fun parseRows(raw: String, firstMonday: String): List<Course> {
+        if (raw.isBlank()) return emptyList()
+        val rows = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        val table = (0 until rows.length()).mapNotNull { i ->
+            val row = rows.optJSONArray(i) ?: return@mapNotNull null
+            (0 until row.length()).map { j -> row.optString(j, "") }
+        }
+        return parseRows(table, firstMonday)
     }
 
     private data class ParsedTime(
@@ -148,9 +89,7 @@ object SztuExamImporter {
             val end = minutesOf(p.end)
             minutes in start..end
         }?.let { return it.index }
-        return periods.minByOrNull { p ->
-            kotlin.math.abs(minutesOf(p.start) - minutes)
-        }?.index
+        return periods.minByOrNull { p -> kotlin.math.abs(minutesOf(p.start) - minutes) }?.index
     }
 
     private fun minutesOf(value: String): Int {
@@ -159,5 +98,3 @@ object SztuExamImporter {
             (parts.getOrNull(1)?.toIntOrNull() ?: 0)
     }
 }
-
-

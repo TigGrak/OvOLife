@@ -1,7 +1,10 @@
 package com.sztu.life.timetable.ui
 
+import android.app.Activity
+import android.content.Intent
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,37 +21,39 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import com.ovolife.app.ui.LocalUiMode
-import com.ovolife.app.ui.UiMode
-import com.ovolife.app.ui.util.BlurredBar
-import com.ovolife.app.ui.util.rememberBlurBackdrop
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
-import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.ovolife.app.R
+import com.ovolife.app.ui.LocalUiMode
+import com.ovolife.app.ui.UiMode
+import com.ovolife.app.ui.util.BlurredBar
+import com.ovolife.app.ui.util.rememberBlurBackdrop
 import com.sztu.life.SztuServices
-import com.sztu.life.account.AccountKind
-import com.sztu.life.timetable.importer.AutoImportRunner
-import com.sztu.life.timetable.importer.TimetableLoginDialog
+import com.sztu.life.login.WebLoginActivity
+import com.sztu.life.session.SessionKind
 import com.sztu.life.timetable.importer.WebImportActivity
+import com.sztu.life.timetable.remote.TimetableRefreshResult
+import com.sztu.life.ui.AppDialog
+import com.sztu.life.ui.AppDialogActions
 import com.sztu.life.ui.rememberPageColors
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 
 @Composable
 fun TimetablePager(
@@ -64,65 +69,86 @@ private fun TimetableHost(
     services: SztuServices,
     loginTrigger: Int,
     contentBottomPadding: Dp,
-    ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+) {
+    val context = LocalContext.current
     val timetable by services.timetableStore.timetable.collectAsState()
     val preferences by services.featurePreferences.values.collectAsState()
     val colors = rememberPageColors()
-    val activity = context as? ComponentActivity
     val scope = rememberCoroutineScope()
-    var showImport by remember { mutableStateOf(false) }
-    var handledTrigger by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(loginTrigger) {
-        if (loginTrigger > handledTrigger) {
-            handledTrigger = loginTrigger
-            services.timetableLoginTrigger.value = 0
-            showImport = true
+    var refreshing by remember { mutableStateOf(false) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var fallbackMessage by remember { mutableStateOf<String?>(null) }
+    var handledTrigger by remember { mutableIntStateOf(loginTrigger) }
+
+    val loginLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            refreshTick++
+        } else {
+            result.data?.getStringExtra(WebLoginActivity.EXTRA_ERROR)?.let {
+                Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            }
         }
     }
-    var refreshing by remember { mutableStateOf(false) }
-    var runner by remember { mutableStateOf<AutoImportRunner?>(null) }
-
-    fun refreshNow() {
-        val credential = services.accounts.load(AccountKind.TIMETABLE)
-        if (credential == null || activity == null) {
-            showImport = true
-            return
+    val manualLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { }
+    fun startLogin() {
+        loginLauncher.launch(WebLoginActivity.intent(context, WebLoginActivity.SERVICE_TIMETABLE))
+    }
+    fun startManualFallback() {
+        fallbackMessage = null
+        manualLauncher.launch(Intent(context, WebImportActivity::class.java))
+    }
+    fun startRefresh() {
+        if (!services.sessions.has(SessionKind.TIMETABLE)) {
+            startLogin()
+        } else if (!refreshing) {
+            refreshTick++
         }
+    }
+
+    val addedTemplate = stringResource(R.string.timetable_refresh_added)
+    val removedTemplate = stringResource(R.string.timetable_refresh_removed)
+    val addedRemovedTemplate = stringResource(R.string.timetable_refresh_added_removed)
+
+    LaunchedEffect(refreshTick) {
+        if (refreshTick == 0) return@LaunchedEffect
         refreshing = true
         val before = services.timetableStore.timetable.value.courses.map { it.name }.toSet()
-        val autoRunner = AutoImportRunner(
-            activity = activity,
-            services = services,
-            username = credential.username,
-            password = credential.password,
-            onSuccess = {
-                refreshing = false
-                val after = services.timetableStore.timetable.value.courses.map { it.name }.toSet()
+        when (val result = services.timetableImporter.refresh()) {
+            is TimetableRefreshResult.Success -> {
+                val after = result.timetable.courses.map { it.name }.toSet()
                 val added = after - before
                 val removed = before - after
                 val message = when {
                     added.isEmpty() && removed.isEmpty() -> null
-                    added.isNotEmpty() && removed.isEmpty() -> "已更新，新增 ${added.size} 门课程"
-                    added.isEmpty() && removed.isNotEmpty() -> "已更新，移除 ${removed.size} 门课程"
-                    else -> "已更新，新增 ${added.size} 门、移除 ${removed.size} 门课程"
+                    added.isNotEmpty() && removed.isEmpty() ->
+                        addedTemplate.format(added.size)
+                    added.isEmpty() && removed.isNotEmpty() ->
+                        removedTemplate.format(removed.size)
+                    else -> addedRemovedTemplate.format(added.size, removed.size)
                 }
-                if (message != null) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-            },
-            onFailure = { message ->
-                refreshing = false
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                showImport = true
-            },
-        )
-        runner = autoRunner
-        autoRunner.start()
+                message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+            }
+            TimetableRefreshResult.SessionExpired -> startLogin()
+            is TimetableRefreshResult.Failure -> fallbackMessage = result.message
+        }
+        refreshing = false
+    }
+
+    LaunchedEffect(loginTrigger) {
+        if (loginTrigger != handledTrigger) {
+            handledTrigger = loginTrigger
+            startLogin()
+        }
     }
 
     if (timetable.isEmpty) {
         EmptyTimetablePage(
             colors = colors,
-            onImport = { showImport = true },
+            onImport = { startLogin() },
             contentBottomPadding = contentBottomPadding,
         )
     } else {
@@ -131,52 +157,32 @@ private fun TimetableHost(
                 timetable = timetable,
                 preferences = preferences,
                 colors = colors,
-                onImport = { showImport = true },
-                onRefresh = { refreshNow() },
+                onImport = { startManualFallback() },
+                onRefresh = { startRefresh() },
                 refreshing = refreshing,
                 contentBottomPadding = contentBottomPadding,
             )
         }
     }
 
-    ImportDialogHost(
-        show = showImport,
-        services = services,
-        onDismiss = { showImport = false },
-    )
-
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose {
-            runner?.cancel()
-            runner = null
+    fallbackMessage?.let { message ->
+        AppDialog(
+            show = true,
+            title = stringResource(R.string.timetable_refresh_failed),
+            summary = message,
+            onDismissRequest = { fallbackMessage = null },
+        ) {
+            AppDialogActions(
+                confirmText = stringResource(R.string.timetable_manual_import_action),
+                onConfirm = { startManualFallback() },
+                dismissText = stringResource(R.string.dialog_cancel),
+                onDismiss = { fallbackMessage = null },
+            )
         }
     }
 }
 
 @Composable
-private fun ImportDialogHost(
-    show: Boolean,
-    services: SztuServices,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val manualLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-    ) { }
-    TimetableLoginDialog(
-        show = show,
-        services = services,
-        onDismiss = onDismiss,
-        onManualLogin = {
-            onDismiss()
-            manualLauncher.launch(android.content.Intent(context, WebImportActivity::class.java))
-        },
-    )
-}
-
-
-
-@androidx.compose.runtime.Composable
 private fun EmptyTimetablePage(
     colors: com.sztu.life.ui.PageColors,
     onImport: () -> Unit,
@@ -197,8 +203,8 @@ private fun EmptyTimetablePage(
                 topBar = {
                     BlurredBar(backdrop) {
                         TopAppBar(
-                            title = "课表",
-                            largeTitle = "课表",
+                            title = stringResource(R.string.tab_timetable),
+                            largeTitle = stringResource(R.string.tab_timetable),
                             color = barColor,
                             scrollBehavior = scrollBehavior,
                         )
@@ -228,7 +234,7 @@ private fun EmptyTimetablePage(
                 ),
                 topBar = {
                     LargeFlexibleTopAppBar(
-                        title = { Text("课表") },
+                        title = { Text(stringResource(R.string.tab_timetable)) },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = colors.pageBackground,
                             scrolledContainerColor = colors.pageBackground,
@@ -252,11 +258,3 @@ private fun EmptyTimetablePage(
         }
     }
 }
-
-
-
-
-
-
-
-

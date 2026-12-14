@@ -12,7 +12,8 @@ import java.util.zip.GZIPOutputStream
 fun getBugreportFile(context: Context): File {
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH_mm")
     val current = LocalDateTime.now().format(formatter)
-    val targetFile = File(context.cacheDir, "OvOLife_bugreport_${current}.txt.gz")
+    val logDir = File(context.cacheDir, "logs").apply { mkdirs() }
+    val targetFile = File(logDir, "OvOLife_bugreport_${current}.txt.gz")
 
     val report = buildString {
         appendLine("App: ${getAppVersion(context)}")
@@ -33,7 +34,7 @@ fun getBugreportFile(context: Context): File {
         }
         appendLine()
         appendLine("Logcat:")
-        appendLine(readLogcat())
+        appendLine(LogSanitizer.sanitize(readLogcat()))
     }
 
     GZIPOutputStream(targetFile.outputStream()).use { output ->
@@ -45,7 +46,15 @@ fun getBugreportFile(context: Context): File {
 
 private fun readLogcat(): String {
     return runCatching {
-        ProcessBuilder("logcat", "-d", "-v", "time")
+        // Only this process's log lines, so other apps' credentials can never be captured.
+        ProcessBuilder(
+            "logcat",
+            "-d",
+            "-v",
+            "time",
+            "--pid",
+            android.os.Process.myPid().toString(),
+        )
             .redirectErrorStream(true)
             .start()
             .inputStream

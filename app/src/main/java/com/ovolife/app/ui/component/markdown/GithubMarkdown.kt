@@ -107,7 +107,7 @@ fun GithubMarkdown(
         )
     }
     val parser = remember(extensions) { Parser.builder().extensions(extensions).build() }
-    val renderer = remember(extensions) { HtmlRenderer.builder().extensions(extensions).build() }
+    val renderer = remember(extensions) { HtmlRenderer.builder().extensions(extensions).escapeHtml(true).build() }
     val rendered = remember(content, isMarkdown) {
         if (isMarkdown) renderer.render(parser.parse(content)) else content
     }
@@ -194,10 +194,10 @@ private fun MarkdownWebView(
                         offscreenPreRaster = true
                         javaScriptEnabled = true
                         domStorageEnabled = true
-                        mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         allowContentAccess = false
                         allowFileAccess = false
-                        cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                        cacheMode = WebSettings.LOAD_DEFAULT
                         textZoom = newTextZoom
                         setSupportZoom(false)
                         setGeolocationEnabled(false)
@@ -294,6 +294,7 @@ private fun MarkdownWebView(
                         override fun shouldOverrideUrlLoading(
                             view: WebView, request: WebResourceRequest
                         ): Boolean {
+                            if (!MarkdownUrlPolicy.isSafeExternalUrl(request.url.toString())) return true
                             try {
                                 val intent = Intent(Intent.ACTION_VIEW, request.url)
                                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -312,8 +313,7 @@ private fun MarkdownWebView(
                             view: WebView, request: WebResourceRequest
                         ): WebResourceResponse? {
                             assetLoader.shouldInterceptRequest(request.url)?.let { return it }
-                            val scheme = request.url.scheme ?: return null
-                            if (!scheme.startsWith("http")) return null
+                            if (!MarkdownUrlPolicy.isAllowedResourceUrl(request.url.toString())) return null
                             val client: OkHttpClient = templateApp.okhttpClient
                             val call = client.newCall(
                                 Request.Builder()
