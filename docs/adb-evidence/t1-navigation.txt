@@ -1,0 +1,34 @@
+=== 2026-12-14T23:12:26.1288632+08:00 serial=emulator-5554 api=37
+Performing Streamed Install
+Success
+Success
+LaunchState: COLD
+Activity: com.ovolife/.app.ui.MainActivity
+TotalTime: 2429
+WaitTime: 2437
+Complete
+
+    topResumedActivity=ActivityRecord{53437622 u0 com.ovolife/.app.ui.MainActivity t910}
+
+
+    topResumedActivity=ActivityRecord{53437622 u0 com.ovolife/.app.ui.MainActivity t910}
+
+主题设置 => [174,669][350,733]
+在课表中显示周六、周日 => [174,965][570,1017]
+定期检查课表变化 => [174,1165][462,1217]
+上课前发送本地通知 => [174,1365][498,1417]
+用于导入学期课表 => [174,1565][462,1617]
+校园卡 => [174,1701][306,1765]
+未设置（按课表推算） => [174,1965][534,2017]
+清除课表 => [174,2101][229,2165]
+删除课表、已保存的教务登录和提醒 => [174,2165][229,2217]
+设置 => [68,263][236,384]
+课表 => [312,2171][368,2211]
+校园卡 => [498,2171][582,2211]
+设置 => [712,2171][768,2211]
+
+    topResumedActivity=ActivityRecord{210337410 u0 com.ovolife/com.sztu.life.login.WebLoginActivity t910}
+
+
+    topResumedActivity=ActivityRecord{53437622 u0 com.ovolife/.app.ui.MainActivity t910}
+

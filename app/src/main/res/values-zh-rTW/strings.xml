@@ -1,25 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="home_sample_notification">這是一則範例通知</string>
-    <string name="home_device_model">裝置型號</string>
-    <string name="home_android_version">Android 版本</string>
-    <string name="home_learn_more_title">了解 %1$s</string>
-    <string name="home_learn_more_summary">點擊查看專案與使用文件</string>
     <string name="about_source_link">在%1$s 上檢視原始碼</string>
-    <string name="permission_section">權限</string>
-    <string name="permission_ready">核心權限已就緒，可正常使用相關功能。</string>
-    <string name="permission_missing">請先授予缺少的權限。</string>
-    <string name="permission_storage">儲存空間存取</string>
-    <string name="permission_notification">通知</string>
-    <string name="permission_microphone">麥克風</string>
-    <string name="permission_battery">電池最佳化白名單</string>
-    <string name="permission_overlay">顯示於其他應用程式上層</string>
-    <string name="permission_granted">已授權</string>
-    <string name="permission_required">必要</string>
-    <string name="permission_optional">選用</string>
-    <string name="permission_grant_action">前往授權</string>
-    <string name="permission_status_ready_title">授權已完成</string>
-    <string name="permission_status_missing_title">尚未完成授權</string>
     <string name="home">首頁</string>
     <string name="settings">設定</string>
     <string name="about">關於</string>

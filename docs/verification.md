@@ -81,3 +81,18 @@
 - 最终 APK 冒烟：安装/清数据/冷启动成功（final-install-smoke.txt）；清数据后点击“登录并导入”启动可见 `WebLoginActivity`（final-visible-login-smoke.txt / final-visible-login.png）；无 AndroidRuntime 崩溃记录。
 - 最终清单统计：**87 项：84 verified / 3 blocked / 0 open / 0 in_progress**（P1 27/27 verified；P2 39 verified + 3 blocked；P3 10/10 verified；O 8/8 verified）。
 - 根目录临时 `docs/adb-evidence`（emulator 日志）已在停止模拟器后清理；项目证据全部位于 `OvOLife/docs/adb-evidence/`。
+
+## Round 2（T1–T8）基线（2026-12-14）
+- 环境变量预检：JWXT_USER、JWXT_PASS、CAMPUS_USER、CAMPUS_PASS 均存在且非空（未记录/未打印任何值，未写入仓库文档）。
+- 设备：emulator-5554，API 37，x86_64。
+- 基线提交：`c70da14`。
+- 命令：`gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:connectedDebugAndroidTest --offline --console=plain`
+- 结果：BUILD SUCCESSFUL（round2-baseline.log）；单测 94 tests / 0 failures；connected 43 tests / 0 failures；lint/assembleDebug 通过。
+- 结论：本轮基线为绿；后续任务如出现新失败必须修复后才能进入下一任务。
+
+### T1 删除 Home / Permission（完成）
+- 删除：`ui/screen/home/*`、`ui/screen/permission/*`、`HomeViewModel`、`permission/PermissionManager|PermissionState`、`Network.kt`、对应 4 个 Home/Permission UI/状态测试；`Route.Home/Settings/Permissions` 移除；`TemplateConfigurationTest` 删除权限冲突/权限示例断言，保留图标与本地化测试。
+- 保留/迁移：`getAppVersion` 移至 `ui/util/AppVersion.kt`（LogEvent 仍可用）；电池优化 intent 暂由 `BatteryOptimization` 提供（T2 扩展状态与入口）。
+- 回归：`NavigatorTest` 更新为 Main/About/ColorPalette；`PublishedTranslationsTest` 共享键列表移除已删除 `home_learn_more_url`。
+- 门禁：`t1-gates.log`，BUILD SUCCESSFUL；单测 89 tests / 0 failures；connected 24 tests / 0 failures（测试数下降是 T1 明确删除 Home/Permission 死测试导致，无新增失败）；lint/assembleDebug 通过。
+- ADB：安装 debug APK、清数据启动 MainActivity；三页 tab 可切换；设置点击校园卡入口启动 WebLoginActivity 并返回，无 AndroidRuntime 崩溃（t1-navigation.txt/t1-initial.xml/t1-settings.xml/t1-login.xml）。

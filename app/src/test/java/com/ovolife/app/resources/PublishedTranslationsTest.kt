@@ -37,7 +37,7 @@ class PublishedTranslationsTest(private val locale: String) {
         val allDefaults = readStrings("values", includeNonTranslatable = true)
         assertEquals(
             "UI copy must remain translatable",
-            setOf("app_name", "home_learn_more_url"),
+            setOf("app_name"),
             allDefaults.keys - defaults.keys,
         )
     }

@@ -132,9 +132,6 @@ fun SettingPagerMaterial(
             )
 
             val context = androidx.compose.ui.platform.LocalContext.current
-            val permissionManager = androidx.compose.runtime.remember {
-                com.ovolife.app.permission.PermissionManager(context)
-            }
             SegmentedColumn(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 content = listOf(
@@ -161,7 +158,7 @@ fun SettingPagerMaterial(
                         SegmentedListItem(
                             onClick = {
                                 runCatching {
-                                    context.startActivity(permissionManager.ignoreBatteryOptimizationIntent())
+                                    context.startActivity(com.ovolife.app.ui.util.BatteryOptimization.requestIntent(context))
                                 }.onFailure {
                                     runCatching {
                                         context.startActivity(

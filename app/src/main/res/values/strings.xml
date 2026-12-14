@@ -1,27 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name" translatable="false">OvOLife</string>
-    <string name="home_sample_notification">This is a sample notification</string>
-    <string name="home_device_model">Device model</string>
-    <string name="home_android_version">Android version</string>
-    <string name="home_learn_more_title">Learn about %1$s</string>
-    <string name="home_learn_more_summary">Tap to view the project and documentation</string>
-    <string name="home_learn_more_url" translatable="false">https://github.com/TigGrak/OvOLife</string>
     <string name="about_source_link">View source on %1$s</string>
-    <string name="permission_section">Permissions</string>
-    <string name="permission_ready">Core permissions are ready.</string>
-    <string name="permission_missing">Grant missing permissions first.</string>
-    <string name="permission_storage">Storage Access</string>
-    <string name="permission_notification">Notifications</string>
-    <string name="permission_microphone">Microphone</string>
-    <string name="permission_battery">Battery Whitelist</string>
-    <string name="permission_overlay">Overlay</string>
-    <string name="permission_granted">Granted</string>
-    <string name="permission_required">Required</string>
-    <string name="permission_optional">Optional</string>
-    <string name="permission_grant_action">Grant</string>
-    <string name="permission_status_ready_title">Permissions Ready</string>
-    <string name="permission_status_missing_title">Permissions Required</string>
     <string name="home">Home</string>
     <string name="confirm">Confirm</string>
     <string name="search">Search</string>

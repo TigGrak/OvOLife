@@ -166,9 +166,6 @@ fun SettingPagerMiuix(
                             .fillMaxWidth(),
                     ) {
                         val miuixContext = androidx.compose.ui.platform.LocalContext.current
-                        val permissionManager = androidx.compose.runtime.remember {
-                            com.ovolife.app.permission.PermissionManager(miuixContext)
-                        }
                         ArrowPreference(
                             title = stringResource(R.string.settings_background_autostart),
                             summary = stringResource(R.string.settings_background_autostart_summary),
@@ -204,7 +201,7 @@ fun SettingPagerMiuix(
                             },
                             onClick = {
                                 runCatching {
-                                    miuixContext.startActivity(permissionManager.ignoreBatteryOptimizationIntent())
+                                    miuixContext.startActivity(com.ovolife.app.ui.util.BatteryOptimization.requestIntent(miuixContext))
                                 }.onFailure {
                                     runCatching {
                                         miuixContext.startActivity(

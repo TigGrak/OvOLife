@@ -9,7 +9,7 @@ import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 class NavigatorTest {
     @Test
     fun routesSurviveSerializationForSavedBackStack() {
-        val routes: List<Route> = listOf(Route.Main, Route.Home, Route.Settings, Route.About, Route.ColorPalette, Route.Permissions)
+        val routes: List<Route> = listOf(Route.Main, Route.About, Route.ColorPalette)
         assertEquals(routes, Json.decodeFromString<List<Route>>(Json.encodeToString(routes)))
     }
 
@@ -18,8 +18,8 @@ class NavigatorTest {
         val navigator = Navigator(navBackStackOf(Route.Main, Route.About, Route.ColorPalette))
         navigator.replace(Route.About)
         assertEquals(listOf(Route.Main, Route.About), navigator.backStack.toList())
-        navigator.replace(Route.Permissions)
-        assertEquals(listOf(Route.Main, Route.Permissions), navigator.backStack.toList())
+        navigator.replace(Route.ColorPalette)
+        assertEquals(listOf(Route.Main, Route.ColorPalette), navigator.backStack.toList())
     }
 
     @Test
@@ -48,8 +48,8 @@ class NavigatorTest {
 
     @Test
     fun popUntilMissingDestinationKeepsRoot() {
-        val navigator = Navigator(navBackStackOf(Route.Main, Route.Permissions))
-        navigator.popUntil { it == Route.Settings }
+        val navigator = Navigator(navBackStackOf(Route.Main, Route.ColorPalette))
+        navigator.popUntil { it == Route.About }
         assertEquals(listOf(Route.Main), navigator.backStack.toList())
     }
 }

@@ -3,7 +3,7 @@ package com.ovolife.app.ui.util
 import android.content.Context
 import android.os.Build
 import android.system.Os
-import com.ovolife.app.ui.screen.home.getAppVersion
+import com.ovolife.app.ui.util.getAppVersion
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter

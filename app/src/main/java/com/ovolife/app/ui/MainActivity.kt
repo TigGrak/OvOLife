@@ -95,9 +95,6 @@ import com.ovolife.app.ui.screen.colorpalette.ColorPaletteScreen
 import com.ovolife.app.ui.screen.settings.SettingPager
 import com.sztu.life.campuscard.CampusCardPager
 import com.sztu.life.timetable.ui.TimetablePager
-import com.ovolife.app.ui.screen.home.HomePager
-import com.ovolife.app.ui.screen.permission.PermissionScreen
-import com.ovolife.app.ui.screen.settings.SettingPager
 import com.ovolife.app.ui.theme.TemplateTheme
 import com.ovolife.app.ui.theme.LocalColorMode
 import com.ovolife.app.ui.theme.LocalEnableBlur
@@ -229,9 +226,6 @@ class MainActivity : ComponentActivity() {
                             entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen() }
-                            entry<Route.Permissions>(swipeDismiss = swipeDismiss) { PermissionScreen() }
-                            entry<Route.Home>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
-                            entry<Route.Settings>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
                         }
                     }
 

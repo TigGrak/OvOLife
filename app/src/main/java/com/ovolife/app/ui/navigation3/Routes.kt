@@ -17,22 +17,10 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
-    data object Home : Route
-
-    @Parcelize
-    @Serializable
-    data object Settings : Route
-
-    @Parcelize
-    @Serializable
     data object About : Route
 
     @Parcelize
     @Serializable
     data object ColorPalette : Route
-
-    @Parcelize
-    @Serializable
-    data object Permissions : Route
 }
 
