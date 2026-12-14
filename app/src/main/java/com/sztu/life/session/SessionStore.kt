@@ -35,18 +35,39 @@ interface SessionPersistence {
 object CookieCodec {
     fun parseHeader(header: String?): LinkedHashMap<String, String> {
         val result = LinkedHashMap<String, String>()
+        parsePairs(header).forEach { (name, value) -> result[name] = value }
+        return result
+    }
+
+    /** Preserve duplicate names (the school portal sets more than one JSESSIONID path). */
+    fun parsePairs(header: String?): List<Pair<String, String>> {
+        val result = mutableListOf<Pair<String, String>>()
         header.orEmpty().split(';').forEach { part ->
             val trimmed = part.trim()
             val index = trimmed.indexOf('=')
             if (index <= 0) return@forEach
             val name = trimmed.substring(0, index).trim()
-            if (name.isNotEmpty()) result[name] = trimmed.substring(index + 1).trim()
+            if (name.isNotEmpty()) result.add(name to trimmed.substring(index + 1).trim())
         }
         return result
     }
 
     fun encodeHeader(cookies: List<Pair<String, String>>): String =
         cookies.joinToString("; ") { (name, value) -> "$name=$value" }
+
+    /** Scoped format: one `path|header` group per line, e.g. `/boss/|SESSION=...; token=...`. */
+    fun encodeScopes(scopes: List<Pair<String, String>>): String =
+        scopes.filter { it.second.isNotBlank() }
+            .joinToString("\n") { (path, header) -> "$path|$header" }
+
+    fun parseScopes(encoded: String): List<Pair<String, String>> =
+        encoded.lines().mapNotNull { line ->
+            val index = line.indexOf('|')
+            if (index <= 0) return@mapNotNull null
+            val path = line.substring(0, index).trim().ifBlank { "/" }
+            val header = line.substring(index + 1).trim()
+            if (header.isBlank()) null else path to header
+        }
 }
 
 /** AES-GCM encrypted SharedPreferences storage for session cookies. */

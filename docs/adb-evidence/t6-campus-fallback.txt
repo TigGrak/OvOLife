@@ -1,0 +1,4 @@
+=== 2026-12-14T23:55:38.9736722+08:00 serial=emulator-5554 api=37
+{"value":{"path":"/user/showQRcode","qrChildren":1,"qrCanvas":false,"qrImg":true,"autoRefresh60":true},"exception":false}
+topResumedActivity=ActivityRecord{194754691 u0 com.ovolife/com.sztu.life.login.WebLoginActivity t1009}
+QR pixels/values intentionally omitted; screenshot deleted.

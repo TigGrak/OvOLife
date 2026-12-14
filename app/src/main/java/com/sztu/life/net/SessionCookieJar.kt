@@ -19,14 +19,17 @@ class SessionCookieJar(
 
     private val baseUrl: HttpUrl = kind.baseUrl.toHttpUrl()
     private var loaded = false
-    private val cookies = mutableListOf<Cookie>()
+    private var scopedFormat = false
+    private val cookies = mutableListOf<ScopedCookie>()
+
+    private data class ScopedCookie(val scopePath: String, val cookie: Cookie)
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
         if (url.host != baseUrl.host) return emptyList()
         ensureLoaded()
         val now = System.currentTimeMillis()
-        cookies.removeAll { it.expiresAt <= now }
-        return cookies.toList()
+        cookies.removeAll { it.cookie.expiresAt <= now }
+        return cookies.filter { scopeMatches(it.scopePath, url.encodedPath) }.map { it.cookie }
     }
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
@@ -34,8 +37,10 @@ class SessionCookieJar(
         ensureLoaded()
         val now = System.currentTimeMillis()
         cookies.forEach { incoming ->
-            this.cookies.removeAll { it.name == incoming.name && it.path == incoming.path }
-            if (incoming.expiresAt > now) this.cookies.add(incoming)
+            this.cookies.removeAll {
+                it.cookie.name == incoming.name && it.cookie.path == incoming.path
+            }
+            if (incoming.expiresAt > now) this.cookies.add(ScopedCookie(incoming.path, incoming))
         }
         persist()
     }
@@ -50,15 +55,57 @@ class SessionCookieJar(
         if (loaded) return
         loaded = true
         val header = persistence.load(kind) ?: return
-        CookieCodec.parseHeader(header).forEach { (name, value) ->
-            Cookie.parse(baseUrl, "$name=$value")?.let { cookies.add(it) }
+        val scopes = CookieCodec.parseScopes(header)
+        if (scopes.isEmpty()) {
+            CookieCodec.parsePairs(header).forEach { (name, value) ->
+                val cookie = Cookie.Builder()
+                    .name(name)
+                    .value(value)
+                    .domain(baseUrl.host)
+                    .path("/")
+                    .build()
+                cookies.add(ScopedCookie("/", cookie))
+            }
+            return
+        }
+        scopedFormat = true
+        val seen = mutableSetOf<Pair<String, String>>()
+        scopes.sortedBy { it.first.length }.forEach { (scopePath, scopeHeader) ->
+            CookieCodec.parsePairs(scopeHeader).forEach { (name, value) ->
+                if (!seen.add(name to value)) return@forEach
+                val cookie = Cookie.Builder()
+                    .name(name)
+                    .value(value)
+                    .domain(baseUrl.host)
+                    .path(scopePath)
+                    .build()
+                cookies.add(ScopedCookie(scopePath, cookie))
+            }
         }
     }
 
     private fun persist() {
+        if (!scopedFormat) {
+            persistence.save(kind, CookieCodec.encodeHeader(cookies.map { it.cookie.name to it.cookie.value }))
+            return
+        }
+        val grouped = LinkedHashMap<String, MutableList<Pair<String, String>>>()
+        cookies.sortedBy { it.scopePath.length }.forEach { scoped ->
+            grouped.getOrPut(scoped.scopePath) { mutableListOf() }
+                .add(scoped.cookie.name to scoped.cookie.value)
+        }
         persistence.save(
             kind,
-            CookieCodec.encodeHeader(cookies.map { it.name to it.value }),
+            CookieCodec.encodeScopes(
+                grouped.map { (path, pairs) -> path to CookieCodec.encodeHeader(pairs) },
+            ),
         )
+    }
+
+    private fun scopeMatches(scopePath: String, requestPath: String): Boolean {
+        if (scopePath == "/") return true
+        if (requestPath == scopePath) return true
+        val prefix = if (scopePath.endsWith("/")) scopePath else "$scopePath/"
+        return requestPath.startsWith(prefix)
     }
 }

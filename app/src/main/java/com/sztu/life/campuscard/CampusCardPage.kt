@@ -227,8 +227,14 @@ private fun CampusCardBody(
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) controller.refresh()
     }
+    val webLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { }
     fun openLogin() {
         loginLauncher.launch(WebLoginActivity.intent(context, WebLoginActivity.SERVICE_CAMPUS))
+    }
+    fun openWeb() {
+        webLauncher.launch(WebLoginActivity.campusViewIntent(context))
     }
     LaunchedEffect(loginTrigger) {
         if (loginTrigger != handledTrigger) {
@@ -293,6 +299,8 @@ private fun CampusCardBody(
                 message = state.message,
                 colors = colors,
                 onRetry = { openLogin() },
+                onOpenWeb = { openWeb() },
+                onLogout = { showLogoutConfirm = true },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -443,6 +451,8 @@ private fun FailedCard(
     message: String,
     colors: PageColors,
     onRetry: () -> Unit,
+    onOpenWeb: () -> Unit,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -454,6 +464,17 @@ private fun FailedCard(
             Spacer(Modifier.height(6.dp))
             Text(message, fontSize = 13.sp, color = colors.error, textAlign = TextAlign.Center)
             Spacer(Modifier.height(10.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onOpenWeb) {
+                    Text(stringResource(R.string.campus_open_web_action), color = colors.primary)
+                }
+                TextButton(onClick = onLogout) {
+                    Text(stringResource(R.string.campus_logout_confirm), color = colors.primary)
+                }
+            }
             TextButton(onClick = onRetry) { Text(stringResource(R.string.campus_relogin_action), color = colors.primary) }
         }
     }
@@ -658,7 +679,6 @@ private fun CampusTopActions(
 internal fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(initialValue = null, base64) {
     value = withContext(Dispatchers.Default) { decodeBase64(base64) }
 }
-
 
 
 

@@ -96,6 +96,10 @@ class WebImportActivity : ComponentActivity() {
                                 ): Boolean {
                                     val target = request?.url?.toString().orEmpty()
                                     if (target.startsWith("about:")) return false
+                                    SztuUrls.upgradeToHttps(target)?.let { upgraded ->
+                                        view?.loadUrl(upgraded)
+                                        return true
+                                    }
                                     if (SztuUrls.isAllowedLoginUrl(target)) return false
                                     Toast.makeText(
                                         this@WebImportActivity,

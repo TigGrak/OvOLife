@@ -33,6 +33,36 @@ class SessionCookieJarTest {
     }
 
     @Test
+    fun duplicateCookieNamesArePreservedForPathsOnTheSchoolPortal() {
+        val persistence = FakePersistence()
+        persistence.values[SessionKind.TIMETABLE] = "JSESSIONID=first; JSESSIONID=second; SERVERID=1"
+        val jar = SessionCookieJar(persistence, SessionKind.TIMETABLE)
+        val sent = jar.loadForRequest("https://jwxt.sztu.edu.cn/jsxsd/xskb/xskb_list.do".toHttpUrl())
+        assertEquals(listOf("first", "second", "1"), sent.map { it.value })
+        assertEquals(2, sent.count { it.name == "JSESSIONID" })
+    }
+
+    @Test
+    fun scopedCampusCookiesRespectPathAndDeduplicateSharedToken() {
+        val persistence = FakePersistence()
+        persistence.values[SessionKind.CAMPUS_CARD] = CookieCodec.encodeScopes(
+            listOf(
+                "/" to "token=abc",
+                "/sso/" to "JSESSIONID=sso; token=abc",
+                "/boss/" to "SESSION=boss; token=abc",
+                "/user/showQRcode" to "JSESSIONID=qr; token=abc",
+            ),
+        )
+        val jar = SessionCookieJar(persistence, SessionKind.CAMPUS_CARD)
+        val qr = jar.loadForRequest("https://sjdxykt.sztu.edu.cn/user/showQRcode".toHttpUrl())
+        assertEquals(listOf("abc", "qr"), qr.map { it.value })
+        assertEquals(1, qr.count { it.name == "token" })
+        val boss = jar.loadForRequest("https://sjdxykt.sztu.edu.cn/boss/file".toHttpUrl())
+        assertEquals(listOf("abc", "boss"), boss.map { it.value })
+        assertTrue(boss.none { it.name == "JSESSIONID" })
+    }
+
+    @Test
     fun jarPersistsAndScopesCookiesPerServiceHost() {
         val persistence = FakePersistence()
         val jwxtUrl = "https://jwxt.sztu.edu.cn".toHttpUrl()
@@ -59,5 +89,12 @@ class SessionCookieJarTest {
         assertFalse(SztuUrls.isAllowedLoginUrl("https://evil-sztu.edu.cn/"))
         assertFalse(SztuUrls.isAllowedLoginUrl("https://jwxt.sztu.edu.cn.evil.com/"))
         assertFalse(SztuUrls.isAllowedLoginUrl("javascript:alert(1)"))
+        assertEquals(
+            "https://jwxt.sztu.edu.cn/Logon.do?method=logout",
+            SztuUrls.upgradeToHttps("http://jwxt.sztu.edu.cn/Logon.do?method=logout"),
+        )
+        assertTrue(SztuUrls.upgradeToHttps("https://jwxt.sztu.edu.cn/Logon.do") == null)
+        assertTrue(SztuUrls.upgradeToHttps("http://jwxt.sztu.edu.cn.evil.com/Logon.do") == null)
+        assertTrue(SztuUrls.upgradeToHttps("http://evil.com/") == null)
     }
 }

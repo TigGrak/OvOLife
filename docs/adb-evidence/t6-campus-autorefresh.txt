@@ -1,0 +1,3 @@
+=== QR page DOM check after 65 seconds (values omitted except hashes)
+initial: /user/showQRcode hasImg=true rate=60 hash=21813224f76c38f2517a5b25fc4a8afe9b6c45962947004aea6e263486b0870e
+after65: {"value":{"path":"/user/showQRcode","hasImg":true,"hash":"5ed37e853c24ffc67db9b554b3562b0e18224903d757f9340c22603058ffd071","rate":"60"},"exception":false}

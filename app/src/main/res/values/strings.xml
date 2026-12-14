@@ -242,7 +242,9 @@
     <string name="settings_exact_alarm_title">Exact alarm permission</string>
     <string name="settings_exact_alarm_granted">Granted; class reminders can run on time</string>
     <string name="settings_exact_alarm_denied">Not granted; reminders may be delayed. Tap to allow.</string>
+    <string name="campus_open_web_action">Open in web page</string>
 </resources>
+
 
 
 

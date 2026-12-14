@@ -22,6 +22,27 @@ object SztuUrls {
         return parsed.scheme.equals("https", ignoreCase = true) && isSchoolHost(parsed.host)
     }
 
+    /**
+     * The school portal redirects some HTTPS entry points to plain HTTP (for example
+     * `/` -> `http://jwxt.sztu.edu.cn/Logon.do`). Upgrade same-host school HTTP navigations
+     * instead of following them insecurely; the HTTPS equivalent is served by the portal.
+     */
+    fun upgradeToHttps(url: String): String? {
+        val parsed = runCatching { URI(url) }.getOrNull() ?: return null
+        if (!parsed.scheme.equals("http", ignoreCase = true) || !isSchoolHost(parsed.host)) return null
+        return runCatching {
+            URI(
+                "https",
+                parsed.userInfo,
+                parsed.host,
+                if (parsed.port == 80) -1 else parsed.port,
+                parsed.path,
+                parsed.query,
+                parsed.fragment,
+            ).toString()
+        }.getOrNull()
+    }
+
     fun isJwxtReadyUrl(url: String): Boolean =
         url.contains("xsMain", ignoreCase = true) || url.contains("xskb_list.do", ignoreCase = true)
 

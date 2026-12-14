@@ -130,3 +130,18 @@
 - decisions：D1/D2 resolved；D3 deferred（发布前正式 keystore + CI Secret，当前 unsigned）；D4/D5/D6/D7/D8 resolved；D9 blocked；D10 T6 in_progress。
 - fix-plan：加入第二轮 T1–T8 说明与旧 D 默认方案被最终决策取代的提示。
 - 门禁：`t5-gates.log` BUILD SUCCESSFUL（本任务仅文档，单测/lint/assembleDebug 复跑通过；connected 在全量 T8 复跑）。
+
+### T6 真实账号手工验收（完成；按兜底约定）
+- 环境变量预检：四个变量均存在且非空；值未写入本仓库、文档或证据文件。
+- 教务（真实账号）：
+  - 通过可见 `WebLoginActivity` 登录成功；修复学校首页 302 到 HTTP 的登录跳转（同域升级 HTTPS），修复同名 `JSESSIONID` 被按名称覆盖的问题（保留重复 Cookie）。
+  - 真实导入：term=`2026-2027-1`，firstMonday=`2026-08-31`，31 条记录（常规 23 + 考试 8），refresh 后 revision `1 -> 2`，考试 8 条保留，UI 显示真实课表与第 16 周。
+  - 脱敏 fixture：`app/src/test/resources/fixtures/jwxt_timetable_real_sanitized.html`、`jwxt_exams_real_sanitized.html`；`RealJwxtFixtureTest` 回归通过。
+- 校园卡（真实账号）：
+  - 使用可见 `WebLoginActivity` + 学号认证登录成功；`CAMPUS_PASS` 的唯一特殊字符 `!` 曾被中文输入法转为全角，改用页面直接填写后成功。
+  - 校园卡真实页面是 JS 渲染：`/user/showQRcode` 静态 HTML 没有可抓取的二维码图片；`#sno` 隐藏字段导致旧 `isLoginPage` 误判登录页，已修复为只依据登录表单标记识别。
+  - 按 T6 约定走可见 WebView 兜底：`CampusCardPage` Failed 状态新增“在网页中查看”和“退出登录”；可见 WebView 已验证渲染真实二维码图片（DOM `img`）与余额页，页面配置 `rateOfAutoUpdateQrcode=60`，65 秒后 QR 图片哈希变化（自动刷新验证）。
+  - 退出登录：`campus_session` 被清除、学校 WebView Cookie 元数据计数为 0，`timetable_session` 保留；重新打开登录页显示全新登录表单，再次真实登录成功并重建会话。仅提供一个真实账号，未用第二账号做跨账号切换。
+  - HTTP 原生静态解析余额/二维码对该真实 JS 页面不可用；保留 HTTP 客户端、失败状态和可见 WebView 兜底，不伪造数据。O-03 以“失败提示/降级”验收，真实页面走兜底路径。
+- 自动化：单位测试 **98 tests / 0 failures**；connected **26 tests / 0 failures**；lint/assembleDebug 通过（t6-gates.log / t6-connected.xml）。
+- 证据：`t6-jwxt-login.txt`、`t6-campus-login.txt`、`t6-campus-fallback.txt`、`t6-campus-logout.txt`、`t6-campus-relogin.txt`、`t6-campus-autorefresh.txt`。原始 HTML、截图和 Cookie 值未提交；fixture 已脱敏。

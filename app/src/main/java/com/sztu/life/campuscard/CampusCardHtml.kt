@@ -19,10 +19,10 @@ object CampusCardHtml {
         val url = finalUrl.orEmpty().lowercase(Locale.ROOT)
         if (url.contains("/login") || url.contains("logon")) return true
         val lower = html.lowercase(Locale.ROOT)
+        // The logged-in QR page also contains a hidden #sno field for the account number, so
+        // only form-specific markers may be treated as a login page.
         return lower.contains("id=\"loginform\"") ||
             lower.contains("id='loginform'") ||
-            lower.contains("id=\"sno\"") ||
-            lower.contains("id=\"pwd\"") ||
             lower.contains("id=\"loginbtn\"") ||
             lower.contains("captchacodeimg")
     }

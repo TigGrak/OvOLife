@@ -1,0 +1,1046 @@
+<html lang="en"><head>
+    <meta http-equiv="x-dns-prefetch-control" content="on">
+    <link rel="dns-prefetch" href="/user">
+    <link rel="stylesheet" type="text/css" href="/user/static/css/bootstrap/bootstrap.css">
+    <link rel="stylesheet" type="text/css" href="/user/static/css/mui/mui.min.css">
+    <link href="/user/common/css/style.css" rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="/user/common/css/common.css?time=202403271636">
+    <script src="/user/static/js/jquery/jquery-3.7.1.min.js"></script>
+    <script src="/user/static/js/mui/mui.min.js"></script>
+    <script src="/user/common/js/common.js?time=20260805"></script>
+    <script type="text/javascript">
+        window.CURRENT_LANG = 'zh_CN';
+        window.appendCurrentLanguage = function (url) {
+            if (!url || !window.CURRENT_LANG) {
+                return url;
+            }
+            var hashIndex = url.indexOf('#');
+            var hash = hashIndex >= 0 ? url.substring(hashIndex) : '';
+            var baseUrl = hashIndex >= 0 ? url.substring(0, hashIndex) : url;
+            var language = encodeURIComponent(window.CURRENT_LANG);
+            if (/([?&])lang=[^&]*/i.test(baseUrl)) {
+                return baseUrl.replace(/([?&])lang=[^&]*/i, '$1lang=' + language) + hash;
+            }
+            return baseUrl + (baseUrl.indexOf('?') >= 0 ? '&' : '?') + 'lang=' + language + hash;
+        };
+        window.I18N = window.I18N || {};
+        window.I18N.commonPrompt = '提示';
+        window.I18N.noPayWay = '无可用支付方式，请联系管理员处理';
+        window.I18N.confirm = '确定';
+        window.I18N.cancel = '取消';
+        window.I18N.networkBusy = '网络正忙，请稍后重试';
+        window.I18N.requestFailed = '请求失败';
+    </script>
+</head>
+<body class="mui-android mui-android-10" style="--themeColor: #2D98F5; --themeColor10: #2D98F510; --themeColor80: #2D98F580;">
+
+
+
+<script type="text/javascript">
+    var sno = 'null';
+    var token = '';
+    var themeColor = '#2D98F5' || '#2D98F5';
+    console.log("获取到的主题色："+'#2D98F5')
+    // 主题色
+    document.body.style.setProperty('--themeColor', themeColor)
+    document.body.style.setProperty('--themeColor10', themeColor+10)
+    document.body.style.setProperty('--themeColor80', themeColor+80)
+    var tenantId = getQueryString("tenantId");
+
+    // 个性化配置
+    var personalizedConfigObj = {}
+    var  personalizedConfigStr = '{"qrCodeAuthTips":"","reportSealUrl":"","powerFeeConfig":"","showRmbSymbol":"0","showSelfRechargeChar":"0","platformFlagImgShow":"1","routineLoginPageRemark":"","showPayeeCertNo":"","powerNoLoginRoom":"0","tempCardStuTypeNames":"","loginPageButtonBgColor":"","closeAuthentication":"0","refundFeeMonthConfig":"","bankCardNameLabel":"卡号","powerFeeRate":"","showProductName":"","tempCardStuTypeStr":"","qrCodeSignerTips":"","supportUpdateName":"","showSwitchUserBtn":"0","selectBeginTime":"","qrcodeWidth":"250","showQrcodeLogo":"1","terminalQRCodeShowItemName":"","showManagementFee":"1","selfRechargeRefund":"","showReplaceRechargeChar":"1","showPayeePhone":"","showPayRecordChar":"0","routineLoginPageTitle":"","showDeptFullPath":"1","loginRemarkFontColor":"","accountShowCertType":[],"qrcodeLogoUrl":"","openFaceUnlock":"0","showBankBranchName":"","facePrivacyAgreementEnable":"0","powerSelfRefund":"","selectEndTime":"","unableRechargeTime":""}'
+
+    if(personalizedConfigStr != ''){
+        personalizedConfigObj = JSON.parse(personalizedConfigStr)
+    }
+    var personalizedSetClass = new PersonalizedSet(personalizedConfigObj); // 实例化 PersonalizedSet 类
+
+    $(function () {
+
+        if (sno == "" || sno == null || sno == "null" || sno == undefined) {
+            getUserSno();
+        }
+        //截取地址栏参数 判断租户id不为null存储到cookie
+        // if (tenantId != null) {
+        //     setCookiePath("tenantId", tenantId, 0, '/');
+        // }
+        switchIdentity();
+        if('' == "BTM"){
+            var url = window.location.href;
+            window.parent.postMessage({type: "changeUrl", url: url}, '*');
+
+            // 自助设备环境输入框默认调起虚拟键盘
+            var kbNum = 0;
+            $("input").unbind("focus").focus(function(){
+                var kId = "kb"+ kbNum;
+                kbNum ++;
+                $(this).attr("data-keyboard-id",kId);
+                window.parent.postMessage({type: "keyboard", action: "show", keyboardType: $(this).attr("data-keyboardType") || "normal", target: kId, value: this.value}, '*');
+            })
+        }
+        //
+        const browser = navigator.userAgent.toLowerCase();
+
+        if ('' == "ABC_APP" || navigator.userAgent.indexOf('DingTalk')>-1  || browser.match(/Alipay/i) == "alipay" || navigator.userAgent.match(/MicroMessenger/i) == "micromessenger") {
+            $(".mui-content").css("padding-top", "0");
+            $("#back").hide();
+        }
+
+        window.parent.postMessage({type: "isLogin", sno: sno ,token:token}, '*');
+        //子页面消息传递监听
+        window.addEventListener('message', function (e) {
+            var data = e.data;
+            // console.log("子页面收到监听消息");
+            // console.log(data);
+            if (data.cmd == "logout") {
+                autoLogout();
+            }
+            if (data.type == "keyboard") {
+                if (data.action == "change"){
+                    $("[data-keyboard-id = " + data.target + "]").val(data.value).trigger("input").trigger("keyup").trigger("keydown");
+                }else if (data.action == "hide"){
+                    $("[data-keyboard-id = " + data.target + "]").trigger("change").trigger("blur");
+                }
+            }
+        }, false);
+    })
+
+    function switchIdentity() {
+        if('' != "" && '' != "null"){
+            var hintMessage =  '';
+            mui.alert(hintMessage, window.I18N.commonPrompt || "提示")
+        }
+    }
+
+
+    // 是否为企业微信
+    function isWxworkOrMiniWxwork(){
+        var ua= window.navigator.userAgent.toLowerCase();
+        if((ua.match(/wxwork/i) == 'wxwork') || isMiniWxwork()){
+            return true;
+        }
+        return false;
+    }
+
+    function isMiniWxwork(){
+        return '' == "wxwork"
+    }
+
+    // 是否为微信小程序
+    function isWxminiprogram() {
+        if ('' == "wxminiprogram" || isMiniWxwork()) {
+            return true;
+        }
+        return false;
+    }
+
+    // 获取客户端浏览器信息
+    function getUserAgent() {
+        if('' == "wxminiprogram") {
+            return "MINA"
+        } else if (isMiniWxwork()) {
+            return "MINA_WXWORK"
+        } else {
+            return navigator.userAgent;
+        }
+    }
+
+    function goBack() {
+        if ('' == "BTM") {
+            window.parent.postMessage({ type: "showContainer", showContainer: true }, '*');
+        } else {
+            window.history.go(-1);
+        }
+    };
+
+    // 退出登录
+    function autoLogout() {
+        $.post("/user/user/account/logout", {},
+            function (result) {
+                if (result.ret) {
+                    window.parent.postMessage("logout", '*');
+                    // var url = window.location.href;
+                    // url = url.replace(url.substring(url.indexOf("token"), url.length), "");
+                    // window.location.href = url;
+                }
+            }, 'json');
+    }
+
+    //获取登录用户sno
+    function getUserSno() {
+        $.ajaxSettings.async = false;
+        $.post("/user/user/account/getUserSno", {
+                "from": '',
+                "token": ''
+            },
+            function (result) {
+                if (result.ret) {
+                    sno = result.obj;
+                }else{
+                    sno = "989898"
+                }
+            }, 'json');
+    }
+
+    // 返回到上一页
+    function goBack(){
+        if (''=="BTM") {
+            window.parent.postMessage({type: "showContainer", showContainer: true}, '*');
+        }else{
+            window.history.go(-1);
+        }
+    }
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no">
+    <link rel="stylesheet" href="/user/static/css/chargePay/form.css?version=">
+    <link rel="stylesheet" type="text/css" href="/user/static/css/mui/mui.picker.min.css">
+    <link rel="stylesheet" type="text/css" href="/user/static/css/mui/iconfont.css">
+    <link rel="stylesheet" type="text/css" href="/user/static/packages/font-awesome-4.7.0/css/font-awesome.min.css">
+    <!-- <link href="/user/common/css/mui.min.css" rel="stylesheet" /> -->
+    <link href="/user/common/css/style.css" rel="stylesheet">
+    <link href="/user/common/css/LCalendar.css" rel="stylesheet">
+    <link href="/user/common/css/fancySelect.css" rel="stylesheet">
+    <link href="/user/common/css/pwdInput.css" rel="stylesheet">
+
+    <script src="/user/static/js/mui/mui.picker.min.js"></script>
+    <script src="/user/common/js/referrer/referrer.js"></script>
+    <script src="/user/common/js/LCalendar.js"></script>
+    <script src="/user/static/js/template-web.js"></script>
+    <script src="/user/static/js/aes.js"></script>
+    <script src="/user/static/js/base64.js"></script>
+    <script src="/user/static/js/sockjs.min.js"></script>
+    <script src="/user/static/js/qrcode-with-logos.js?timestamp=2023092511"></script>
+    <script src="/user/common/js/numUtil.js"></script>
+    <script src="/user/common/js/pwdInput.js"></script>
+    <script src="/user/common/js/mui/mui.showLoading.js"></script>
+    <script type="text/javascript" charset="utf-8">
+        mui.init();
+    </script>
+    <title>虚拟卡</title>
+    <style>
+        body,html{
+            height: 100%;
+            background: #f6f6f6;
+            padding-top: 1.25rem;
+        }
+        main {
+            width: 20rem;
+            height: 27rem;
+            margin: 0 auto;
+            border-radius: .625rem;
+            background-color: #fff;
+            box-shadow: 0px 0px 0px 3px #f3f3f3;
+        }
+        .qrcode{
+            text-align: center;
+            display: flex;
+            justify-content: center;
+            margin: 0 auto;
+        }
+        canvas{
+            width: 0;
+        }
+        .qrcodeText{
+            text-align: center;
+            width: 100%;
+            font-size: .875rem;
+            height: 4.6875rem;
+            line-height: 4.6875rem;
+        }
+        .updateQrcode{
+            color: #b8b8b8;
+            font-size: .75rem;
+            width: 100%;
+            margin-top: 1.25rem;
+            text-align: center;
+        }
+        .updateQrcode span{
+            color: #2497ff;
+            font-size: .75rem;
+            margin-left: .0625rem;
+        }
+        .refreshIcon{
+            height: .875rem;
+            vertical-align: sub;
+        }
+        .accountBalanceText{
+            width: 100%;
+            margin-top: 1.5625rem;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        .balance{
+            color: #ec1616;
+            font-size: 1.125rem;
+            font-weight: bold;
+        }
+        .buttonBox{
+            margin-top: 2.125rem;
+        }
+        #toIndex{
+            width: 55%;
+            height: 2.5rem;
+            font-size: 1.125rem;
+            color: #fff;
+            position: relative;
+            transform: translateX(-50%);
+            bottom: 30%;
+            left: 50%;
+            border-radius: 1.5625rem;
+        }
+        #imgSrc{
+            display: none;
+        }
+
+        /* 支付密码css start */
+        .mui-confirm-pay{
+            display: block;
+            width: 100%;
+            bottom: 50%;
+            text-align: center;
+            background: #FFF;
+            border-radius: 0;
+        }
+        .mui-confirm-pay .popover-top{
+            height: 40px;
+            line-height: 40px;
+            text-align: center;
+            font-size: 16px;
+            border-bottom: 1px solid #e2e2e2;
+            background: #fafafa;
+        }
+        .mui-confirm-pay .popover-top .mui-icon{
+            position: absolute;
+            right: 30px;
+            top: 8px;
+        }
+        .mui-confirm-pay .confirm-box-container{
+            margin-bottom: 30px;
+        }
+        .mui-confirm-pay .confirm-box-sum{
+            font-size: 12px;
+            margin: 16px;
+            color: #888
+        }
+        .mui-confirm-pay .confirm-box-val-box{
+            margin: 0 10%;
+            height: 40px;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .mui-confirm-pay #confirmBoxInput{
+            display: none;
+        }
+        .mui-confirm-pay .confirm-box-val-item{
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            border: 1px solid #e2e2e2;
+            position: relative;
+            margin-right: 9px;
+            border-radius: 5%;
+        }
+    </style>
+
+
+<input type="hidden" id="rateOfAutoUpdateQrcode" value="60">
+<input type="hidden" id="qrcodeProtocolHeader" value="RFT://">
+<input type="hidden" id="sno" value="202300000000">
+<main>
+    <div class="qrcodeText">此虚拟卡可用于支付和身份认证</div>
+    <div id="qrcodeDiv" class="qrcode" onclick="updateQrcode()"></div>
+    <img id="imgSrc" src="">
+    <div class="updateQrcode" onclick="updateQrcode()"><img class="refreshIcon" src="/user/common/image/refreshIcon.png">虚拟卡60秒自动<span>刷新</span></div>
+    <div class="accountBalanceText"><span>钱包余额：</span><span style="font-size: 12px;color: #ec1616;">￥</span><span class="balance">0.00</span>
+    </div>
+</main>
+<div class="buttonBox">
+    <button id="toIndex" type="button" style="background: linear-gradient(to right, rgb(47, 179, 252) 0%, rgb(38, 125, 251) 100%); margin: 10px auto 0px; display: none;">返回
+    </button>
+</div>
+
+<div id="confirmBox" class="mui-popover mui-confirm-pay" data-disable-auto-close="true">
+    <div>
+        <div class="popover-top">
+            <span id="confirmBoxCloseImg" class="mui-icon mui-icon mui-icon-closeempty"></span>
+            <span class="popover-top-text">请输入支付密码</span>
+        </div>
+        <div class="confirm-box-sum">
+            <div id="confirmBoxAmount">需要进行身份验证，验证通过后才可进行支付</div>
+        </div>
+        <div class="confirm-box-container" id="test">
+            <div class="confirm-box-val-box">
+                <input id="confirmBoxInput" type="number" maxlength="6" onselectstart="return false;" value="">
+                <div class="confirm-box-val-item"></div>
+                <div class="confirm-box-val-item"></div>
+                <div class="confirm-box-val-item"></div>
+                <div class="confirm-box-val-item"></div>
+                <div class="confirm-box-val-item"></div>
+                <div class="confirm-box-val-item"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+    var sno = $("#sno").val();
+    var limit = '200.00';
+    var status = '0';
+    var qrcodeStatus = '0';
+
+    // 获取要生成二维码的容器
+    var showType = 1 // 0 显示logo， 1 不显示logo
+    // 二维码配置
+    var option = {
+        render : "image",    //设置渲染方式，有table和canvas，使用canvas方式渲染性能相对来说比较好
+        text : '',    //扫描二维码后显示的内容
+        size: 200,
+        mode: 0,
+        mSize: 0.1,
+        background : "#ffffff",       //二维码的后景色
+        foreground : "#000000",        //二维码的前景色
+        image:null             //二维码中间的图片
+    }
+
+    // 判断是否做了个性化配置
+    if(Object.keys(personalizedConfigObj).length > 0 ){
+        // 网络图片转base64
+        if(personalizedConfigObj.showQrcodeLogo == 0 && personalizedConfigObj.qrcodeLogoUrl != ''){
+            imgToBase64('https://sjdxykt.sztu.edu.cn/boss//fileSystem/downloadFile?file_path='+ personalizedConfigObj.qrcodeLogoUrl)
+        }
+        option.size = personalizedConfigObj.qrcodeWidth || 200
+
+        if(personalizedConfigObj.showQrcodeLogo == 0){
+            // 配置了个性化显示且需要展示logo
+            showType = 0
+        }else{
+            showType = 1
+        }
+    }else{
+        showType = 1
+    }
+
+    // 网络图片转base64
+    function imgToBase64(src){
+        // 创建一个Image对象
+        var img = new Image();
+        // 设置图片的src为网络图片的URL
+        img.src = src
+        // 当图片加载完成后执行回调函数
+        img.onload = function() {
+            // 创建一个canvas元素
+            var canvas = document.createElement('canvas');
+            var ctx = canvas.getContext('2d');
+            // 设置canvas的宽度和高度与图片相同
+            canvas.width = img.width;
+            canvas.height = img.height;
+            // 在canvas上绘制图片
+            ctx.drawImage(img, 0, 0);
+            // 将canvas上的图片转换为Base64格式
+            var base64 = canvas.toDataURL();
+            $('#imgSrc').attr('src', base64)
+        };
+
+    }
+
+    // 带logo的二维码
+    function createQrcodeWidthLogo(content){
+        option = Object.assign({}, option, {
+            text :  content,
+            mode: 4,
+            image: $('#imgSrc')[0],
+        })
+        $("#qrcodeDiv").empty().qrcode(option);
+
+    }
+    // 不带logo的二维码
+    function  initializeQrcode(content){
+        option = Object.assign({}, option, {
+            text :  content,
+        })
+        console.log('最后打印的option',option)
+
+        $("#qrcodeDiv").empty().qrcode(option);
+    }
+    // 更新二维码
+    function updateAgin(type, fullcode){
+        if(type === 0){
+            createQrcodeWidthLogo(fullcode)
+        }else{
+            initializeQrcode(fullcode);
+        }
+    }
+
+    var storageCode = {};
+    var qrcodeInterval = null
+
+    updateQrcode();
+    startSetInter();
+    //若为app内嵌页面则隐藏返回
+    var hr=window.location.search.substring(1);
+    var hrs=hr.split("&");
+    if(hrs.concat("ht")){
+        $('#toIndex').hide();
+    }
+
+    var sock = new WebSocket('wss://sjdxykt.sztu.edu.cn/msg/ws/ws' + '?sid=' + sno + '&openid=osU7s51PEBZ7kigHIz_z4wqa7wy4');
+    sock.onopen = function() {
+        console.log("WebSocket已打开...................................................");
+        // 心跳检测
+        heartCheck.start();
+    };
+    sock.onmessage = function(res) {
+        heartCheck.reset();
+        if (res.data === '{"msg":"ping success","ret":true}') {
+            console.log("保持socket心跳连接")
+        }else{
+            console.log('收到服务器内容：' + res.data);
+            var da = base.decode(res.data);
+            console.log("decode=" + da);
+            var content = da.replace("rft://", "");
+            var dataArray = content.split("|");
+            var type = dataArray[2];
+            console.log("连接传输的数据");
+            console.log(dataArray);
+            if (type == 1) {
+                console.log("支付通知");
+                //收到支付通知后，向服务器发送消息，服务器删除存储的支付消息
+                sendSocketMessage(base.encode(da + '|SHOUDAO'));
+                var ret_code = dataArray[3];
+                if (ret_code == 0) {
+                    console.log("支付中....................................................");
+                    mui.toast("支付中");
+                } else if (ret_code == 1) {
+                    // mui.alert("支付成功");
+                    var mername = dataArray[4];
+                    var amt = dataArray[5];
+                    var bankOrderNo = dataArray[6];
+                    console.log("支付成功..................................... name=" + mername + ",amt=" + amt + ",bankOrderNo=" + bankOrderNo);
+                    window.location.href = "/user/payCallBack?bankOrderNo="+ bankOrderNo + "&payResult=" + true;
+                } else if (ret_code == 3) {
+                    console.log("支付需要密码...................................................关闭定时器");
+                    pwdOrder = dataArray[4]
+                    // 关闭定时器，停止刷新码
+                    clearInterval(qrcodeInterval)
+                    // 弹出密码框
+                    payWithPwd()
+                } else {
+                    console.log("支付失败....................................................");
+                    var ret_msg = dataArray[4];
+                    // mui.alert(ret_msg);
+                    window.location.href = "/user/payCallBack?payResult="+ false + "&payItem=" + ret_msg;
+                }
+                updateQrcode();
+            }
+            else if (type == 5) {
+                updateQrcode();
+            }
+        }
+    };
+
+    // sock主动关闭
+    var activeClose = false;
+    sock.onclose = function(active) {
+        if(activeClose){
+            console.log('WebSocket 已关闭！');
+        }else{
+            // 被动关闭
+            console.log("当前账号在其他地方正在使用, 所以你无法接收服务器推送消息");
+        }
+    };
+
+    //监听窗口关闭事件，当窗口关闭时，主动去关闭websocket连接，防止连接还没断开就关闭窗口，server端会抛异常。
+    window.onbeforeunload = function () {
+        closeWebSocket();
+    };
+
+    //关闭WebSocket连接
+    function closeWebSocket() {
+        activeClose = true;
+        sock.close();
+    }
+
+    //心跳，保持websocket连接不会被关闭
+    var heartCheck = {
+        timeout: 30000,
+        timeoutObj: null,
+        reset: function () {
+            clearTimeout(this.timeoutObj);
+            this.start();
+        },
+        start: function () {
+            this.timeoutObj = setTimeout(function () {
+                sock.send("rft://1|1|1|1|ping")
+            }, this.timeout)
+        }
+    }
+
+    // 发送数据
+    function sendSocketMessage(msg){
+        if (sock != undefined && sock.readyState == 1) {
+            sock.send(msg)
+        } else {
+            mui.alert("socket连接异常")
+        }
+    }
+
+    // 清除二维码
+    function cleanQRCanvas(){
+        qrcode.clear();
+    }
+
+    // 刷新
+    function updateQrcode(){
+        // cleanQRCanvas();
+        createQrcode();
+    }
+
+    // 返回
+    $("#toIndex").on("click",function(){
+        goBack();
+    });
+    function goBack() {
+        window.history.go(-1);
+    }
+
+    // 生成二维码
+    function createQrcode(){
+        var key = getNowKey();
+        var tempCode = getCode(key);
+        if(!tempCode){
+            if (navigator.onLine){
+                mui.alert("获取二维码失败");
+            }else{
+                mui.alert("网络异常，获取二维码失败");
+            }
+            return ;
+        }else{
+            if (!navigator.onLine){
+                mui.alert("网络异常，获取二维码失败");
+            }
+        }
+
+        $.ajax({
+            type: 'POST',
+            url: "/user/user/account/getAccountBalance",
+            async: false,
+            data:{},
+            success: function(res) {
+                if (res.ret) {
+                    var banlance = res.obj;
+                    makeCode(tempCode, banlance, limit, status, qrcodeStatus);
+                    $(".balance").html(toThousands(banlance));
+                }
+            }
+        });
+    }
+
+    /**
+     * 生成二维码
+     */
+    function makeCode(codeA, banlance, limit, status, qrcodeStatus) {
+        var fullcode = createFullCode(codeA, banlance, limit, status);
+        console.log("码密文：" + fullcode + "当前时间:" +new Date().getTime());
+        if(fullcode !=null && fullcode != ""){
+            setTimeout(function() {
+                updateAgin(showType, fullcode)
+
+            },500)
+        }
+    }
+
+    // 定时刷新
+    function startSetInter() {
+        console.log("启用定时器");
+        var rateOfAutoUpdateQrcode = $("#rateOfAutoUpdateQrcode").val();
+        if(rateOfAutoUpdateQrcode&&rateOfAutoUpdateQrcode>=1){
+            qrcodeInterval = setInterval(function() {
+                updateQrcode();
+            }, rateOfAutoUpdateQrcode*1000);
+        }
+    }
+
+    //获取当前周期key
+    function getNowKey() {
+        var dataStr = formatTime(new Date());
+        var seq = Math.floor((new Date().getHours()).valueOf() / 2);
+        var mins = new Date().getMinutes().valueOf();
+        var milliseconds = new Date().getMilliseconds().valueOf();
+        if(mins > 0){
+            key = dataStr + (seq + 1);
+        }else{
+            if (milliseconds > 0) {
+                key = dataStr + (seq + 1);
+            } else {
+                key = dataStr + seq;
+            }
+        }
+        console.log("当前key值:" + key);
+        return key;
+    }
+
+
+    // 二维码缓存，使用的是什么缓存
+    function getCodeCache(sno, key){
+        if(storageCode&&JSON.stringify(storageCode)!=="{}"&&JSON.stringify(storageCode)!=="[]"){
+            return JSON.parse(storageCode);
+        }else{
+            var storage=window.localStorage;
+            checkLocalStorage(sno, storage);
+            var codeKey = storage.getItem("codeKey")
+            if(codeKey==key){
+                return JSON.parse(storage.getItem("codeVos"))
+            } else {
+                return [];
+            }
+        }
+    }
+
+    // 获取缓存器中的code
+    function getCodeCacheData(sno, key){
+        var codeCache = getCodeCache(sno, key);
+        if(codeCache&&JSON.stringify(codeCache)!=="{}"&&JSON.stringify(codeCache)!=="[]"){
+            // 获取并移除使用过的二维码
+            var code = codeCache[0].code;
+            removeStorageCode(sno, key)
+            return code;
+        }
+    }
+
+    // 获取二维码
+    function getCode(key){
+        var code = getCodeCacheData(sno, key);
+        if(code){
+            return code;
+        }
+
+        // 缓存中没有 获取当前周期的二维码
+        $.ajax({
+            type: 'POST',
+            url: "/user/user/account/replenishQRcodeWithCycle",
+            async: false,
+            data:{
+                strDate: key
+                // sno: sno
+            },
+            success: function(res) {
+                if (res.ret) {
+                    if(res.obj&&res.obj.codeVos){
+                        saveStorageCode(sno, key, res.obj.codeVos);
+                        code = getCodeCacheData(sno, key)
+                    } else {
+                        // 补充的码也没有了
+                        mui.alert("当前周期二维码已达上限");
+                    }
+                }else{
+                    mui.alert(res.msg);
+                }
+            }
+        });
+
+        return code;
+    }
+
+    // 保存二维码
+    function saveStorageCode(sno, key, codeVos){
+        if(!window.localStorage){
+            console.log("浏览器不支持localstorage");
+            if(key && codeVos){
+                storageCode[key] = codeVos;
+            }
+        }else{
+            var storage=window.localStorage;
+            checkLocalStorage(sno, storage);
+            storage.setItem("sno", sno);
+            storage.setItem("codeKey", key);
+            storage.setItem("codeVos", JSON.stringify(codeVos));
+        }
+    }
+
+    // 检查localstorage是否有效
+    function checkLocalStorage(sno, storage){
+        // 检查当前storage是否是当前sno的
+        if(storage["sno"]!=sno){
+            // 清空当前的二维码storage
+            storage.removeItem("codeVos");
+            storage.removeItem("codeKey")
+            storage.removeItem("sno")
+        }
+    }
+
+    // 移除缓存的二维码
+    function removeStorageCode(sno, key){
+        if(JSON.stringify(storageCode)!=="{}"&&JSON.stringify(storageCode)!=="[]"){
+            var currCode = storageCode[key];
+            if(!currCode){
+                return ;
+            }
+            currCode.splice(0, 1);
+        }
+        if(!window.localStorage){
+            console.log("浏览器不支持localstorage");
+        }else{
+            var storage=window.localStorage;
+            checkLocalStorage(sno, storage);
+            var jsonCodeVos = storage.getItem("codeVos");
+            var codeVos = JSON.parse(jsonCodeVos);
+            codeVos.splice(0, 1);
+            storage.setItem("codeVos", JSON.stringify(codeVos));
+        }
+    }
+
+
+    function formatTime(date){
+        var year = date.getFullYear()
+        var month = date.getMonth() + 1
+        var day = date.getDate()
+        if (month < 10) {
+            month = '0' + month;
+        };
+        if (day < 10) {
+            day = '0' + day;
+        };
+
+        return [year, month, day].map(function (n){
+            n = n.toString()
+            return n[1] ? n : '0' + n
+        }).join('')
+    }
+
+    //取系统时间时分秒
+    function formatTime1(date){
+        var hour = date.getHours()
+        var minute = date.getMinutes()
+        var second = date.getSeconds()
+        return [hour, minute, second].map(function (n){
+            n = n.toString()
+            return n[1] ? n : '0' + n
+        }).join('')
+    }
+
+
+    //生成A+B融付码字符串
+    function createFullCode(codeA, balance, limit, status) {
+        //周期号
+        //var cycleNo = Math.ceil((new Date().getHours()).valueOf() / 2);
+        var cycleNo = Math.floor((new Date().getHours()).valueOf() / 2);
+        var mins = new Date().getMinutes().valueOf();
+        var milliseconds = new Date().getMilliseconds().valueOf();
+        if(mins > 0){
+            cycleNo = cycleNo + 1;
+        }else{
+            if (milliseconds > 0) {
+                cycleNo = cycleNo + 1;
+            }
+        }
+        if (balance != (-1)){
+            balance = balance*100;
+        }
+        var fullCode = "";
+        $.ajax({
+            type: 'POST',
+            url: "/user/createFullCode",
+            async: false,
+            dataType: 'json',
+            data:{
+                "codeA": codeA,
+                "cycleNo": cycleNo,
+                "balance": balance,
+                "limit": limit*100,
+                "status": status,
+                "cCode": 'meMUMBhfo5UOHaH8Nto1dwTs7IzENTSryWuyQg2eDBE=',
+                "qrcodeProtocolHeader":$("#qrcodeProtocolHeader").val()
+            },
+            success: function(res) {
+                if (res.ret) {
+                    fullCode = res.obj;
+                }else{
+                    mui.alert(res.msg);
+                }
+            }
+        });
+        return fullCode;
+    }
+    
+
+
+    /**
+     *
+     * 密码弹出层
+     * @type {jQuery|[]}
+     */
+
+    // 弹出层
+    var valCodeInput = $(document).find('#confirmBoxInput');
+    var valCodeItems = $('.confirm-box-val-item');
+    var isPwd = false
+    var pwdOrder = null
+    var mask = mui.createMask(function () {
+        return mask.clickClose;
+    }); //clickClose 自定义属性
+    mask.clickClose = false;
+
+    // 监听密码输入
+    valCodeInput.on('input propertychange change', function (e) {
+        var val1 = e.currentTarget.defaultValue
+        val1 = val1.replace(/[\D]/g, '');
+        if (val1.length === 6) {
+            mui.showLoading("请求中")
+            // 验证密码
+            $.ajax({
+                url: "/user/api/account/verifyPayPwd",
+                data: {
+                    token: '',
+                    from: '',
+                    pwd: val1,
+                    orderNo: pwdOrder
+                },
+                type: 'POST'
+            }).done(function (res) {
+                mui.hideLoading()
+                if (res.code == 0) {
+                    if (res.data.resultType == "PAY" && res.data.payStatus == "FAILED") {
+                        //支付失败
+                        mui.toast(res.data.payMessage);
+                    } else {
+                        console.log("支付成功跳转---------")
+                        mui.toast("支付中");
+                    }
+                } else {
+                    // 关闭上次的弹窗，防止重叠
+                    // mui.closePopups()  提供的方法不起作用
+                    $('.mui-toast-container').remove()
+                    //密码错误  弹框提示并清空密码框
+                    mui.toast(res.msg,{type:'div'})
+                    valCodeInput.val('');
+                    valCodeInput.attr('value','');
+                    valCodeItems.removeClass('on');
+
+                    // 隐藏数字键盘
+                    isPwdInput.close()
+                    isPwd = true;
+                }
+            }).fail(function () {
+                mui.hideLoading()
+                //弹框提示系统异常
+                mui.toast("系统异常！")
+            })
+        }
+    });
+
+    // 点击关闭弹出层
+    $('#confirmBoxCloseImg').on('click', throttle(function () {
+        mui('#confirmBox').popover('hide');
+        mask.clickClose = true;
+        mask.close();
+        valCodeInput.val('');
+        valCodeInput.attr('value','');
+        valCodeItems.removeClass('on')
+        // 隐藏数字键盘
+        isPwd = true;
+
+        // 调用取消订单接口
+        cancelOrder()
+        // 启用二维码
+        updateQrcode();
+        startSetInter();
+    }, 1000));
+
+    function cancelOrder(){
+        $.ajax({
+            type: 'POST',
+            url: "/user/api/account/cancelOrder",
+            data:{
+                orderNo: pwdOrder
+            },
+            success: function(res) {
+                if (res.code == 0) {
+                    mui.toast("取消支付");
+                }else{
+                    mui.toast("取消失败");
+                }
+            },
+            fail: function () {
+                //弹框提示系统异常
+                mui.toast("系统异常！")
+            }
+        });
+    }
+
+    // 支付
+    function payWithPwd() {
+        mui('#confirmBox').popover('show');
+        mask.clickClose = false;
+        mask.show();
+        isPwd = false;
+        isPwdInput.open(function (data) {
+            $('#confirmBoxInput').attr('value', data.pwd).change();
+        }, true);
+    }
+
+    // 点击密码框，弹出数字键盘
+    valCodeItems.on('click',function (){
+        if(isPwd){
+            isPwd = false;
+            isPwdInput.open(function (data) {
+                $('#confirmBoxInput').attr('value', data.pwd).change();
+            }, true);
+        }
+    })
+
+    // 隐藏数字键盘时，赋值
+    $(document).on('click','.pwd_close',function (){
+        isPwd = true;
+    })
+</script>
+
+
+
+
+</body></html>

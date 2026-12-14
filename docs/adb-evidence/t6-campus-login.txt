@@ -1,0 +1,11 @@
+=== 2026-12-14 emulator-5554 API 37 (env vars present and non-empty; values not recorded)
+Method: visible WebLoginActivity; 学号认证 selected; credentials were entered directly into the page; captcha was read from the screen and not written to docs.
+Note: the campus password contains a single ASCII '!'; Chinese IME converted punctuation to full-width in an earlier attempt. Using direct visible-form input avoided the IME transformation.
+Campus login: SUCCESS; campus_session was saved in encrypted prefs; timetable_session was preserved.
+After login, the real campus page is a JS-rendered balance/QR shell. Static HTTP parsing initially misidentified the hidden #sno field as a login page; isLoginPage was fixed to use login-form markers only.
+HTTP final URL for the shell: https://sjdxykt.sztu.edu.cn/user/showQRcode; static HTML has no real QR image (QR is generated client-side and rendered as an <img> after JS).
+UI result: 校园卡加载失败 with '没有找到校园码图片，请重新登录或在网页中打开'; visible fallback '在网页中查看' opens the real QR page.
+Visible fallback DOM: path=/user/showQRcode, QR image rendered, rateOfAutoUpdateQrcode=60, page text indicates virtual card auto-refresh every 60 seconds.
+Logout: controller.logout cleared campus_session, account data and school WebView cookies; timetable_session remained intact; the campus UI returned to '还没有登录校园卡'.
+Re-login: the visible login form was shown again (path=/sso//login, loginForm/captcha/sno present); logging in with the real account recreated the campus session. Only one real account was provided, so switching to a different account was not exercised.
+No password, cookie value, captcha, student ID or student name is stored in this file; QR image and balance are intentionally omitted.

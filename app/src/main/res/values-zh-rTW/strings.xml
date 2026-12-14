@@ -241,7 +241,9 @@
     <string name="settings_exact_alarm_title">精確鬧鐘權限</string>
     <string name="settings_exact_alarm_granted">已授權，課程提醒可準時觸發</string>
     <string name="settings_exact_alarm_denied">未授權，提醒可能延遲，點擊去授權</string>
+    <string name="campus_open_web_action">在網頁中查看</string>
 </resources>
+
 
 
 

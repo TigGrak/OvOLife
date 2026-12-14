@@ -19,6 +19,7 @@ import androidx.activity.OnBackPressedCallback
 import com.ovolife.app.R
 import com.sztu.life.net.SztuUrls
 import com.sztu.life.net.WebCookieCleaner
+import com.sztu.life.session.CookieCodec
 import com.sztu.life.session.SecureSessionStore
 import com.sztu.life.session.SessionKind
 
@@ -31,6 +32,7 @@ class WebLoginActivity : ComponentActivity() {
 
     private var webView: WebView? = null
     private lateinit var kind: SessionKind
+    private var viewOnly = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,6 +41,7 @@ class WebLoginActivity : ComponentActivity() {
             SERVICE_CAMPUS -> SessionKind.CAMPUS_CARD
             else -> SessionKind.TIMETABLE
         }
+        viewOnly = intent.getBooleanExtra(EXTRA_VIEW_ONLY, false)
         val view = try {
             WebView(this)
         } catch (error: Throwable) {
@@ -72,7 +75,7 @@ class WebLoginActivity : ComponentActivity() {
                         if (SztuUrls.isJwxtReadyUrl(url)) finishWithSession(kind)
                     }
                     SessionKind.CAMPUS_CARD -> {
-                        if (!SztuUrls.isCampusReadyUrl(url)) return
+                        if (!SztuUrls.isCampusReadyUrl(url) || viewOnly) return
                         view.evaluateJavascript(
                             "(function(){return document.getElementById('loginForm') ? 'login' : 'ready';})()",
                         ) { raw ->
@@ -85,6 +88,10 @@ class WebLoginActivity : ComponentActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
                 if (url.startsWith("about:")) return false
+                SztuUrls.upgradeToHttps(url)?.let { upgraded ->
+                    view.loadUrl(upgraded)
+                    return true
+                }
                 if (SztuUrls.isAllowedLoginUrl(url)) return false
                 Toast.makeText(this@WebLoginActivity, getString(R.string.web_navigation_external_blocked), Toast.LENGTH_SHORT).show()
                 return true
@@ -112,7 +119,7 @@ class WebLoginActivity : ComponentActivity() {
                 return true
             }
         }
-        WebCookieCleaner.clear(kind)
+        if (!viewOnly) WebCookieCleaner.clear(kind)
         val root = FrameLayout(this).apply {
             addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
@@ -136,8 +143,23 @@ class WebLoginActivity : ComponentActivity() {
 
     private fun finishWithSession(kind: SessionKind) {
         val manager = CookieManager.getInstance()
-        val cookie = manager.getCookie(kind.cookieUrl).orEmpty().ifBlank {
-            manager.getCookie(kind.baseUrl + "/").orEmpty()
+        val cookie = if (kind == SessionKind.CAMPUS_CARD) {
+            // The campus card portal scopes its cookies to /sso/ and /boss/; the final QR URL
+            // only proves the browser session, so save each browser request scope separately.
+            val scopes = listOf(
+                "/" to SessionKind.CAMPUS_CARD.baseUrl + "/",
+                "/sso/" to SessionKind.CAMPUS_CARD.baseUrl + "/sso/",
+                "/boss/" to SessionKind.CAMPUS_CARD.baseUrl + "/boss/",
+                "/user/showQRcode" to SessionKind.CAMPUS_CARD.cookieUrl,
+            ).mapNotNull { (scope, url) ->
+                val header = manager.getCookie(url).orEmpty()
+                header.takeIf { it.isNotBlank() }?.let { scope to it }
+            }
+            CookieCodec.encodeScopes(scopes)
+        } else {
+            manager.getCookie(kind.cookieUrl).orEmpty().ifBlank {
+                manager.getCookie(kind.baseUrl + "/").orEmpty()
+            }
         }
         if (cookie.isBlank()) {
             Toast.makeText(this, getString(R.string.web_login_no_session), Toast.LENGTH_LONG).show()
@@ -167,10 +189,14 @@ class WebLoginActivity : ComponentActivity() {
     companion object {
         const val EXTRA_SERVICE = "service"
         const val EXTRA_ERROR = "error"
+        const val EXTRA_VIEW_ONLY = "view_only"
         const val SERVICE_TIMETABLE = "timetable"
         const val SERVICE_CAMPUS = "campus"
 
         fun intent(context: Context, service: String): Intent =
             Intent(context, WebLoginActivity::class.java).putExtra(EXTRA_SERVICE, service)
+
+        fun campusViewIntent(context: Context): Intent =
+            intent(context, SERVICE_CAMPUS).putExtra(EXTRA_VIEW_ONLY, true)
     }
 }
