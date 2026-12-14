@@ -2,6 +2,11 @@
 
 > 活动目标：G1–G6。主线：`OvOLife/`（唯一发布线）；`ksu-app/` 与根工程标记为历史/归档。  
 > 本文只记录计划与验收标准；逐条状态见 `docs/hard-checklist.md`，验证命令见 `docs/verification.md`。
+>
+> **第二轮（T1–T8，2026-12-14）**：上一轮 G1–G6 已交付（commit `c70da14`）。本轮按用户最终决策执行 D1–D10，旧计划中的默认取舍（如 D4 曾计划移除电池优化权限、D7 暂保留 Home/Permission）已被用户决策取代。逐任务提交 hash 见 `docs/progress.md`，验证见 `docs/verification.md`。
+>
+> - T1 删除 Home/Permission 与死路由/死测试；T2 权限清理与电池优化入口；T3 精确闹钟引导/降级/权限变化重排；T4 删除泄露 Cookie 与仓库卫生；T5 唯一主线与文档；T6 真实账号手工验收；T7 下一学期校历保持 blocked 并校验手动学期入口；T8 全量回归与门禁。
+> - D1/D2 resolved；D3 deferred（release unsigned）；D4/D5/D6/D7/D8 resolved；D9 blocked（下一学期校历未发布）；D10 在 T6 真实账号验收中处理。
 
 ## G0 基线与门禁
 

@@ -123,3 +123,10 @@
 - 历史检查：根目录不是 git 仓库；OvOLife 与 ovolife-pages 的可用 git 历史未发现 `cookies.txt`/`jwtest` 路径（只报告风险，不重写历史）。
 - 按用户 D8：该文件视为已泄露，验收后请修改相关账号密码。
 - 阻断项：P2-40 标记 resolved（T4）；D8 resolved。
+
+### T5 唯一主线与文档（完成）
+- 确认：OvOLife `applicationId=com.ovolife`（aapt2 badging 核对）；ksu-app 归档 `applicationId=com.ovolife.archive`、不构建不发布（D1/D2）。
+- README：OvOLife README 增加当前发布状态、权限与分发（GitHub、D4、unsigned/D3）、可见 WebView/会话 Cookie（D6）；根 README 增加 0.9.x 历史文档警示。
+- decisions：D1/D2 resolved；D3 deferred（发布前正式 keystore + CI Secret，当前 unsigned）；D4/D5/D6/D7/D8 resolved；D9 blocked；D10 T6 in_progress。
+- fix-plan：加入第二轮 T1–T8 说明与旧 D 默认方案被最终决策取代的提示。
+- 门禁：`t5-gates.log` BUILD SUCCESSFUL（本任务仅文档，单测/lint/assembleDebug 复跑通过；connected 在全量 T8 复跑）。

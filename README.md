@@ -17,15 +17,17 @@
 
 OvOLife 提供课表、校园卡、课程提醒与桌面小组件，支持 Miuix 与 Material 3 Expressive 两套界面风格。
 
-当前仅为预览版；发布主线为 `OvOLife/`，根工程与 `ksu-app/` 为历史/归档线。本版本使用可见 WebView 登录 + OkHttp 会话数据层，旧版隐藏 WebView 后台登录已移除。
+> **当前发布状态**：唯一主线为 `OvOLife/`（applicationId `com.ovolife`）；根工程 `shared/`、`androidApp/` 为 0.9.x 历史线，`ksu-app/` 已归档并改为 `com.ovolife.archive`（D1/D2）。主页仅保留课表/校园卡/设置三页，原 Home/Permission 页面已删除（D7）。正式签名与 CI Secret 延期到发布前（D3），当前 release 产物为 unsigned。
+>
+> 本版本使用可见 WebView 登录 + OkHttp 会话数据层，旧版隐藏 WebView 后台登录已移除；仅保存会话 Cookie，不默认保存密码（D6）。
 
 ## 功能
 
 - 课表：15 节次、周次切换、今日高亮与实时时间线、教务系统导入
-- 校园卡：学号/密码/验证码登录、余额与校园码、自动刷新
-- 提醒：上课提醒、后台同步、桌面小组件
+- 校园卡：可见 WebView 登录（学号/密码/验证码/2FA）、余额与校园码、HTTP 刷新、退出登录清理会话
+- 提醒：跨日课程提醒（精确闹钟权限引导与降级）、后台同步、开机重排、桌面小组件
 - 主题：Miuix / Material 3 切换、Monet 取色、模糊与悬浮底栏
-- 更新：可关闭的启动检查更新，直接读取本仓库 Releases
+- 更新：可关闭的启动检查更新，直接读取本仓库 Releases，应用内下载校验与安装权限引导
 - 日志：设置页可生成并发送诊断日志，仅在本机处理
 
 ## 构建
@@ -46,7 +48,14 @@ gradlew.bat :app:assembleDebug
 sdk.dir=/path/to/Android/Sdk
 ```
 
-发布包输出：`app/build/outputs/apk/release/OvOLife_v<version>_<code>-release.apk`。正式发布必须在本地 `signing.properties` 或 CI 环境变量提供 keystore（详见 `docs/signing.md`），否则 release 产物为 unsigned，不会回退到 debug 签名。
+发布包输出：`app/build/outputs/apk/release/OvOLife_v<version>_<code>-release.apk`。正式发布必须在本地 `signing.properties` 或 CI 环境变量提供 keystore（详见 `docs/signing.md`），否则 release 产物为 unsigned，不会回退到 debug 签名。按 D3，正式 keystore 与 CI Secret 延期到发布前配置。
+
+## 权限与分发
+
+- 分发方式为 GitHub Releases，不上架 Google Play（D4）。
+- 声明权限：`INTERNET`、`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`、`REQUEST_INSTALL_PACKAGES`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`。
+- 不申请 `MANAGE_EXTERNAL_STORAGE`、`RECORD_AUDIO`；合并后的 `ACCESS_NETWORK_STATE`/`WAKE_LOCK` 来自 WorkManager 传递依赖，用于后台提醒/同步调度。
+- 电池优化白名单仅在设置页由用户主动点击后通过系统 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 申请，并显示当前状态。
 
 ## 目录结构
 
