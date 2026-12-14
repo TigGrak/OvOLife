@@ -145,3 +145,9 @@
   - HTTP 原生静态解析余额/二维码对该真实 JS 页面不可用；保留 HTTP 客户端、失败状态和可见 WebView 兜底，不伪造数据。O-03 以“失败提示/降级”验收，真实页面走兜底路径。
 - 自动化：单位测试 **98 tests / 0 failures**；connected **26 tests / 0 failures**；lint/assembleDebug 通过（t6-gates.log / t6-connected.xml）。
 - 证据：`t6-jwxt-login.txt`、`t6-campus-login.txt`、`t6-campus-fallback.txt`、`t6-campus-logout.txt`、`t6-campus-relogin.txt`、`t6-campus-autorefresh.txt`。原始 HTML、截图和 Cookie 值未提交；fixture 已脱敏。
+
+### T7 下学期校历与手动学期入口（完成；P2-09 blocked）
+- P2-09 保持 blocked：`ovolife-pages/semesters.json` 仍仅含 2026-2027-1（2027-01-17 结束），未编造 2027 学期数据；`blocked.md` 保留原因（下一学期官方校历未发布）。
+- 容错：`SemesterApi.syncBaseline` 仅在 `SemesterCalendar.current` 校验通过且匹配当前日期时更新 `semesterStart`；网络失败/无匹配时保持旧值。`SemesterCalendarTest` 覆盖无效 schema、非周一、日期不匹配及 2027-02-01 无匹配返回 null；T7 全量单测 98/0。
+- 手动入口：设置页“学期起始日”行可达，显示容错提示“远程校历不可用或未匹配当前学期时，保留此处设置。”；点击弹出日期选择器（`t7-semester.txt`、`t7-settings.xml`），保存写 `semesterStart` 并重排提醒，`WeekMath`/提醒/widget 使用该 firstMonday。
+- 门禁：`t7-gates.log` BUILD SUCCESSFUL；connected 26/0；lint/assembleDebug 通过。

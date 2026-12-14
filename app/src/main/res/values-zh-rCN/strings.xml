@@ -242,7 +242,9 @@
     <string name="settings_exact_alarm_granted">已授权，课程提醒可准时触发</string>
     <string name="settings_exact_alarm_denied">未授权，提醒可能延迟，点击去授权</string>
     <string name="campus_open_web_action">在网页中查看</string>
+    <string name="settings_semester_start_hint">远程校历不可用或未匹配当前学期时，保留此处设置。</string>
 </resources>
+
 
 
 

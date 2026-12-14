@@ -323,7 +323,8 @@ fun FeatureSettingsCardMiuix() {
         )
         ArrowPreference(
             title = stringResource(R.string.settings_semester_start),
-            summary = features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) },
+            summary = features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
+                "\n" + stringResource(R.string.settings_semester_start_hint),
             startAction = {
                 Icon(
                     Icons.Rounded.CalendarMonth,
@@ -498,7 +499,10 @@ fun FeatureSettingsColumnMaterial() {
                     onClick = { showSemesterDialog = true },
                     headlineContent = { Text(stringResource(R.string.settings_semester_start)) },
                     supportingContent = {
-                        Text(features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) })
+                        Text(
+                            features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
+                                "\n" + stringResource(R.string.settings_semester_start_hint),
+                        )
                     },
                     leadingContent = { androidx.compose.material3.Icon(Icons.Rounded.CalendarMonth, null) },
                 )

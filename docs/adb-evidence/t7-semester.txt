@@ -1,0 +1,15 @@
+=== 2026-12-15T00:03:46.8752738+08:00 serial=emulator-5554 api=37
+settings semester row hint:
+选择日期
+2026年12月15日
+2026年12月
+2026年12月1日星期二
+2026年12月2日星期三
+2026年12月3日星期四
+2026年12月4日星期五
+2026年12月5日星期六
+
+Settings row text: 学期起始日
+Summary: 未设置（按课表推算）
+远程校历不可用或未匹配当前学期时，保留此处设置。
+Manual entry: tapping the row opens the date picker (title 选择日期), and saving writes semesterStart; SemesterApi only updates on a validated current semester and leaves the old value on failure/no-match, so no 2027 data is fabricated.

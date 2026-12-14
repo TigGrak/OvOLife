@@ -243,7 +243,9 @@
     <string name="settings_exact_alarm_granted">Granted; class reminders can run on time</string>
     <string name="settings_exact_alarm_denied">Not granted; reminders may be delayed. Tap to allow.</string>
     <string name="campus_open_web_action">Open in web page</string>
+    <string name="settings_semester_start_hint">Remote calendar unavailable or unmatched: this manual value is kept.</string>
 </resources>
+
 
 
 
