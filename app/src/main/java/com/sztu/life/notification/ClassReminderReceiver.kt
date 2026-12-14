@@ -35,6 +35,15 @@ class ReminderBootReceiver : BroadcastReceiver() {
     }
 }
 
+/** Re-arms reminders when the user grants/revokes exact-alarm access in system settings. */
+class ExactAlarmPermissionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (ReminderAlarmPolicy.shouldRescheduleAfterPermissionChange(intent.action)) {
+            ReminderScheduler.reschedule(context)
+        }
+    }
+}
+
 /** Daily top-up: extends the rolling 14-day alarm window without opening the app. */
 class ReminderRefreshWorker(
     appContext: Context,

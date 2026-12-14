@@ -239,7 +239,11 @@
     <string name="action_cancel">Cancel</string>
     <string name="timetable_preview_weeks">%1$d weeks</string>
     <string name="settings_ignore_battery_optimization_active">Currently on the battery-optimization allowlist</string>
+    <string name="settings_exact_alarm_title">Exact alarm permission</string>
+    <string name="settings_exact_alarm_granted">Granted; class reminders can run on time</string>
+    <string name="settings_exact_alarm_denied">Not granted; reminders may be delayed. Tap to allow.</string>
 </resources>
+
 
 
 

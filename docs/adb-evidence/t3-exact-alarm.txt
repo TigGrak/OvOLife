@@ -1,0 +1,69 @@
+=== 2026-12-14T23:17:58.6576606+08:00 serial=emulator-5554 api=37
+Performing Streamed Install
+Success
+No operations.
+Default mode: default
+SCHEDULE_EXACT_ALARM: allow
+Activity: com.ovolife/.app.ui.MainActivity
+TotalTime: 3005
+WaitTime: 3007
+Complete
+    RTC_WAKEUP #25: Alarm{e6ba56d type 0 origWhen 1797293700000 whenElapsed 32818917 com.ovolife}
+      tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+      type=RTC_WAKEUP origWhen=2026-12-15 08:15:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+8h56m55s366ms app_standby=-4s179ms device_idle=-- battery_saver=-4s179ms
+      whenElapsed=+8h56m55s366ms maxWhenElapsed=+8h56m55s366ms
+      operation=PendingIntent{f8ad5a2: PendingIntentRecord{8808233 com.ovolife broadcastIntent}}
+    RTC_WAKEUP #48: Alarm{92a2b69 type 0 origWhen 1797898500000 whenElapsed 637618918 com.ovolife}
+      tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+      type=RTC_WAKEUP origWhen=2026-12-22 08:15:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+7d8h56m55s367ms app_standby=-4s178ms device_idle=-- battery_saver=-4s178ms
+      whenElapsed=+7d8h56m55s367ms maxWhenElapsed=+7d8h56m55s367ms
+      operation=PendingIntent{c64a9ee: PendingIntentRecord{eb70e8f com.ovolife broadcastIntent}}
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+          policyWhenElapsed: requester=+7d8h56m55s366ms app_standby=-4s321ms device_idle=-- battery_saver=-4s321ms
+      #2: Reason=alarm_cancelled elapsed=-4s181ms rtc=2026-12-14 23:18:00.453
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+          policyWhenElapsed: requester=+8h56m55s366ms app_standby=-4s322ms device_idle=-- battery_saver=-4s322ms
+  
+  Top Alarms:
+    +328ms running, 0 wakeups, 1 alarms: 1000:android
+SCHEDULE_EXACT_ALARM: deny
+Activity: com.ovolife/.app.ui.MainActivity
+TotalTime: 2988
+WaitTime: 2990
+Complete
+    RTC_WAKEUP #24: Alarm{2f1232c type 0 origWhen 1797293700000 whenElapsed 32818917 com.ovolife}
+      tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+      type=RTC_WAKEUP origWhen=2026-12-15 08:15:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+8h56m47s475ms app_standby=-4s171ms device_idle=-- battery_saver=-4s171ms
+      whenElapsed=+8h56m47s475ms maxWhenElapsed=+9h56m47s475ms
+      operation=PendingIntent{96b91f5: PendingIntentRecord{1c3fb8a com.ovolife broadcastIntent}}
+    RTC_WAKEUP #47: Alarm{3e34618 type 0 origWhen 1797898500000 whenElapsed 637618917 com.ovolife}
+      tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+      type=RTC_WAKEUP origWhen=2026-12-22 08:15:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+7d8h56m47s475ms app_standby=-4s170ms device_idle=-- battery_saver=-4s170ms
+      whenElapsed=+7d8h56m47s475ms maxWhenElapsed=+7d9h56m47s475ms
+      operation=PendingIntent{5b05871: PendingIntentRecord{f6e4656 com.ovolife broadcastIntent}}
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+          policyWhenElapsed: requester=+7d8h56m47s475ms app_standby=-4s252ms device_idle=-- battery_saver=-4s252ms
+      #2: Reason=alarm_cancelled elapsed=-4s173ms rtc=2026-12-14 23:18:08.352
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+          policyWhenElapsed: requester=+8h56m47s476ms app_standby=-4s252ms device_idle=-- battery_saver=-4s252ms
+      #3: Reason=alarm_cancelled elapsed=-4s253ms rtc=2026-12-14 23:18:08.271
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 
+          policyWhenElapsed: requester=+7d8h56m47s475ms app_standby=-4s315ms device_idle=-- battery_saver=-4s315ms
+      #4: Reason=alarm_cancelled elapsed=-4s254ms rtc=2026-12-14 23:18:08.271
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER 

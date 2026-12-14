@@ -1,0 +1,70 @@
+=== 2026-12-14T23:19:14.1200073+08:00 serial=emulator-5554 api=37
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+Broadcasting: Intent { act=android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED flg=0x400000 cmp=com.ovolife/com.sztu.life.notification.ExactAlarmPermissionReceiver }
+
+Exception occurred while executing 'broadcast':
+java.lang.SecurityException: Permission Denial: not allowed to send broadcast android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED from pid=11917, uid=10384
+	at com.android.server.wm.Session$$ExternalSyntheticBUOutline1.m(R8$$SyntheticClass:0)
+	at com.android.server.am.BroadcastController.broadcastIntentLockedTraced(BroadcastController.java:1143)
+	at com.android.server.am.BroadcastController.broadcastIntentLocked(BroadcastController.java:877)
+	at com.android.server.am.BroadcastController.broadcastIntentWithFeature(BroadcastController.java:811)
+	at com.android.server.am.ActivityManagerService.broadcastIntentWithFeature(ActivityManagerService.java:15262)
+	at com.android.server.am.ActivityManagerShellCommand.runSendBroadcast(ActivityManagerShellCommand.java:1250)
+	at com.android.server.am.ActivityManagerShellCommand.onCommand(ActivityManagerShellCommand.java:289)
+	at com.android.modules.utils.BasicShellCommandHandler.exec(BasicShellCommandHandler.java:97)
+	at android.os.ShellCommand.exec(ShellCommand.java:39)
+	at com.android.server.am.ActivityManagerService.onShellCommand(ActivityManagerService.java:11188)
+	at android.os.Binder.shellCommand(Binder.java:1088)
+	at android.os.Binder.onTransact(Binder.java:946)
+	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:5876)
+	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:3288)
+	at android.os.Binder.execTransactInternal(Binder.java:1369)
+	at android.os.Binder.execTransact(Binder.java:1323)
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <set name="scheduled_codes">
+        <string>-944003693</string>
+        <string>1181464224</string>
+    </set>
+</map>
+tag=*walarm*:com.sztu.life.action.CLASS_REMINDER |       type=RTC_WAKEUP origWhen=2026-12-15 08:15:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5       policyWhenElapsed: requester=+8h55m35s922ms app_standby=-3s172ms device_idle=-- battery_saver=-3s172ms
+tag=*walarm*:com.sztu.life.action.CLASS_REMINDER |       type=RTC_WAKEUP origWhen=2026-12-22 08:15:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5       policyWhenElapsed: requester=+7d8h55m35s922ms app_standby=-3s171ms device_idle=-- battery_saver=-3s171ms
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER  |           policyWhenElapsed: requester=+7d8h55m35s922ms app_standby=-3s256ms device_idle=-- battery_saver=-3s256ms       #2: Reason=alarm_cancelled elapsed=-3s174ms rtc=2026-12-14 23:19:20.903
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER  |           policyWhenElapsed: requester=+8h55m35s923ms app_standby=-3s256ms device_idle=-- battery_saver=-3s256ms       #3: Reason=alarm_cancelled elapsed=-3s258ms rtc=2026-12-14 23:19:20.820
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER  |           policyWhenElapsed: requester=+7d8h55m33s659ms app_standby=-5s434ms device_idle=-- battery_saver=-2s167ms       #2: Reason=pi_cancelled elapsed=-2s155ms rtc=2026-12-14 23:19:24.185
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER  |           policyWhenElapsed: requester=+8h55m33s659ms app_standby=-5s435ms device_idle=-- battery_saver=-2s167ms       #3: Reason=alarm_cancelled elapsed=-5s437ms rtc=2026-12-14 23:19:20.904
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER  |           policyWhenElapsed: requester=+7d8h55m33s659ms app_standby=-5s519ms device_idle=-- battery_saver=-5s519ms       #4: Reason=alarm_cancelled elapsed=-5s437ms rtc=2026-12-14 23:19:20.903
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER  |           policyWhenElapsed: requester=+8h55m33s660ms app_standby=-5s519ms device_idle=-- battery_saver=-5s519ms       #5: Reason=alarm_cancelled elapsed=-5s521ms rtc=2026-12-14 23:19:20.820
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER  |           policyWhenElapsed: requester=+7d8h55m31s514ms app_standby=-7s579ms device_idle=-- battery_saver=-4s312ms       #2: Reason=pi_cancelled elapsed=-4s300ms rtc=2026-12-14 23:19:24.185
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER  |           policyWhenElapsed: requester=+8h55m31s514ms app_standby=-7s580ms device_idle=-- battery_saver=-4s312ms       #3: Reason=alarm_cancelled elapsed=-7s582ms rtc=2026-12-14 23:19:20.904
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER  |           policyWhenElapsed: requester=+7d8h55m31s514ms app_standby=-7s664ms device_idle=-- battery_saver=-7s664ms       #4: Reason=alarm_cancelled elapsed=-7s582ms rtc=2026-12-14 23:19:20.903
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER  |           policyWhenElapsed: requester=+8h55m31s515ms app_standby=-7s664ms device_idle=-- battery_saver=-7s664ms       #5: Reason=alarm_cancelled elapsed=-7s666ms rtc=2026-12-14 23:19:20.820
+    RTC_WAKEUP #24: Alarm{78e8ae5 type 0 origWhen 1797293700000 whenElapsed 32818918 com.ovolife}
+      tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+      type=RTC_WAKEUP origWhen=2026-12-15 08:15:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+8h55m18s842ms app_standby=-3s201ms device_idle=-- battery_saver=-3s201ms
+      whenElapsed=+8h55m18s842ms maxWhenElapsed=+8h55m18s842ms
+    RTC_WAKEUP #47: Alarm{e9d87c8 type 0 origWhen 1797898500000 whenElapsed 637618917 com.ovolife}
+      tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+      type=RTC_WAKEUP origWhen=2026-12-22 08:15:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+7d8h55m18s841ms app_standby=-3s201ms device_idle=-- battery_saver=-3s201ms
+      whenElapsed=+7d8h55m18s841ms maxWhenElapsed=+7d8h55m18s841ms
+    RTC_WAKEUP #24: Alarm{d4b7682 type 0 origWhen 1797293700000 whenElapsed 32818918 com.ovolife}
+      tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+      type=RTC_WAKEUP origWhen=2026-12-15 08:15:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+8h55m13s898ms app_standby=-1s224ms device_idle=-- battery_saver=-1s224ms
+      whenElapsed=+8h55m13s898ms maxWhenElapsed=+8h55m13s898ms
+    RTC_WAKEUP #47: Alarm{5e069c9 type 0 origWhen 1797898500000 whenElapsed 637618917 com.ovolife}
+      tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+      type=RTC_WAKEUP origWhen=2026-12-22 08:15:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+7d8h55m13s897ms app_standby=-1s224ms device_idle=-- battery_saver=-1s224ms
+      whenElapsed=+7d8h55m13s897ms maxWhenElapsed=+7d8h55m13s897ms
+
+NOTE: Android protects ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED, so an app-UID broadcast via run-as is rejected (SecurityException recorded above). Indirect verification: app backgrounded, alarms exact with appops allow; appops deny removed the exact alarms; appops allow (without launching the app) re-created exact alarms, proving ExactAlarmPermissionReceiver handled the system permission-state broadcast and rescheduled.

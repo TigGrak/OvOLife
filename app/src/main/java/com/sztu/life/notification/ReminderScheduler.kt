@@ -16,7 +16,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Schedules exact class reminders for the next two weeks and keeps them topped up with a
- * daily WorkManager job. Reminders are recomputed on every app start, import and save.
+ * daily WorkManager job. Reminders are recomputed on every app start, import and save; if the
+ * exact-alarm permission is unavailable on Android 12+ it falls back to an inexact alarm.
  */
 object ReminderScheduler {
 
@@ -50,6 +51,10 @@ object ReminderScheduler {
         )
         cancelScheduledAlarms(app)
         val alarmManager = app.getSystemService(AlarmManager::class.java) ?: return
+        val mode = ReminderAlarmPolicy.mode(
+            Build.VERSION.SDK_INT,
+            ReminderAlarmPolicy.canScheduleExact(app),
+        )
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val codes = mutableSetOf<Int>()
         for (item in planned) {
@@ -68,9 +73,8 @@ object ReminderScheduler {
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
             runCatching {
-                if (exact) {
+                if (mode == ReminderAlarmPolicy.Mode.EXACT) {
                     alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pending)
                 } else {
                     alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pending)

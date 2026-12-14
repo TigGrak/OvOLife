@@ -238,7 +238,11 @@
     <string name="action_cancel">取消</string>
     <string name="timetable_preview_weeks">%1$d 周</string>
     <string name="settings_ignore_battery_optimization_active">已加入电池优化白名单</string>
+    <string name="settings_exact_alarm_title">精确闹钟权限</string>
+    <string name="settings_exact_alarm_granted">已授权，课程提醒可准时触发</string>
+    <string name="settings_exact_alarm_denied">未授权，提醒可能延迟，点击去授权</string>
 </resources>
+
 
 
 

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ovolife.app.R
 import com.ovolife.app.templateApp
 import com.sztu.life.SztuServices
@@ -61,6 +62,7 @@ import com.ovolife.app.ui.component.material.SegmentedDropdownItem
 import com.ovolife.app.ui.component.material.SegmentedListItem
 import com.ovolife.app.ui.component.material.SegmentedSwitchItem
 import com.sztu.life.account.AccountKind
+import com.sztu.life.notification.ReminderAlarmPolicy
 import com.sztu.life.notification.ReminderScheduler
 import com.sztu.life.session.SessionKind
 import kotlinx.coroutines.launch
@@ -80,10 +82,38 @@ private val REMINDER_MINUTES = listOf(5, 10, 15, 30)
  * Shared notification toggle for both Miuix and Material: the preference only becomes true after
  * POST_NOTIFICATIONS is actually granted (Android 13+).
  */
+private data class ExactAlarmPermissionUiState(
+    val needsPermission: Boolean,
+    val request: () -> Unit,
+)
+
+@Composable
+private fun rememberExactAlarmPermissionState(): ExactAlarmPermissionUiState {
+    val context = LocalContext.current
+    var canExact by remember { mutableStateOf(ReminderAlarmPolicy.canScheduleExact(context)) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        canExact = ReminderAlarmPolicy.canScheduleExact(context)
+        ReminderScheduler.reschedule(context)
+    }
+    LifecycleResumeEffect(Unit) {
+        canExact = ReminderAlarmPolicy.canScheduleExact(context)
+        onPauseOrDispose { }
+    }
+    val needsPermission = ReminderAlarmPolicy.requiresExactAlarmPermission(Build.VERSION.SDK_INT) && !canExact
+    return ExactAlarmPermissionUiState(needsPermission) {
+        if (needsPermission) {
+            runCatching { launcher.launch(ReminderAlarmPolicy.requestIntent(context)) }
+        }
+    }
+}
+
 @Composable
 private fun rememberNotificationsToggle(): (Boolean) -> Unit {
     val services = templateApp.services
     val context = LocalContext.current
+    val exactAlarm = rememberExactAlarmPermissionState()
     var pendingEnable by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -91,6 +121,7 @@ private fun rememberNotificationsToggle(): (Boolean) -> Unit {
         if (granted && pendingEnable) {
             services.featurePreferences.update { it.copy(notificationsEnabled = true) }
             ReminderScheduler.reschedule(context)
+            exactAlarm.request()
         }
         pendingEnable = false
     }
@@ -110,6 +141,7 @@ private fun rememberNotificationsToggle(): (Boolean) -> Unit {
             } else {
                 services.featurePreferences.update { it.copy(notificationsEnabled = true) }
                 ReminderScheduler.reschedule(context)
+                exactAlarm.request()
             }
         }
     }
@@ -152,6 +184,7 @@ fun FeatureSettingsCardMiuix() {
     var showSemesterDialog by remember { mutableStateOf(false) }
     val colorScheme = MiuixTheme.colorScheme
     val toggleNotifications = rememberNotificationsToggle()
+    val exactAlarm = rememberExactAlarmPermissionState()
     val refreshDayLabels = REFRESH_DAYS.map { stringResource(R.string.settings_auto_refresh_days, it) } +
         stringResource(R.string.settings_auto_refresh_never)
     val reminderMinuteLabels = REMINDER_MINUTES.map { stringResource(R.string.settings_reminder_minutes, it) }
@@ -231,6 +264,31 @@ fun FeatureSettingsCardMiuix() {
                     services.featurePreferences.update { it.copy(reminderMinutes = REMINDER_MINUTES[index]) }
                     ReminderScheduler.reschedule(context)
                 },
+            )
+        }
+        AnimatedVisibility(
+            visible = features.notificationsEnabled,
+            enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(220)),
+            exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150)),
+        ) {
+            ArrowPreference(
+                title = stringResource(R.string.settings_exact_alarm_title),
+                summary = stringResource(
+                    if (exactAlarm.needsPermission) {
+                        R.string.settings_exact_alarm_denied
+                    } else {
+                        R.string.settings_exact_alarm_granted
+                    },
+                ),
+                startAction = {
+                    Icon(
+                        Icons.Rounded.NotificationsActive,
+                        contentDescription = null,
+                        tint = colorScheme.onBackground,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                },
+                onClick = { exactAlarm.request() },
             )
         }
         ArrowPreference(
@@ -327,6 +385,7 @@ fun FeatureSettingsColumnMaterial() {
     var clearConfirm by remember { mutableStateOf(false) }
     var showSemesterDialog by remember { mutableStateOf(false) }
     val toggleNotifications = rememberNotificationsToggle()
+    val exactAlarm = rememberExactAlarmPermissionState()
     val refreshDayLabels = REFRESH_DAYS.map { stringResource(R.string.settings_auto_refresh_days, it) } +
         stringResource(R.string.settings_auto_refresh_never)
     val reminderMinuteLabels = REMINDER_MINUTES.map { stringResource(R.string.settings_reminder_minutes, it) }
@@ -384,6 +443,30 @@ fun FeatureSettingsColumnMaterial() {
                         ReminderScheduler.reschedule(context)
                     },
                 )
+                }
+            }
+            add {
+                AnimatedVisibility(
+                    visible = features.notificationsEnabled,
+                    enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(220)),
+                    exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150)),
+                ) {
+                    SegmentedListItem(
+                        onClick = { exactAlarm.request() },
+                        headlineContent = { Text(stringResource(R.string.settings_exact_alarm_title)) },
+                        supportingContent = {
+                            Text(
+                                stringResource(
+                                    if (exactAlarm.needsPermission) {
+                                        R.string.settings_exact_alarm_denied
+                                    } else {
+                                        R.string.settings_exact_alarm_granted
+                                    },
+                                ),
+                            )
+                        },
+                        leadingContent = { Icon(Icons.Rounded.NotificationsActive, null) },
+                    )
                 }
             }
             add {

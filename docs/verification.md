@@ -104,3 +104,15 @@
 - 门禁：`t2-gates.log` BUILD SUCCESSFUL；单测 89/0；connected 26/0（含新增 `PermissionManifestTest` 2 项）；lint/assembleDebug 通过。
 - ADB：aapt2/dumpsys 核对权限；`t2-permissions-battery.txt` 显示点击设置电池条目进入系统授权页，允许后 `dumpsys deviceidle whitelist` 出现 `user,com.ovolife,...`，返回设置显示“已加入电池优化白名单”。
 - 回归：`t2-pending-install-regression.txt` 复测 `pending_install=true` + 禁止安装权限，恢复前台仍停留 MainActivity，flag 清零；P1-15 不回归。
+
+### T3 精确闹钟完整实现（完成）
+- 代码：新增 `ReminderAlarmPolicy`（EXACT/FALLBACK 选择、权限判断、权限变化广播识别、请求 Intent）；`ReminderScheduler` 使用策略并在未授权时 `setAndAllowWhileIdle`；新增 `ExactAlarmPermissionReceiver` 监听 `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`；Miuix/Material 提醒设置增加精确闹钟权限状态/引导，首次开启提醒时自动拉起授权页；权限返回/恢复后重排。
+- 单测：`ReminderAlarmPolicyTest` 4 项（<12 精确、>=12 已授权精确、>=12 未授权降级/提示、权限变化广播判定）。全量单测 93/0。
+- ADB：
+  - `SCHEDULE_EXACT_ALARM allow` + 种子课表：`dumpsys alarm` 显示两条未来提醒，`window=0 exactAllowReason=permission`（`t3-exact-alarm.txt`）。
+  - `SCHEDULE_EXACT_ALARM deny`：同样两条提醒变为 `window=+1h0m0s0ms`（`setAndAllowWhileIdle` 降级）；设置页显示“未授权，提醒可能延迟，点击去授权”，点击进入系统“闹钟和提醒”页（`t3-exact-alarm-ui.txt`、`t3-exact-settings-*.xml`）。
+  - 授权后设置页显示“已授权，课程提醒可准时触发”（`t3-exact-settings-granted.xml`）。
+  - 授权变化：应用后台、无启动时 `appops allow/deny` 触发精确/取消/重排；直接 run-as 发送受保护广播被系统拒绝已记录，随后通过权限授予后活跃提醒恢复证明接收器工作（`t3-exact-receiver.txt`）。
+  - 重启：`adb reboot` 后未启动 App，约 10s 内 `ReminderBootReceiver` 恢复两条跨日提醒（`t3-boot-reschedule.txt`）；开机后 5s 初次检查尚未恢复，延时后恢复，属系统启动广播时序。
+  - 清除课表：UI 清除后活跃 CLASS_REMINDER 为 0，`sztu_timetable.xml`/`sztu_reminders.xml` 为空；dumpsys 仅保留 alarm_cancelled 历史（`t3-clear-cancel.txt`）。
+- 门禁：`t3-gates.log` BUILD SUCCESSFUL；connected 26/0；lint/assembleDebug 通过。

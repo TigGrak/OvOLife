@@ -1,0 +1,19 @@
+=== 2026-12-14T23:20:45.5378458+08:00 serial=emulator-5554
+WaitTime: 2291
+Complete
+清除课表 => [95,1829][985,1898]
+将删除课表、已保存的教务登录和提醒，此操作不可撤销。 => [95,1930][985,2052]
+取消 => [258,2144][346,2208]
+清除 => [734,2144][822,2208]
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+type=RTC_WAKEUP tag=*walarm*:com.sztu.life.action.CLASS_REMINDER
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map />
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map />
+
+active CLASS_REMINDER blocks after clear: 0 (dumpsys history still lists Reason=alarm_cancelled entries).
