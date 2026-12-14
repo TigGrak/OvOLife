@@ -116,3 +116,10 @@
   - 重启：`adb reboot` 后未启动 App，约 10s 内 `ReminderBootReceiver` 恢复两条跨日提醒（`t3-boot-reschedule.txt`）；开机后 5s 初次检查尚未恢复，延时后恢复，属系统启动广播时序。
   - 清除课表：UI 清除后活跃 CLASS_REMINDER 为 0，`sztu_timetable.xml`/`sztu_reminders.xml` 为空；dumpsys 仅保留 alarm_cancelled 历史（`t3-clear-cancel.txt`）。
 - 门禁：`t3-gates.log` BUILD SUCCESSFUL；connected 26/0；lint/assembleDebug 通过。
+
+### T4 删除泄露 Cookie 与仓库卫生（完成）
+- 已删除 `.tools/jwtest/cookies.txt`（原文件 458 字节，含真实会话 Cookie；仅删除该文件，`.tools/jwtest/login.html`、`post.html` 及其他 .tools 文件未动）。
+- 根 `.gitignore` 补充 `cookies.txt`、`dist/*.tmp`；原有 `.tools/`、`.gradle-home*/` 保留。OvOLife `.gitignore` 已包含 `.tools/`、`.gradle-home*/`。
+- 历史检查：根目录不是 git 仓库；OvOLife 与 ovolife-pages 的可用 git 历史未发现 `cookies.txt`/`jwtest` 路径（只报告风险，不重写历史）。
+- 按用户 D8：该文件视为已泄露，验收后请修改相关账号密码。
+- 阻断项：P2-40 标记 resolved（T4）；D8 resolved。
