@@ -237,7 +237,9 @@
     <string name="password_hide">隐藏密码</string>
     <string name="action_cancel">取消</string>
     <string name="timetable_preview_weeks">%1$d 周</string>
+    <string name="settings_ignore_battery_optimization_active">已加入电池优化白名单</string>
 </resources>
+
 
 
 

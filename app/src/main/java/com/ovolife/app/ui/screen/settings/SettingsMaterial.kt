@@ -132,6 +132,7 @@ fun SettingPagerMaterial(
             )
 
             val context = androidx.compose.ui.platform.LocalContext.current
+            val batteryOptimization = rememberBatteryOptimizationState()
             SegmentedColumn(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 content = listOf(
@@ -156,22 +157,17 @@ fun SettingPagerMaterial(
                     },
                     {
                         SegmentedListItem(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(com.ovolife.app.ui.util.BatteryOptimization.requestIntent(context))
-                                }.onFailure {
-                                    runCatching {
-                                        context.startActivity(
-                                            android.content.Intent(
-                                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                android.net.Uri.parse("package:${context.packageName}"),
-                                            ),
-                                        )
-                                    }
-                                }
-                            },
+                            onClick = { batteryOptimization.request() },
                             headlineContent = { Text(stringResource(R.string.settings_ignore_battery_optimization)) },
-                            supportingContent = { Text(stringResource(R.string.settings_ignore_battery_optimization_summary)) },
+                            supportingContent = {
+                                Text(
+                                    if (batteryOptimization.ignoring) {
+                                        stringResource(R.string.settings_ignore_battery_optimization_active)
+                                    } else {
+                                        stringResource(R.string.settings_ignore_battery_optimization_summary)
+                                    },
+                                )
+                            },
                             leadingContent = {
                                 Icon(Icons.Filled.BatterySaver, null)
                             },

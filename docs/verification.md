@@ -96,3 +96,11 @@
 - 回归：`NavigatorTest` 更新为 Main/About/ColorPalette；`PublishedTranslationsTest` 共享键列表移除已删除 `home_learn_more_url`。
 - 门禁：`t1-gates.log`，BUILD SUCCESSFUL；单测 89 tests / 0 failures；connected 24 tests / 0 failures（测试数下降是 T1 明确删除 Home/Permission 死测试导致，无新增失败）；lint/assembleDebug 通过。
 - ADB：安装 debug APK、清数据启动 MainActivity；三页 tab 可切换；设置点击校园卡入口启动 WebLoginActivity 并返回，无 AndroidRuntime 崩溃（t1-navigation.txt/t1-initial.xml/t1-settings.xml/t1-login.xml）。
+
+### T2 权限清理与电池优化入口（完成）
+- Manifest：新增 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`；移除 ACCESS_NETWORK_STATE（合并后仍由 WorkManager 传递引入，保留以支撑后台提醒/同步）；MANAGE_EXTERNAL_STORAGE、RECORD_AUDIO 未声明。保留 INTERNET、POST_NOTIFICATIONS、SCHEDULE_EXACT_ALARM、RECEIVE_BOOT_COMPLETED、REQUEST_INSTALL_PACKAGES、FOREGROUND_SERVICE、FOREGROUND_SERVICE_DATA_SYNC。
+- 设置：Miuix/Material 的“忽略电池优化”入口改为 `BatteryOptimization` + `rememberBatteryOptimizationState`，显示“已加入电池优化白名单”状态；未加入时请求 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，失败回退系统列表。
+- 隐私：`docs/PRIVACY.md` 更新权限说明（含电池优化、移除未使用权限、非官方发布说明）。
+- 门禁：`t2-gates.log` BUILD SUCCESSFUL；单测 89/0；connected 26/0（含新增 `PermissionManifestTest` 2 项）；lint/assembleDebug 通过。
+- ADB：aapt2/dumpsys 核对权限；`t2-permissions-battery.txt` 显示点击设置电池条目进入系统授权页，允许后 `dumpsys deviceidle whitelist` 出现 `user,com.ovolife,...`，返回设置显示“已加入电池优化白名单”。
+- 回归：`t2-pending-install-regression.txt` 复测 `pending_install=true` + 禁止安装权限，恢复前台仍停留 MainActivity，flag 清零；P1-15 不回归。

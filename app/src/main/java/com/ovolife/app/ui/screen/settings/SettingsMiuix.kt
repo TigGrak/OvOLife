@@ -166,6 +166,7 @@ fun SettingPagerMiuix(
                             .fillMaxWidth(),
                     ) {
                         val miuixContext = androidx.compose.ui.platform.LocalContext.current
+                        val batteryOptimization = rememberBatteryOptimizationState()
                         ArrowPreference(
                             title = stringResource(R.string.settings_background_autostart),
                             summary = stringResource(R.string.settings_background_autostart_summary),
@@ -190,7 +191,11 @@ fun SettingPagerMiuix(
                         )
                         ArrowPreference(
                             title = stringResource(R.string.settings_ignore_battery_optimization),
-                            summary = stringResource(R.string.settings_ignore_battery_optimization_summary),
+                            summary = if (batteryOptimization.ignoring) {
+                                stringResource(R.string.settings_ignore_battery_optimization_active)
+                            } else {
+                                stringResource(R.string.settings_ignore_battery_optimization_summary)
+                            },
                             startAction = {
                                 Icon(
                                     Icons.Rounded.BatterySaver,
@@ -199,20 +204,7 @@ fun SettingPagerMiuix(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            onClick = {
-                                runCatching {
-                                    miuixContext.startActivity(com.ovolife.app.ui.util.BatteryOptimization.requestIntent(miuixContext))
-                                }.onFailure {
-                                    runCatching {
-                                        miuixContext.startActivity(
-                                            android.content.Intent(
-                                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                android.net.Uri.parse("package:${miuixContext.packageName}"),
-                                            ),
-                                        )
-                                    }
-                                }
-                            },
+                            onClick = { batteryOptimization.request() },
                         )
                     }
 

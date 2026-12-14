@@ -1,6 +1,6 @@
 # 隐私说明（草案）
 
-OvOLife 是非官方校园工具，与深圳技术大学无隶属或授权关系。本说明描述 OvOLife 当前版本的数据处理方式，上架前需由发布者复核并与商店隐私标签保持一致。
+OvOLife 是非官方校园工具，与深圳技术大学无隶属或授权关系。本说明描述 OvOLife 当前版本的数据处理方式；正式发布前由发布者复核。
 
 ## 处理的数据
 
@@ -19,11 +19,13 @@ OvOLife 是非官方校园工具，与深圳技术大学无隶属或授权关系
 
 ## 权限
 
-- `INTERNET` / `ACCESS_NETWORK_STATE`：访问上述校园与更新接口。
+- `INTERNET`：访问上述校园与更新接口。
 - `POST_NOTIFICATIONS`：课程提醒与课表变更通知。
 - `REQUEST_INSTALL_PACKAGES`：应用内更新时打开系统安装器（用户主动触发）。
+- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`：仅在用户从设置页主动点击“忽略电池优化”时请求系统白名单，用于后台刷新与提醒。
 - `SCHEDULE_EXACT_ALARM` / `RECEIVE_BOOT_COMPLETED`：课程提醒准时触发与重启后恢复。
 - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC`：应用内更新下载进度通知。
+- 不申请 `MANAGE_EXTERNAL_STORAGE`、`RECORD_AUDIO`、`ACCESS_NETWORK_STATE` 等未使用权限。
 
 ## 删除数据
 

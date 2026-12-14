@@ -238,7 +238,9 @@
     <string name="password_hide">Hide password</string>
     <string name="action_cancel">Cancel</string>
     <string name="timetable_preview_weeks">%1$d weeks</string>
+    <string name="settings_ignore_battery_optimization_active">Currently on the battery-optimization allowlist</string>
 </resources>
+
 
 
 
