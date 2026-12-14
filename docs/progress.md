@@ -1,30 +1,43 @@
 # 修复进度
 
-更新时间：2026-12-14（收尾阶段）
+更新时间：2026-12-14（Round 2 / T1–T8 收尾）
 
-## 当前项
-- 全部代码修复、本地化、单测、lint、assembleDebug、connectedDebugAndroidTest 与 ADB 关键验收已完成。
-- 硬性清单：84 verified / 3 blocked / 0 open / 0 in_progress（详见 `hard-checklist.md`）。
+## 当前结论
 
-## 已完成
-- 基线：模拟器 emulator-5554（API 37，x86_64），测试/构建/仪器测试/安装记录在 `docs/adb-evidence/00-baseline-*`。
-- G1：考试合并保留、手动导入解析修复、revision 递增、TimetableStore 监听/备份、校园卡二维码刷新、退出登录清理。
-- G2：AlarmManager 跨日/精确提醒 + 每日补排 + 开机重排；设置入口二次触发修复；通知权限（Miuix+Material）；清除课表取消提醒/清会话。
-- G3：删除 debug 自动下载；下载长度/SHA-256/APK 签名验证；安装 Activity/通知 PendingIntent；下载互斥/截断/后台线程 Toast 修复；安装权限循环修复；更新检查状态/预发布比较/并发修复。
-- G4：可见 `WebLoginActivity`（SSO/验证码/2FA）；`SessionCookieJar` + `SecureSessionStore` 按服务隔离；`JwxtClient`/`TimetableImporter` 与 `CampusCardHttpClient` 走 OkHttp；删除全部隐藏 WebView 抓取；WebView init/onRenderProcessGone/销毁处理；移除全局 `removeAllCookies/deleteAllData`。
-- G5：OvOLife 为唯一主线；ksu-app 归档并改 `com.ovolife.archive`；根 LICENSE、OvOLife/ksu-app 第三方声明、签名文档、隐私文档、CI、README/dist 清单已更新；release 不再回退 debug 签名（输出 unsigned）。
-- G6：本地化 120 个字符串键（en/zh-CN/zh-TW/zh-HK），移除硬编码中文；死代码/未用依赖（glance/apksign）清理；UI 单时钟 ticker + 课程预分组；单元/仪器测试扩充。
-- 单测：最终 94 tests / 0 failures。lint：通过。assembleDebug：通过。connectedDebugAndroidTest：43 tests / 0 failures。release：组装成功，输出 unsigned（final-gate.log / final-connected-results.xml / final-release.log）。
-- 最终冒烟：最终 debug APK 安装、清数据、冷启动与可见登录页启动成功（final-install-smoke.txt / final-visible-login-smoke.txt / final-visible-login.png）；无崩溃日志。
-- 临时根目录 `docs/adb-evidence` 已清理；模拟器已停止。
+T1–T8 全部完成并分别提交；硬性清单为 **86 verified / 1 blocked / 0 open / 0 in_progress**。唯一 blocked 为 P2-09（下一学期校历未发布，D9）。上一轮 G1–G6 的交付基线为 commit `c70da14`。
 
-## 未完成
-- 无 open/in_progress 清单项。
+## 任务与提交
 
-## Blocked
-- P2-09：下一学期官方校历数据缺失（D9）。
-- P2-27：Home/Permission 页面去留属产品决策（D7）。
-- P2-40：`.tools/jwtest/cookies.txt` 含真实会话 Cookie，删除需用户确认（D8）。
+| 任务 | commit | 结果 |
+| --- | --- | --- |
+| 基线 | `c70da14` | Round 2 开始前全量门禁：单测 94/0、connected 43/0、lint/assembleDebug 通过 |
+| T1 删除 Home/Permission | `e371927` | 删除死页面/死路由/模板权限逻辑与对应测试；三页导航与可见登录仍可达；单测 89/0、connected 24/0 |
+| T2 权限清理与电池优化入口 | `0bf06be` | 保留安装/电池优化/通知/精确闹钟/开机/FGS 权限；删除未用权限；电池优化状态入口；P1-15 复测；connected 26/0 |
+| T3 精确闹钟 | `43327bd` | 权限引导/状态、权限变化接收器、未授权降级；单测 93/0；ADB allow/deny、重排、开机、清课表验证 |
+| T4 删除泄露 Cookie | `313644b` | 删除 `.tools/jwtest/cookies.txt`；检查可用 git 历史未发现该文件；提醒改密码 |
+| T5 唯一主线与文档 | `750bc89` | D1/D2 resolved；D3 deferred；README/decisions/fix-plan 更新；aapt2 核对 `com.ovolife` |
+| T6 真实账号验收 | `ac9e884` | 教务真实登录/导入/刷新/考试保留/脱敏 fixture；校园卡真实登录、可见 WebView 兜底、退出/重登/60s 自动刷新验证；单测 98/0、connected 26/0 |
+| T7 下学期校历 | `6a60976` | P2-09 保持 blocked；手动学期入口可达并显示容错提示；不伪造 2027 数据；connected 26/0 |
+| T8 最终回归 | 本次收尾提交（最终 hash 见交付报告） | 最终全量门禁通过；文档/证据/清理完成 |
 
-## 下一步
-- 交付完成；后续仅按 D3/D7/D8/D9/D10 等用户决策处理 blocked 项。
+## 最终门禁
+
+- 命令：`gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:connectedDebugAndroidTest --offline --console=plain`
+- 结果：BUILD SUCCESSFUL（`t8-gates.log`）
+  - 单测：**98 tests / 0 failures**
+  - connected：**26 tests / 0 failures**
+  - lint / assembleDebug：通过
+- 最终 release：`assembleRelease` 成功；产物为 unsigned（`t8-release-signing.txt`），`apksigner` 报 `DOES NOT VERIFY / Missing META-INF/MANIFEST.MF`；D3 仍 deferred，未伪造正式签名。
+- 测试数变化说明：T1 按 D7 明确删除 Home/Permission 死测试，T6 新增真实脱敏 fixture、Cookie 作用域等回归；connected 数量下降不是跳过测试，没有新增失败。
+
+## 真实账号验收摘要
+
+- 教务：通过可见 `WebLoginActivity` 登录成功；修复学校 HTTP 跳转（同域升级 HTTPS）和同名 `JSESSIONID` 被覆盖；真实导入 31 条记录（常规 23 + 考试 8），刷新后 revision 1→2，考试 8 条保留；fixture 已脱敏。
+- 校园卡：学号认证真实登录成功并保存加密会话；真实页面为 JS 渲染，静态 HTTP 无二维码；按 T6 约定降级到可见 WebView，已显示真实 QR 图片/余额页并验证 60 秒自动刷新（QR 图片哈希 65 秒后变化）；退出清理会话与学校 WebView Cookie，保留教务会话；重新登录显示新表单并重建会话；仅一个真实账号，未验证不同账号切换。
+- 证据均脱敏：没有密码、验证码、Cookie 值、学号/姓名进入仓库、文档、证据或提交信息。真实账号验收后请修改相关账号密码。
+
+## 其他状态
+
+- D1/D2 resolved；D3 deferred（发布前正式 keystore + CI Secret）；D4–D8、D10 resolved；D9/P2-09 blocked。
+- 临时 raw HTML、截图、CDP 脚本、Cookie 数据库副本和设备缓存已删除；模拟器验收后停止。
+- 仍需用户处理：D3 正式签名（发布前）；P2-09 下一学期官方校历；修改真实账号密码。

@@ -151,3 +151,11 @@
 - 容错：`SemesterApi.syncBaseline` 仅在 `SemesterCalendar.current` 校验通过且匹配当前日期时更新 `semesterStart`；网络失败/无匹配时保持旧值。`SemesterCalendarTest` 覆盖无效 schema、非周一、日期不匹配及 2027-02-01 无匹配返回 null；T7 全量单测 98/0。
 - 手动入口：设置页“学期起始日”行可达，显示容错提示“远程校历不可用或未匹配当前学期时，保留此处设置。”；点击弹出日期选择器（`t7-semester.txt`、`t7-settings.xml`），保存写 `semesterStart` 并重排提醒，`WeekMath`/提醒/widget 使用该 firstMonday。
 - 门禁：`t7-gates.log` BUILD SUCCESSFUL；connected 26/0；lint/assembleDebug 通过。
+
+### T8 最终回归与门禁（完成）
+- 命令：`gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:connectedDebugAndroidTest --offline --console=plain`
+- 结果：BUILD SUCCESSFUL（t8-gates.log）；单测 **98 tests / 0 failures**；connected **26 tests / 0 failures**；lint/assembleDebug 通过。T8 最终 connected 结果：t8-connected.xml。
+- Release：最终 `assembleRelease` BUILD SUCCESSFUL；`apksigner` 仍为 `DOES NOT VERIFY / Missing META-INF/MANIFEST.MF`（unsigned，t8-release-signing.txt）；D3 仍 deferred，未伪造签名。
+- 说明：前轮基线单测 94/0、connected 43/0；T1 明确删除 Home/Permission 死测试，后续 T6 新增脱敏 fixture/真实解析回归/Cookie 作用域测试，connected 26/0；没有新增失败。
+- 清单最终统计：P1 27 verified；P2 41 verified + 1 blocked（P2-09）；P3 10 verified；优化 8 verified；合计 **86 verified / 1 blocked / 0 open / 0 in_progress**。
+- 清理：临时 raw HTML、截图、CDP 脚本、Cookie 数据库副本和设备缓存已删除；真实账号验证后请修改相关账号密码（含已泄露 Cookie）。
