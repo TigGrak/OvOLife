@@ -229,11 +229,21 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // Page top bars already apply their own status-bar insets. Keep the outer
+                    // Scaffold handling the bottom/edge insets so the pre-audit top-bar
+                    // position is preserved in both Material and Miuix.
+                    val outerInsets = WindowInsets.systemBars.only(
+                        WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+                    )
                     when (uiMode) {
-                        UiMode.Material -> androidx.compose.material3.Scaffold { innerPadding ->
+                        UiMode.Material -> androidx.compose.material3.Scaffold(
+                            contentWindowInsets = outerInsets,
+                        ) { innerPadding ->
                             Box(modifier = Modifier.padding(innerPadding)) { navDisplay() }
                         }
-                        UiMode.Miuix -> Scaffold { innerPadding ->
+                        UiMode.Miuix -> Scaffold(
+                            contentWindowInsets = outerInsets,
+                        ) { innerPadding ->
                             Box(modifier = Modifier.padding(innerPadding)) { navDisplay() }
                         }
                     }

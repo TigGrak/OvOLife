@@ -181,3 +181,10 @@
 - 真实账号：教务原生表单 → 隐藏 WebView 代填 → RESULT_OK → 课程同步成功；校园卡原生验证码读取/填写 → RESULT_OK → 会话保存，既有 JS 二维码兜底仍可用；可见网页登录按钮可打开 WebLoginActivity。详见 `round3-r3-native-login.txt`、`round3-r3-visible-fallback.txt`。
 - 测试：新增 `SztuLoginPagesTest` 4 单测；`LoginInjectionInstrumentedTest` 3、`LoginFormActivityLifecycleTest` 3、`WebCookieCleanerInstrumentedTest` 2；既有 Cookie/退出测试通过。最终 unit **102/0**、connected **34/0**、lint/assembleDebug 通过（`round3-r3-gates.log`、`round3-r3-connected.xml`）。
 - 限制：2FA 真实账号未触发（代码路径为超时显示 WebView/网页兜底）；校园卡真实 QR 仍是 JS 渲染页，HTTP 静态解析失败后走 T6 可见兜底；原生表单使用 Material 主题。
+
+### Round 3 / 需求四：恢复审计前顶栏（完成）
+
+- 基准 commit：`c70da14^` = `7fe56fbc8e59d6f16dc5cda8271c3f93dda096f9`；核对记录在 `round3-r4-baseline.txt`。基准/当前顶栏样式代码相同，实际差异来自审计 `c70da14` 给 `MainActivity` 外层 Scaffold 加的 `innerPadding`：顶栏下移 63 px、底栏上移 63 px。
+- 恢复：`MainActivity` 外层 `contentWindowInsets` 排除 top，保留 Bottom/Horizontal，Material 与 Miuix 都生效；页面内部顶栏实现未重画，未恢复 Home/Permission，保留 T1/T2/T3/T6/R1–R3 的所有审计修复。没有整文件 revert 基准。
+- 对比：base/after 空课表大标题像素 bbox（Material 47,261-227,346；Miuix 72,226-231,303）一致；截图 `round3-r4-topbar-compare.png`。主题矩阵覆盖 Material/Miuix × light/dark/AMOLED/Monet 与课表/设置/校园卡，fatal=0（`round3-r4-matrix.txt`、`round3-r4-theme-matrix.png`）。横屏旋转验证无 FATAL（`round3-r4-rotation.txt`）。
+- 最终门禁：unit **102/0**、connected **34/0**、lint/assembleDebug 通过（`round3-r4-gates.log`、`round3-r4-connected.xml`）；release 成功且 unsigned（`round3-r4-release.txt`）。

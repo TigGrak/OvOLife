@@ -1,0 +1,3 @@
+=== R4 rotation/config-change check
+Material dark landscape: top_title=课表@93,455 fatal=0
+Miuix dark landscape: top_title=课表@68,200 fatal=0

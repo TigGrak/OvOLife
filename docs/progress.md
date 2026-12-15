@@ -42,16 +42,19 @@ T1–T8 全部完成并分别提交；硬性清单为 **86 verified / 1 blocked 
 - 临时 raw HTML、截图、CDP 脚本、Cookie 数据库副本和设备缓存已删除；模拟器验收后停止。
 - 仍需用户处理：D3 正式签名（发布前）；P2-09 下一学期官方校历；修改真实账号密码。
 
-## Round 3 任务进度（进行中）
+## Round 3 任务进度（完成）
 
 | 任务 | commit | 状态 |
 | --- | --- | --- |
-| 0. 基线与诊断 | 待提交 | 基线通过（98/0、26/0）；`docs/round3-diagnosis.md` 草案完成 |
-| R1 APK/项目体积 | R1 待提交 | 已完成体积诊断、移除未使用 Compose tooling/preview、门禁通过（debug 25,134,340 B） |
-| R2 Android Studio Run | pending | 已取 IDE 日志，待文档与验证 |
-| R3 原生表单+WebView 代填 | pending | 诊断与安全方案已记录 |
-| R4 恢复旧顶栏 | pending | 历史候选已列出，待用户确认目标版本 |
+| 0. 基线与诊断 | `f21518b` 后基线 | 基线通过（98/0、26/0）；`docs/round3-diagnosis.md` 已完成 |
+| R1 APK/项目体积 | `4dfcd1d` | 已完成体积诊断、移除未使用 Compose tooling/preview、门禁通过（debug 25,134,340 B） |
+| R2 Android Studio Run | `0ebc804` | IDE 日志取证、部署修复文档、手动 installDebug/am start/logcat 验证通过 |
+| R3 原生表单+WebView 代填 | `144c407` | 原生表单/受控 WebView/注入与安全测试；真实教务/校园卡登录通过；unit 102/0、connected 34/0 |
+| R4 恢复旧顶栏 | 本提交（最终 hash 见交付报告） | 基准 `7fe56fb` 确认；Material/Miuix 顶栏位置恢复；主题矩阵/旋转/全量门禁通过 |
 
-- R2 Android Studio Run：已补脱敏 IDE 日志证据与 `docs/android-studio.md`；当前 debug 包已验证可被 package manager 安装、`run-as` 成功、am start 成功、logcat 无 FATAL；commit 待记录。
+- R2 Android Studio Run：已补脱敏 IDE 日志证据与 `docs/android-studio.md`；当前 debug 包已验证可被 package manager 安装、`run-as` 成功、am start 成功、logcat 无 FATAL；commit 已记录。
 
-- R3 原生表单 + WebView 代填：新增 LoginFormActivity/SztuLoginPages/LoginSessionCapture；真实教务/校园卡登录成功，Cookie 保持按服务隔离，成功捕获后现有 HTTP 同步/兜底不回归；新增 4 单测 + 8 仪器测试，unit 102/0、connected 34/0。commit 待记录。
+- R3 原生表单 + WebView 代填：新增 LoginFormActivity/SztuLoginPages/LoginSessionCapture；真实教务/校园卡登录成功，Cookie 保持按服务隔离，成功捕获后现有 HTTP 同步/兜底不回归；新增 4 单测 + 8 仪器测试，unit 102/0、connected 34/0。commit 已记录。
+
+- R4 顶栏恢复：基准 `7fe56fb`（c70da14^）确认；审计外层 Scaffold 的 top inset 使顶栏下移 63px，恢复为 Bottom+Horizontal 后 Material/Miuix 顶栏位置与基准一致；主题矩阵/旋转无 FATAL；全量 unit 102/0、connected 34/0、release unsigned。commit 已记录。
+

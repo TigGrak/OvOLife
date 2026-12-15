@@ -156,3 +156,42 @@
 - 测试与门禁：新增 `SztuLoginPagesTest`（4 单测）、`LoginInjectionInstrumentedTest`（3）、`LoginFormActivityLifecycleTest`（3：真实 renderer crash、返回取消、配置变更重建 WebView）、`WebCookieCleanerInstrumentedTest`（2：服务 Cookie 隔离）；既有 `CampusCardLogoutTest`/`SecureSessionStoreTest` 继续覆盖退出/会话隔离。全量 unit **102/0**、connected **34/0**、lint/assembleDebug 通过（`round3-r3-gates.log`、`round3-r3-connected.xml`）。
 - 限制：真实账号这次未触发 2FA，2FA 只验证了页面/代码路径（超时显示 WebView + 网页兜底）；教务登录页面初始无验证码，若出现可见验证码则走网页兜底，没有强行读取；原生表单固定 Material 主题（不影响主 App 的 UI 模式）。
 - 证据：`round3-r3-native-login.txt`、`round3-r3-visible-fallback.txt`、`round3-r3-injection-test.log`、`round3-r3-lifecycle-test.log`、`round3-r3-cookie-lifecycle-tests.log`、`round3-r3-gates.log`、`round3-r3-connected.xml`。
+
+### 4.3 补充定位（TimetableScreen 实际顶栏）
+
+进一步对 `TimetableScreen.kt` 执行历史检查（此前列表只列了顶层页面，实际准备好课表后的顶栏在这里）：
+
+- `51e89a3`（Overlay timetable headers with blur backdrop）/ `c5fddfb`（Fix overlay header hit area and scroll offset）：把课表 header 改成覆盖在内容上的 overlay，Miuix 使用 blur；这是当前“内容滚到顶栏下面”的形态来源。
+- `59bd2cf`（Use Material3 TopAppBar for MD3 timetable header）：Material 模式的准备好课表 header 从共用自定义 header 改为 Material3 `TopAppBar`；当前 `MaterialTimetableHeader` 即该路径。
+- `c67ad45`（One-shot timeline centering and mode-aware blur colors）：改变 blur 颜色/时间轴居中。
+- `6bfcf96`（Kit-style icon buttons; hide campus actions unless ready）：顶栏图标按钮改成 Kit 风格。
+- `21711b7`/`02d67ba`/`4cbf451`/`b67b4e3`：校园卡顶栏的 largeTitle、Material blur、恢复等局部变化。
+- 当前 HEAD 的顶层页面（空课表、设置、校园卡）使用 `BlurredBar`+Miuix `TopAppBar` / Material `LargeFlexibleTopAppBar`；准备好课表的 Material header 则用 `TopAppBar`。空/非空和两种 UI 模式之间存在不一致，但没有用户先前指定的截图/版本，仍无法唯一确定“以前”。
+
+建议确认以下候选之一：
+
+1. **A. 课表 header 恢复为 overlay/blur 之前**：针对 `51e89a3`/`c5fddfb`/`c67ad45` 还原顶栏为普通流式 header（保留后续 bug 修复）。
+2. **B. Material 课表 header 恢复为 `59bd2cf` 之前**：两个 UI 模式共用自定义 header，不使用 Material3 TopAppBar。
+3. **C. 顶栏操作图标恢复为 `6bfcf96` 之前**（Material icon 风格）。
+4. **D. 校园卡顶栏恢复为 `21711b7` 之前的大标题/或 `02d67ba` 前的 Material blur**。
+5. **E. 另一个 commit 或截图**。
+
+需要用户确认目标候选/提供截图后再修改顶栏；不凭猜测重画。
+
+### 4.4 用户确认后的基准与执行结果（需求四）
+
+- 用户确认目标为审计修复开始前的设计，而非某个中间样式。`git rev-parse c70da14^` = **7fe56fbc8e59d6f16dc5cda8271c3f93dda096f9**；`git log --oneline c70da14^ -5` 为 `7fe56fb` 及其之前的普通功能 commit；`c70da14` 是审计修复主提交。基准与当前 HEAD 的详细核对见 `round3-r4-baseline.txt`。
+- 基准与当前 HEAD 在顶栏上的实际视觉差异（经 1080x2400 基线与修复后截图/UI bounds 对照）：
+  - 基准 Material 空课表大标题 bbox `(47,261)-(227,346)`，修复后 `(47,261)-(227,346)`；Miuix 基准 `(72,226)-(231,303)`，修复后相同。
+  - 差异来自审计 `c70da14` 在 `MainActivity.kt` 外层 `Scaffold` 给 `navDisplay()` 增加 `innerPadding`：页面顶栏整体下移 63 px，底部导航上移 63 px。页面自身的 TopAppBar/header 样式并未被 c70da14 重画。
+  - 基准和当前在 `TimetablePage.kt`、`TimetableScreen.kt`、`SettingsMaterial.kt`、`SettingsMiuix.kt`、`CampusCardPage.kt`、`WebImportActivity.kt` 的顶栏差异是标题/描述本地化与 action 接线；`CampusTopActions` 仍是同一 `KitTopBarIconButton` 样式。`Theme.kt` 的 AMOLED/Monet 修复、`BlurredBar` 等未改回。
+- Material(MD3) 顶栏文件：`app/src/main/java/com/sztu/life/timetable/ui/TimetablePage.kt`（EmptyTimetablePage 的 `LargeFlexibleTopAppBar`）、`timetable/ui/TimetableScreen.kt`（MaterialTimetableHeader 的 Material3 `TopAppBar`）、`ovolife/app/ui/screen/settings/SettingsMaterial.kt`（`TopBar`/`LargeFlexibleTopAppBar`）、`campuscard/CampusCardPage.kt`（CampusCardMaterial 的 `LargeFlexibleTopAppBar` + Material `CampusTopActions`）、`timetable/importer/WebImportActivity.kt`（Material3 `TopAppBar`），以及共享的 `ui/KitTopBarIconButton.kt`。
+- Miuix 顶栏文件：`TimetablePage.kt`（MiuixScaffold + BlurredBar + Miuix `TopAppBar`/`largeTitle`）、`TimetableScreen.kt`（Miuix `TimetableHeader` + `BlurredBar`）、`SettingsMiuix.kt`（BlurredBar + Miuix `TopAppBar`）、`CampusCardPage.kt`（CampusCardMiuix + BlurredBar + Miuix `TopAppBar`/`CampusTopActions`），以及共享 `BlurredBar`/`rememberBlurBackdrop`/`KitTopBarIconButton`。
+- 审计与 AI 重设计的边界：审计 `c70da14` 没有重画 Material/Miuix 顶栏的内部样式；唯一造成基准→当前顶栏视觉差异的是外层 Scaffold 的 inset padding。T1–T8、R1–R3 也未改顶栏样式。基准之前的 top bar 重构 commit（`51e89a3`/`c5fddfb`/`59bd2cf`/`c67ad45`/`6bfcf96`，以及校园卡 `21711b7`/`02d67ba`/`4cbf451`/`b67b4e3`）都已包含在基准内，未在本轮撤销；没有恢复 Home/Permission 页面，T1 删除结果保留。
+- 最小恢复：仅修改 `MainActivity.kt` 外层 `Scaffold` 的 `contentWindowInsets`，从完整 systemBars 改为 `Bottom + Horizontal`，使顶栏不再被外层重复施加状态栏 top inset；仍使用 `innerPadding`，保留审计的底部/水平部署行为与 lint 兼容。没有整文件 revert 基准，也没有改动数据/安全/权限/导入逻辑。
+- 验证：
+  - 基准/修复后截图对比与 Material/Miuix 主题矩阵：`round3-r4-topbar-compare.png`、`round3-r4-theme-matrix.png`。
+  - 矩阵（`round3-r4-matrix.txt`）：Material/Miuix × light/dark/AMOLED/Monet，覆盖课表/设置/校园卡顶栏；标题存在且位置按 UI 模式一致；所有组合 fatal=0。Material 顶栏标题 bounds `[43,231][...,367]`，Miuix `[68,200][...,321]`。
+  - 旋转：Material dark 与 Miuix dark 横屏顶栏仍存在、无 FATAL/Resources$NotFound（`round3-r4-rotation.txt`）。
+  - 全量门禁：unit 102/0，connected 34/0，lint/assembleDebug 通过（`round3-r4-gates.log`）；release 构建成功且 unsigned（`round3-r4-release.txt`）。
+- 备份/回滚：R4 仅 1 个源文件修改，完整 diff 见对应 commit。底部/水平审计 padding 保留；如果未来要求连底栏也回到基准，需要另行确认，不属于本次“只恢复顶栏”范围。
