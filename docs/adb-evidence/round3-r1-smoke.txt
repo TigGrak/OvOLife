@@ -1,0 +1,12 @@
+=== 2026-12-15T13:17:32.2555270+08:00 serial=emulator-5554 api=37
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.ovolife/.app.ui.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.ovolife/.app.ui.MainActivity
+TotalTime: 2285
+WaitTime: 2287
+Complete
+topResumedActivity=ActivityRecord{36898202 u0 com.ovolife/.app.ui.MainActivity t523}
+fatal_scan_complete

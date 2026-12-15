@@ -41,3 +41,13 @@ T1–T8 全部完成并分别提交；硬性清单为 **86 verified / 1 blocked 
 - D1/D2 resolved；D3 deferred（发布前正式 keystore + CI Secret）；D4–D8、D10 resolved；D9/P2-09 blocked。
 - 临时 raw HTML、截图、CDP 脚本、Cookie 数据库副本和设备缓存已删除；模拟器验收后停止。
 - 仍需用户处理：D3 正式签名（发布前）；P2-09 下一学期官方校历；修改真实账号密码。
+
+## Round 3 任务进度（进行中）
+
+| 任务 | commit | 状态 |
+| --- | --- | --- |
+| 0. 基线与诊断 | 待提交 | 基线通过（98/0、26/0）；`docs/round3-diagnosis.md` 草案完成 |
+| R1 APK/项目体积 | R1 待提交 | 已完成体积诊断、移除未使用 Compose tooling/preview、门禁通过（debug 25,134,340 B） |
+| R2 Android Studio Run | pending | 已取 IDE 日志，待文档与验证 |
+| R3 原生表单+WebView 代填 | pending | 诊断与安全方案已记录 |
+| R4 恢复旧顶栏 | pending | 历史候选已列出，待用户确认目标版本 |

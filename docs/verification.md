@@ -159,3 +159,11 @@
 - 说明：前轮基线单测 94/0、connected 43/0；T1 明确删除 Home/Permission 死测试，后续 T6 新增脱敏 fixture/真实解析回归/Cookie 作用域测试，connected 26/0；没有新增失败。
 - 清单最终统计：P1 27 verified；P2 41 verified + 1 blocked（P2-09）；P3 10 verified；优化 8 verified；合计 **86 verified / 1 blocked / 0 open / 0 in_progress**。
 - 清理：临时 raw HTML、截图、CDP 脚本、Cookie 数据库副本和设备缓存已删除；真实账号验证后请修改相关账号密码（含已泄露 Cookie）。
+
+### Round 3 / 需求一：APK 与项目体积（完成）
+
+- 基线 debug 25,258,352 B / release 2,486,591 B；release 原本已启用 R8、shrinkResources；无 native lib/ABI，无大图/临时 assets。
+- 修改：移除源码未使用的 Compose tooling/preview 两个依赖，保留 test-manifest；重新构建后 debug **25,134,340 B**（-124,012 B），release **2,486,591 B**（不变）。完整表见 `round3-diagnosis.md` 需求一及 `round3-r1-apk-size.txt`。
+- 项目目录：`.tools` 14.31 GB、`.gradle-home` 3.98 GB、`.gradle-home-gradle97` 3.89 GB、`app/build` 0.38 GB、`.git` 3.9 MB、`dist` 18.4 MB；均在 `.gitignore`，未进入 APK；未删除 AVD/工具链/归档工程。
+- 门禁：unit 98/0；connected 单独重跑 26/0；lint/assembleDebug 通过（`round3-r1-gates.log`、`round3-r1-connected.log`）；`round3-r1-smoke.txt` 安装/启动成功、无 FATAL。
+- 说明：并行执行 lint+connected 时出现一次 UTP 结果上报 NPE 警告（测试 XML 仍 26/0）；单独重跑 connected 无该警告，记录为工具链并行 flaky，不是测试失败。

@@ -110,3 +110,12 @@
 | O-06 | 优化 | 存储单例化/统一副作用 | 任意保存/清除 | `TimetableStore.kt`、`FeaturePreferencesStore.kt`、`SztuServices.kt` | 应用级实例、监听、统一通知/提醒/Widget | Storage 单测 | 在模拟器执行触发步骤并保存 adb 输出/logcat/截图到 docs/adb-evidence/ | 全量门禁 | TimetableStore SharedPreferences listener + 统一 clear/提醒/Widget 刷新；androidTest 两实例同步 | connected-final 通过；Worker 通过 listener 同步 UI | verified |
 | O-07 | 优化 | 统一导入解析与 Diff | 各导入路径 | parser/diff/sync | 单一解析合并函数；Diff 全字段 | parser/diff 单测 | 在模拟器执行触发步骤并保存 adb 输出/logcat/截图到 docs/adb-evidence/ | 全量门禁 | 共享 WeekSpecParser；TimetableMerge 统一考试合并；TimetableDiff 全字段；parser/merge/diff tests | connected-final 通过 | verified |
 | O-08 | 优化 | UI 性能（单一时钟/预分组/减少重复过滤） | 课表页长时运行/滑动 | `TimetableScreen.kt`、`WeekMath.kt` | 时钟上移、缓存分组/分钟、去除每课 BoxWithConstraints 热点 | 纯函数单测/编译 | 在模拟器执行触发步骤并保存 adb 输出/logcat/截图到 docs/adb-evidence/ | 全量门禁 | TimetableContent 单一时钟 ticker 同时更新 today/nowTime；coursesByWeek 预计算；WeekGrid coursesByDay 预分组；gate-final | ADB 课表渲染/gate；性能无专门基准，代码+构建证据 | verified |
+
+## Round 3
+
+| ID | 级别 | 问题 | 触发方式 | 涉及文件 | 修复方案 | 必须新增/修改的单测 | 必须执行的 ADB/模拟器验证步骤 | 验收命令 | 单测证据 | ADB证据 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R3-01 | P1 | debug APK 25.3 MB、项目目录缓存过大 | 构建 debug/release、检查目录 | app/build.gradle.kts、gradle/libs.versions.toml | 删除源码未使用的 Compose tooling/preview；诊断 APK/目录；不删 AVD/工具链 | 无源码测试（依赖删除）；全量单测回归 | 安装/启动 debug APK；检查 APK 条目 | 全量门禁 + 体积分析 | unit 98/0；`round3-r1-apk-size.txt` | `round3-r1-smoke.txt`、`round3-r1-connected.log` | verified |
+| R3-02 | P1 | Android Studio Run 后应用装不上/起不来 | 旧非 debuggable 包存在时 Run；模拟器 offline | docs/android-studio.md（待补） | 取证 IDE 日志；记录 package-manager 安装/冷启动/卸载旧包流程；不改包名 | 无代码改动；全量回归 | `adb install -r -t`、`am start -W`、logcat、`:app:installDebug` | 全量门禁 + 手动部署 | diagnosis 2.1 | `round3-android-studio-run-failure.txt`（待补）、`round3-run-manual.txt`（待补） | in_progress |
+| R3-03 | P1 | 登录必须直接操作网页，缺少原生表单代填 | 教务/校园卡登录 | LoginFormActivity、login WebView/JS、入口页面 | 原生账号/密码/验证码表单；受控 WebView 注入；host/scheme校验；2FA/兜底；Cookie隔离 | host/注入/时机/取消/生命周期/Cookie测试（待补） | 模拟器 UI 输入→代填→登录成功→数据同步 | 全量门禁 + 真实账号 | 待补 | 待补 | open |
+| R3-04 | P1 | 顶栏设计回退目标不明确 | 顶栏视觉/导航 | Timetable/Settings/CampusCard 顶栏 | 先确定目标 commit/截图，再只恢复顶栏 | 待补 | Miuix/Material 深浅色、导航、截图对照 | 待补 | 历史候选已列 | 待用户确认 | open |
