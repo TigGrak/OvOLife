@@ -243,7 +243,24 @@
     <string name="settings_exact_alarm_denied">未授权，提醒可能延迟，点击去授权</string>
     <string name="campus_open_web_action">在网页中查看</string>
     <string name="settings_semester_start_hint">远程校历不可用或未匹配当前学期时，保留此处设置。</string>
+    <string name="login_form_title_timetable">登录教务系统</string>
+    <string name="login_form_title_campus">登录校园卡</string>
+    <string name="login_form_loading">正在加载登录页…</string>
+    <string name="login_form_username">学号 / 账号</string>
+    <string name="login_form_password">密码</string>
+    <string name="login_form_captcha">验证码</string>
+    <string name="login_form_captcha_image">验证码图片</string>
+    <string name="login_form_submit">登录</string>
+    <string name="login_form_submitting">正在登录…</string>
+    <string name="login_form_retry">重试</string>
+    <string name="login_form_manual_login">使用网页登录</string>
+    <string name="login_form_page_unavailable">无法加载登录页，请重试或使用网页登录。</string>
+    <string name="login_form_captcha_unavailable">无法读取验证码图片，请使用网页登录。</string>
+    <string name="login_form_form_unavailable">当前登录页结构不支持自动填充，请使用网页登录。</string>
+    <string name="login_form_inject_failed">自动登录失败，请使用网页登录。</string>
+    <string name="login_form_web_verification">请在网页中完成验证；按返回键取消。</string>
 </resources>
+
 
 
 

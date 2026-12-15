@@ -42,7 +42,7 @@ import com.ovolife.app.ui.UiMode
 import com.ovolife.app.ui.util.BlurredBar
 import com.ovolife.app.ui.util.rememberBlurBackdrop
 import com.sztu.life.SztuServices
-import com.sztu.life.login.WebLoginActivity
+import com.sztu.life.login.LoginFormActivity
 import com.sztu.life.session.SessionKind
 import com.sztu.life.timetable.importer.WebImportActivity
 import com.sztu.life.timetable.remote.TimetableRefreshResult
@@ -86,7 +86,7 @@ private fun TimetableHost(
         if (result.resultCode == Activity.RESULT_OK) {
             refreshTick++
         } else {
-            result.data?.getStringExtra(WebLoginActivity.EXTRA_ERROR)?.let {
+            result.data?.getStringExtra(LoginFormActivity.EXTRA_ERROR)?.let {
                 Toast.makeText(context, it, Toast.LENGTH_LONG).show()
             }
         }
@@ -95,7 +95,7 @@ private fun TimetableHost(
         ActivityResultContracts.StartActivityForResult(),
     ) { }
     fun startLogin() {
-        loginLauncher.launch(WebLoginActivity.intent(context, WebLoginActivity.SERVICE_TIMETABLE))
+        loginLauncher.launch(LoginFormActivity.intent(context, LoginFormActivity.SERVICE_TIMETABLE))
     }
     fun startManualFallback() {
         fallbackMessage = null

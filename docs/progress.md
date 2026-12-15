@@ -53,3 +53,5 @@ T1–T8 全部完成并分别提交；硬性清单为 **86 verified / 1 blocked 
 | R4 恢复旧顶栏 | pending | 历史候选已列出，待用户确认目标版本 |
 
 - R2 Android Studio Run：已补脱敏 IDE 日志证据与 `docs/android-studio.md`；当前 debug 包已验证可被 package manager 安装、`run-as` 成功、am start 成功、logcat 无 FATAL；commit 待记录。
+
+- R3 原生表单 + WebView 代填：新增 LoginFormActivity/SztuLoginPages/LoginSessionCapture；真实教务/校园卡登录成功，Cookie 保持按服务隔离，成功捕获后现有 HTTP 同步/兜底不回归；新增 4 单测 + 8 仪器测试，unit 102/0、connected 34/0。commit 待记录。

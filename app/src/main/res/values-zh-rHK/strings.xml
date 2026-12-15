@@ -243,7 +243,24 @@
     <string name="settings_exact_alarm_denied">未授權，提醒可能延遲，點擊去授權</string>
     <string name="campus_open_web_action">在網頁中查看</string>
     <string name="settings_semester_start_hint">遠端校曆無法使用或未匹配目前學期時，保留此設定。</string>
+    <string name="login_form_title_timetable">登入教務系統</string>
+    <string name="login_form_title_campus">登入校園卡</string>
+    <string name="login_form_loading">正在載入登入頁…</string>
+    <string name="login_form_username">學號 / 帳號</string>
+    <string name="login_form_password">密碼</string>
+    <string name="login_form_captcha">驗證碼</string>
+    <string name="login_form_captcha_image">驗證碼圖片</string>
+    <string name="login_form_submit">登入</string>
+    <string name="login_form_submitting">正在登入…</string>
+    <string name="login_form_retry">重試</string>
+    <string name="login_form_manual_login">使用網頁登入</string>
+    <string name="login_form_page_unavailable">無法載入登入頁，請重試或使用網頁登入。</string>
+    <string name="login_form_captcha_unavailable">無法讀取驗證碼圖片，請使用網頁登入。</string>
+    <string name="login_form_form_unavailable">目前登入頁結構不支援自動填入，請使用網頁登入。</string>
+    <string name="login_form_inject_failed">自動登入失敗，請使用網頁登入。</string>
+    <string name="login_form_web_verification">請在網頁中完成驗證；按返回鍵取消。</string>
 </resources>
+
 
 
 

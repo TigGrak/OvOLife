@@ -1,0 +1,4 @@
+=== R3 visible fallback check
+From the native campus LoginFormActivity, tapped "使用网页登录".
+topResumedActivity = com.ovolife/com.sztu.life.login.WebLoginActivity
+The existing visible WebView login fallback remains reachable after the native-form change. No credentials were entered in this fallback check.

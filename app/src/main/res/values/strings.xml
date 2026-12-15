@@ -244,7 +244,24 @@
     <string name="settings_exact_alarm_denied">Not granted; reminders may be delayed. Tap to allow.</string>
     <string name="campus_open_web_action">Open in web page</string>
     <string name="settings_semester_start_hint">Remote calendar unavailable or unmatched: this manual value is kept.</string>
+    <string name="login_form_title_timetable">Sign in to the academic system</string>
+    <string name="login_form_title_campus">Sign in to the campus card</string>
+    <string name="login_form_loading">Loading sign-in page…</string>
+    <string name="login_form_username">Student ID / account</string>
+    <string name="login_form_password">Password</string>
+    <string name="login_form_captcha">Verification code</string>
+    <string name="login_form_captcha_image">Verification code image</string>
+    <string name="login_form_submit">Sign in</string>
+    <string name="login_form_submitting">Signing in…</string>
+    <string name="login_form_retry">Retry</string>
+    <string name="login_form_manual_login">Use web sign-in</string>
+    <string name="login_form_page_unavailable">The sign-in page could not be loaded. Retry or use web sign-in.</string>
+    <string name="login_form_captcha_unavailable">The verification code image could not be read. Use web sign-in.</string>
+    <string name="login_form_form_unavailable">This sign-in page is not supported. Use web sign-in.</string>
+    <string name="login_form_inject_failed">Automatic sign-in failed. Use web sign-in.</string>
+    <string name="login_form_web_verification">Complete the verification in the web page. Press Back to cancel.</string>
 </resources>
+
 
 
 

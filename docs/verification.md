@@ -173,3 +173,11 @@
 - 取证：Android Studio 2026.2.3 日志显示旧 `com.ovolife` 非 debuggable（run-as 失败），降级安装时 emulator-5554 offline，重启后 optimistic install 的 InstallerChannel/DUMP_FAILED/`su` 失败，最终 `SHELL_UNRESPONSIVE`（`round3-android-studio-run-failure.txt`）。
 - 排除：当前 debug APK `debuggable=true`、minSdk 31、targetSdk 37、无 native code、debug 签名与 dist test APK 相同；`adb install -r -t` 0.9 秒成功、`:app:installDebug` 成功、`am start -W` 成功、logcat 无 FATAL（`round3-run-manual.txt`、`round3-installDebug.log`）。
 - 修复：替换当前已安装的非 debuggable 包为 debuggable debug 包；补 `docs/android-studio.md`（Run 配置、卸载旧包、package-manager 安装选项、cold boot/新 AVD、手动等价命令和错误对照）。未改包名/功能/全局 IDE 配置，未删除 AVD。
+
+### Round 3 / 需求三：原生表单 + 受控 WebView 登录（完成）
+
+- 新增原生 `LoginFormActivity`（学号/账号、密码、验证码图片/输入、登录、取消、重试、使用网页登录）与 `SztuLoginPages` 注入策略；入口从 Timetable/Campus 页面切换，`WebLoginActivity` 保留为可见兜底。
+- 安全：HTTPS 学校域 + 页面可见 DOM 字段双重校验；不按 URL 子串注入；脚本内再次校验 host/scheme；无 `removeAllCookies/deleteAllData`；按服务 Cookie 清理/捕获；密码不落盘、不写日志；WebView 处理初始化失败、`onRenderProcessGone`、销毁/暂停。
+- 真实账号：教务原生表单 → 隐藏 WebView 代填 → RESULT_OK → 课程同步成功；校园卡原生验证码读取/填写 → RESULT_OK → 会话保存，既有 JS 二维码兜底仍可用；可见网页登录按钮可打开 WebLoginActivity。详见 `round3-r3-native-login.txt`、`round3-r3-visible-fallback.txt`。
+- 测试：新增 `SztuLoginPagesTest` 4 单测；`LoginInjectionInstrumentedTest` 3、`LoginFormActivityLifecycleTest` 3、`WebCookieCleanerInstrumentedTest` 2；既有 Cookie/退出测试通过。最终 unit **102/0**、connected **34/0**、lint/assembleDebug 通过（`round3-r3-gates.log`、`round3-r3-connected.xml`）。
+- 限制：2FA 真实账号未触发（代码路径为超时显示 WebView/网页兜底）；校园卡真实 QR 仍是 JS 渲染页，HTTP 静态解析失败后走 T6 可见兜底；原生表单使用 Material 主题。

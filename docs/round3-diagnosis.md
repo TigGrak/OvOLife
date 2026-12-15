@@ -138,3 +138,21 @@
 - 当前模拟器上的 `com.ovolife` 已替换为当前 debug APK（`debuggable=true`，`run-as` 成功），并已 `am start -W` 到 MainActivity；`:app:installDebug` 成功，logcat 无 FATAL（`round3-run-manual.txt`、`round3-installDebug.log`）。
 - 未修改应用包名、minSdk、ABI 或签名；未编辑用户已打开的 `.idea/workspace.xml`（Android Studio 会覆盖本地运行配置，改动应通过 Run 配置界面或本文档步骤完成）。`ALWAYS_INSTALL_WITH_PM` 是可选绕过 optimistic install 的 IDE 设置，文档中已说明，未声称已点击 GUI 验证。
 - 根因类别：旧非 debuggable 包 + Android Studio optimistic/incremental 部署 + 模拟器安装期间 offline/无响应；不是应用 FATAL、ABI、minSdk 或签名冲突。修复范围限于部署环境与文档，手动等价验收通过。
+
+### 3.2 执行结果（需求三）
+
+- 新增 `LoginFormActivity`（Compose 原生表单）与 `SztuLoginPages`（按服务生成 DOM 检测/注入脚本）。表单入口已从 TimetablePager/CampusCardPage 切到新 Activity；`WebLoginActivity` 保留为“使用网页登录”/验证码/2FA/页面改版兜底及校园卡只读网页查看。
+- 实现方式：
+  - 原生表单字段：学号/账号、密码、按页面需要显示的验证码输入与验证码图片；提交/取消/重试/使用网页登录。
+  - Activity 启动时只清当前服务 Cookie（`WebCookieCleaner.clear(kind)`），在受控 WebView 中加载登录页；只有当前 URL 为 HTTPS 学校域且页面存在可见登录字段后才自动填入并点击。
+  - 校园卡验证码由同源 `<canvas>.toDataURL()` 从已加载页面读取到内存并显示在原生表单；不把验证码或账号密码写日志/磁盘。教务初始页面无可见验证码，直接填账号密码；如后续页面出现验证码/2FA，则在超时后显示受控 WebView，或由用户使用 WebLoginActivity 兜底。
+  - 注入脚本使用本地 JSON 字符串转义，且在脚本里再次检查 `https` + `sztu.edu.cn` 域名；不使用 URL 子串决定注入。发现密码/验证码只在登录表单更新。
+  - 成功页按既有 URL/DOM 判定（校园卡同时确认 `loginForm` 不存在）后通过 `LoginSessionCapture` 捕获当前服务 Cookie，存入 `SecureSessionStore`；后续仍走 `SessionCookieJar`+OkHttp。登录表单销毁/取消/渲染进程退出时清理 WebView 与内存字段。
+  - 原生表单采用 Material 主题（复用 AppTextField）；不改包名、不改主流程数据层。
+- 真实账号验收（最终构建）：
+  - 教务：原生表单填账号/密码 → 隐藏 WebView 注入/提交 → 返回 RESULT_OK → MainActivity，`timetable_session=true`，真实课程显示，教务 HTTP 同步成功。
+  - 校园卡：原生表单显示并填写验证码 → 注入/提交 → MainActivity，`campus_session=true`，既有 JS 渲染 QR 页失败兜底提示仍按 T6 展示；点击“使用网页登录”可打开 WebLoginActivity 兜底。
+  - 最终真实登录后扫描：`sztu_accounts.xml` 为空/不存在（未保存密码）；App 源码无凭据日志。ADB `input text` 造成 adbd 命令缓冲区中的操作员日志已清理，未提交原始 logcat。
+- 测试与门禁：新增 `SztuLoginPagesTest`（4 单测）、`LoginInjectionInstrumentedTest`（3）、`LoginFormActivityLifecycleTest`（3：真实 renderer crash、返回取消、配置变更重建 WebView）、`WebCookieCleanerInstrumentedTest`（2：服务 Cookie 隔离）；既有 `CampusCardLogoutTest`/`SecureSessionStoreTest` 继续覆盖退出/会话隔离。全量 unit **102/0**、connected **34/0**、lint/assembleDebug 通过（`round3-r3-gates.log`、`round3-r3-connected.xml`）。
+- 限制：真实账号这次未触发 2FA，2FA 只验证了页面/代码路径（超时显示 WebView + 网页兜底）；教务登录页面初始无验证码，若出现可见验证码则走网页兜底，没有强行读取；原生表单固定 Material 主题（不影响主 App 的 UI 模式）。
+- 证据：`round3-r3-native-login.txt`、`round3-r3-visible-fallback.txt`、`round3-r3-injection-test.log`、`round3-r3-lifecycle-test.log`、`round3-r3-cookie-lifecycle-tests.log`、`round3-r3-gates.log`、`round3-r3-connected.xml`。

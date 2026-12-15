@@ -1,0 +1,20 @@
+=== Round 3 native-form real-account verification (final code)
+Device: emulator-5554, API 37, x86_64. Credentials came from environment variables; values, captcha, cookies and session values are not recorded.
+
+JWXT:
+- Native LoginFormActivity opened from Timetable "登录并导入"; the hidden WebView runs the SSO page and the native form showed Student ID + password fields (no visible web page).
+- Entered credentials through the native form; submitted.
+- Activity returned RESULT_OK; top activity became MainActivity; timetable_session=true; timetable prefs present; real courses displayed (e.g. 大学物理A2, 数字逻辑设计与 HDL, 毛泽东思想和中国特色社会主义理论体系概论).
+- This confirms native form -> WebView fill/submit -> cookie capture -> OkHttp timetable refresh/data sync.
+
+Campus card:
+- Native LoginFormActivity opened from Campus "登录校园卡"; it displayed the student-ID/password form, native captcha image and captcha field.
+- Entered credentials and the captcha shown in the native form; submitted.
+- Activity returned RESULT_OK; top activity became MainActivity; campus_session=true and timetable_session stayed true.
+- Controller refresh still reaches the real JS-rendered QR shell and shows the expected FailedCard "没有找到校园码图片，请重新登录或在网页中打开" with "在网页中查看"/"退出登录"/"重新登录"; this is the same client-side QR limitation documented in T6, not a login failure.
+- The visible web-login fallback button opened WebLoginActivity successfully (topResumedActivity=com.sztu.life.login.WebLoginActivity).
+
+Safety:
+- src/main/java has no credential logging in the new login form/injector; passwords are held only in Activity/Compose memory and are not written to prefs or Bundle.
+- After the final manual login scan: sztu_accounts.xml is absent/empty (no saved password), and emulator logcat was cleared. ADB `input text` commands caused transient operator-command entries in the adbd log buffer (not app logs); the buffer was cleared and no raw logcat was committed.
+- Instrumentation tests cover injection after page load, host rejection, actual renderer crash, back cancellation, configuration-change WebView recreation, and cookie isolation/cleanup (see round3-r3-*-tests logs).

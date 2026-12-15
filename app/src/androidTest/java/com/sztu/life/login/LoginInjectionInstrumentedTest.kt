@@ -1,0 +1,159 @@
+package com.sztu.life.login
+
+import android.os.SystemClock
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import androidx.test.platform.app.InstrumentationRegistry
+import com.sztu.life.session.SessionKind
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import org.json.JSONObject
+import org.json.JSONTokener
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+class LoginInjectionInstrumentedTest {
+
+    @get:Rule
+    val activityRule = ActivityScenarioRule(ComponentActivity::class.java)
+
+    private lateinit var activity: ComponentActivity
+
+    @Before
+    fun captureActivity() {
+        activityRule.scenario.onActivity { activity = it }
+    }
+
+    @Test
+    fun jwxtFieldsAreFilledAndSubmittedOnlyAfterPageLoad() {
+        val html = """
+            <html><body style="margin:0">
+              <input id="j_username" style="width:200px;height:40px" />
+              <input id="j_password" type="password" style="width:200px;height:40px" />
+              <button id="loginButton" style="width:100px;height:40px"
+                onclick="window.__clicks = (window.__clicks || 0) + 1">Login</button>
+            </body></html>
+        """.trimIndent()
+        val view = loadPage(html, "https://auth.sztu.edu.cn/")
+        val result = injectAndParse(
+            view,
+            SztuLoginPages.injectScript(SessionKind.TIMETABLE, "user", "pass", ""),
+        )
+        assertTrue(result.optBoolean("ok", false))
+        val state = evaluateObject(view, "({user: document.getElementById('j_username').value, password: document.getElementById('j_password').value, clicks: window.__clicks || 0})")
+        assertEquals("user", state.getString("user"))
+        assertEquals("pass", state.getString("password"))
+        assertEquals(1, state.getInt("clicks"))
+    }
+
+    @Test
+    fun campusStudentAuthIsSelectedBeforeFieldsAreFilled() {
+        val html = """
+            <html><body style="margin:0">
+              <a data-value="rftSigner" onclick="document.getElementById('loginType').value='rftSigner';">学号认证</a>
+              <input id="loginType" value="icSigner" style="width:100px;height:30px" />
+              <input id="verifyName" value="刷卡认证" style="width:100px;height:30px" />
+              <input id="sno" style="width:200px;height:40px" />
+              <input id="pwd" type="password" style="width:200px;height:40px" />
+              <input id="code" style="width:200px;height:40px" />
+              <button id="loginbtn" style="width:100px;height:40px"
+                onclick="window.__clicks = (window.__clicks || 0) + 1">Login</button>
+            </body></html>
+        """.trimIndent()
+        val view = loadPage(html, "https://sjdxykt.sztu.edu.cn/sso//login")
+        val result = injectAndParse(
+            view,
+            SztuLoginPages.injectScript(SessionKind.CAMPUS_CARD, "user", "pass", "1234"),
+        )
+        assertTrue(result.optBoolean("ok", false))
+        val state = evaluateObject(
+            view,
+            "({type: document.getElementById('loginType').value, verify: document.getElementById('verifyName').value, user: document.getElementById('sno').value, password: document.getElementById('pwd').value, code: document.getElementById('code').value, clicks: window.__clicks || 0})",
+        )
+        assertEquals("rftSigner", state.getString("type"))
+        assertEquals("学号", state.getString("verify"))
+        assertEquals("user", state.getString("user"))
+        assertEquals("pass", state.getString("password"))
+        assertEquals("1234", state.getString("code"))
+        assertEquals(1, state.getInt("clicks"))
+    }
+
+    @Test
+    fun injectionRefusesNonSchoolHost() {
+        val html = """
+            <html><body>
+              <input id="j_username" style="width:200px;height:40px" />
+              <input id="j_password" type="password" style="width:200px;height:40px" />
+              <button id="loginButton" style="width:100px;height:40px">Login</button>
+            </body></html>
+        """.trimIndent()
+        val view = loadPage(html, "https://not-sztu.example/")
+        val result = injectAndParse(
+            view,
+            SztuLoginPages.injectScript(SessionKind.TIMETABLE, "user", "pass", ""),
+        )
+        assertEquals(false, result.optBoolean("ok", true))
+        assertEquals("host", result.optString("reason"))
+    }
+
+    private fun loadPage(html: String, baseUrl: String): WebView {
+        val loaded = AtomicBoolean(false)
+        var viewRef: WebView? = null
+        onMain {
+            val view = WebView(activity).apply {
+                settings.javaScriptEnabled = true
+                webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String) {
+                        loaded.set(true)
+                    }
+                }
+            }
+            viewRef = view
+            activity.setContentView(view)
+            view.loadDataWithBaseURL(baseUrl, html, "text/html", "utf-8", null)
+        }
+        await { loaded.get() }
+        // Allow the WebView to complete its first layout so visibility checks pass.
+        SystemClock.sleep(200)
+        return requireNotNull(viewRef)
+    }
+
+    private fun injectAndParse(view: WebView, script: String): JSONObject {
+        val value = evaluate(view, script)
+        val parsed = JSONTokener(value).nextValue()
+        return when (parsed) {
+            is JSONObject -> parsed
+            is String -> JSONObject(parsed)
+            else -> error("Unexpected injection result: $value")
+        }
+    }
+
+    private fun evaluateObject(view: WebView, expression: String): JSONObject =
+        JSONObject(evaluate(view, expression))
+
+    private fun evaluate(view: WebView, script: String): String {
+        val result = AtomicReference<String?>()
+        onMain {
+            view.evaluateJavascript(script) { value -> result.set(value) }
+        }
+        await { result.get() != null }
+        return requireNotNull(result.get())
+    }
+
+    private fun await(condition: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + 15_000
+        while (!condition()) {
+            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for login WebView" }
+            SystemClock.sleep(50)
+        }
+    }
+
+    private fun onMain(block: () -> Unit) {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+    }
+}

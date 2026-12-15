@@ -19,8 +19,6 @@ import androidx.activity.OnBackPressedCallback
 import com.ovolife.app.R
 import com.sztu.life.net.SztuUrls
 import com.sztu.life.net.WebCookieCleaner
-import com.sztu.life.session.CookieCodec
-import com.sztu.life.session.SecureSessionStore
 import com.sztu.life.session.SessionKind
 
 /**
@@ -142,30 +140,10 @@ class WebLoginActivity : ComponentActivity() {
     }
 
     private fun finishWithSession(kind: SessionKind) {
-        val manager = CookieManager.getInstance()
-        val cookie = if (kind == SessionKind.CAMPUS_CARD) {
-            // The campus card portal scopes its cookies to /sso/ and /boss/; the final QR URL
-            // only proves the browser session, so save each browser request scope separately.
-            val scopes = listOf(
-                "/" to SessionKind.CAMPUS_CARD.baseUrl + "/",
-                "/sso/" to SessionKind.CAMPUS_CARD.baseUrl + "/sso/",
-                "/boss/" to SessionKind.CAMPUS_CARD.baseUrl + "/boss/",
-                "/user/showQRcode" to SessionKind.CAMPUS_CARD.cookieUrl,
-            ).mapNotNull { (scope, url) ->
-                val header = manager.getCookie(url).orEmpty()
-                header.takeIf { it.isNotBlank() }?.let { scope to it }
-            }
-            CookieCodec.encodeScopes(scopes)
-        } else {
-            manager.getCookie(kind.cookieUrl).orEmpty().ifBlank {
-                manager.getCookie(kind.baseUrl + "/").orEmpty()
-            }
-        }
-        if (cookie.isBlank()) {
+        if (!LoginSessionCapture.captureAndSave(this, kind)) {
             Toast.makeText(this, getString(R.string.web_login_no_session), Toast.LENGTH_LONG).show()
             return
         }
-        SecureSessionStore(this).save(kind, cookie)
         setResult(Activity.RESULT_OK)
         finish()
     }

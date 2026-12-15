@@ -81,6 +81,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.sztu.life.login.WebLoginActivity
+import com.sztu.life.login.LoginFormActivity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.ovolife.app.R
@@ -231,7 +232,7 @@ private fun CampusCardBody(
         ActivityResultContracts.StartActivityForResult(),
     ) { }
     fun openLogin() {
-        loginLauncher.launch(WebLoginActivity.intent(context, WebLoginActivity.SERVICE_CAMPUS))
+        loginLauncher.launch(LoginFormActivity.intent(context, LoginFormActivity.SERVICE_CAMPUS))
     }
     fun openWeb() {
         webLauncher.launch(WebLoginActivity.campusViewIntent(context))
@@ -679,7 +680,6 @@ private fun CampusTopActions(
 internal fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(initialValue = null, base64) {
     value = withContext(Dispatchers.Default) { decodeBase64(base64) }
 }
-
 
 
 
