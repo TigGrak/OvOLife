@@ -1,0 +1,35 @@
+=== Android Studio Run failure evidence (sanitized excerpt)
+Source: C:\Users\TigGrak\AppData\Local\Google\AndroidStudio2026.2.3\log\idea.log
+Project: D:\project\sztu-life\OvOLife (Project(name=OvOLife), module OvOLife.app)
+Device: Medium_Phone_API_37.0 [emulator-5554]
+Note: ADB public-key lines, tokens, cookies and credentials are intentionally excluded.
+
+2026-12-15 00:11:11  AndroidRunConfigurationExecutor - Launching on device Medium_Phone_API_37.0 [emulator-5554]
+2026-12-15 00:11:11  DeployTask - Installing application: com.ovolife
+2026-12-15 00:11:11  AbstractDeployTask - Could not get package user id: run-as: package not debuggable: com.ovolife
+2026-12-15 00:12:50  AbstractDeployTask - Installation Failure: 'device offline' error on device serial #emulator-5554
+2026-12-15 00:12:50  executing service '(host:transport:emulator-5554)abb_exec:package install-create -r -t --user current --full --dont-kill -S 25258358'
+2026-12-15 00:12:55  Emulator: Medium Phone API 37.0 - process restarted by Android Studio
+2026-12-15 00:12:57  AdbService - Device [emulator-5554] has come online
+2026-12-15 00:13:02  Resolution - Timeout reading device resolution
+2026-12-15 00:13:08  Emulator: Medium Phone API 37.0 - Process finished with exit code 0
+2026-12-15 00:13:12  AndroidRunConfigurationExecutor - Launching on device Medium_Phone_API_37.0 [emulator-5554]
+2026-12-15 00:13:12  ApplicationDeployerImpl - Full deploy on emulator-5554
+2026-12-15 00:13:12  AbstractDeployTask - Deploying with optimistic install for session 19262292-3eea-40e4-a526-c1a9dca60562
+2026-12-15 00:13:17  AbstractDeployTask - Error while reading InstallerChannel; reset SocketChannel
+2026-12-15 00:13:17  AbstractDeployTask - Pushed installer 'x86_64/installer'
+2026-12-15 00:13:22  AbstractDeployTask - Deltapush failed: DUMP_FAILED
+2026-12-15 00:13:22  AbstractDeployTask - Falling back to standard full install
+  (also: SEVERE Cannot 'su root chown -R shell:shell /data/local/tmp/.studio/': '/system/bin/sh: su: inaccessible or not found')
+2026-12-15 00:13:32  AbstractDeployTask - Installing: OvOLife_v0.11.5_203-debug.apk
+2026-12-15 00:13:32  AbstractDeployTask - Installing with adblib
+2026-12-15 00:18:32  DeployAndHandleError - Installation failed: The application could not be installed:
+                         SHELL_UNRESPONSIVE The device timed out while trying to install the application.
+2026-12-15 00:18:32  ExecutionUtil - Error running 'app': The application could not be installed: SHELL_UNRESPONSIVE ...
+
+Interpretation recorded in docs/round3-diagnosis.md:
+- Existing com.ovolife was a non-debuggable APK (dist test APK), so Android Studio's run-as check failed.
+- The emulator went offline during ABB exec install, then restarted; the next optimistic-install attempt fell back to package-manager install but the device remained unresponsive until SHELL_UNRESPONSIVE.
+- This is a deployment/AVD layer failure, not an app FATAL/ClassNotFound/UnsatisfiedLinkError or an APK ABI/minSdk/signature failure.
+- After replacing the installed package with the current debug APK (debuggable=true), manual package-manager install and launch succeed:
+  see round3-run-manual.txt and round3-installDebug.log.

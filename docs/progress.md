@@ -51,3 +51,5 @@ T1–T8 全部完成并分别提交；硬性清单为 **86 verified / 1 blocked 
 | R2 Android Studio Run | pending | 已取 IDE 日志，待文档与验证 |
 | R3 原生表单+WebView 代填 | pending | 诊断与安全方案已记录 |
 | R4 恢复旧顶栏 | pending | 历史候选已列出，待用户确认目标版本 |
+
+- R2 Android Studio Run：已补脱敏 IDE 日志证据与 `docs/android-studio.md`；当前 debug 包已验证可被 package manager 安装、`run-as` 成功、am start 成功、logcat 无 FATAL；commit 待记录。

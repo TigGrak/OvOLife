@@ -130,3 +130,11 @@
 - 项目目录：`.tools`（含 AVD）、`.gradle-home*`、`build`、归档工程为本地缓存/工具链/历史工程，均被 `.gitignore` 覆盖且不进入 APK；本轮未删除用户 AVD、工具链或归档工程。若后续需要回收磁盘，可在关闭 Android Studio 后清理 `.gradle-home*`（可重新下载），不要删除 `.tools/avd` 或归档源码。
 - 门禁：`round3-r1-gates.log` BUILD SUCCESSFUL；单独重跑 `round3-r1-connected.log` 26/0；`round3-r1-smoke.txt` 安装/启动成功、topResumedActivity=MainActivity、无 FATAL。R1 单测 98/0。
 - 证据：`round3-r1-apk-size.txt`、`round3-r1-gates.log`、`round3-r1-connected.log`、`round3-r1-smoke.txt`、`round3-r1-build.log`。
+
+### 2.2 执行结果（需求二）
+
+- 已补充 `docs/android-studio.md`：明确工程路径、单设备选择、boot_completed/API/空间检查、旧非 debuggable 测试包卸载、package-manager 安装选项、cold boot（不删 AVD）、手动 `installDebug`/`adb install`/`am start` 等价验收和常见安装错误对照。
+- 已保留脱敏 IDE 日志证据 `docs/adb-evidence/round3-android-studio-run-failure.txt`；不提交原始 `idea.log`（含 ADB 公钥等环境信息）。
+- 当前模拟器上的 `com.ovolife` 已替换为当前 debug APK（`debuggable=true`，`run-as` 成功），并已 `am start -W` 到 MainActivity；`:app:installDebug` 成功，logcat 无 FATAL（`round3-run-manual.txt`、`round3-installDebug.log`）。
+- 未修改应用包名、minSdk、ABI 或签名；未编辑用户已打开的 `.idea/workspace.xml`（Android Studio 会覆盖本地运行配置，改动应通过 Run 配置界面或本文档步骤完成）。`ALWAYS_INSTALL_WITH_PM` 是可选绕过 optimistic install 的 IDE 设置，文档中已说明，未声称已点击 GUI 验证。
+- 根因类别：旧非 debuggable 包 + Android Studio optimistic/incremental 部署 + 模拟器安装期间 offline/无响应；不是应用 FATAL、ABI、minSdk 或签名冲突。修复范围限于部署环境与文档，手动等价验收通过。

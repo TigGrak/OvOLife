@@ -167,3 +167,9 @@
 - 项目目录：`.tools` 14.31 GB、`.gradle-home` 3.98 GB、`.gradle-home-gradle97` 3.89 GB、`app/build` 0.38 GB、`.git` 3.9 MB、`dist` 18.4 MB；均在 `.gitignore`，未进入 APK；未删除 AVD/工具链/归档工程。
 - 门禁：unit 98/0；connected 单独重跑 26/0；lint/assembleDebug 通过（`round3-r1-gates.log`、`round3-r1-connected.log`）；`round3-r1-smoke.txt` 安装/启动成功、无 FATAL。
 - 说明：并行执行 lint+connected 时出现一次 UTP 结果上报 NPE 警告（测试 XML 仍 26/0）；单独重跑 connected 无该警告，记录为工具链并行 flaky，不是测试失败。
+
+### Round 3 / 需求二：Android Studio Run 部署（完成）
+
+- 取证：Android Studio 2026.2.3 日志显示旧 `com.ovolife` 非 debuggable（run-as 失败），降级安装时 emulator-5554 offline，重启后 optimistic install 的 InstallerChannel/DUMP_FAILED/`su` 失败，最终 `SHELL_UNRESPONSIVE`（`round3-android-studio-run-failure.txt`）。
+- 排除：当前 debug APK `debuggable=true`、minSdk 31、targetSdk 37、无 native code、debug 签名与 dist test APK 相同；`adb install -r -t` 0.9 秒成功、`:app:installDebug` 成功、`am start -W` 成功、logcat 无 FATAL（`round3-run-manual.txt`、`round3-installDebug.log`）。
+- 修复：替换当前已安装的非 debuggable 包为 debuggable debug 包；补 `docs/android-studio.md`（Run 配置、卸载旧包、package-manager 安装选项、cold boot/新 AVD、手动等价命令和错误对照）。未改包名/功能/全局 IDE 配置，未删除 AVD。
