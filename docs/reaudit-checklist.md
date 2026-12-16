@@ -11,9 +11,9 @@
 |A5|A|P1|考试擦除|日常刷新|TimetableImporter|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
 |A6|A|P1|考试擦除|后台同步|TimetableSyncWorker|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
 |A7|A|P1|考试擦除|手动导入|WebImportActivity|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
-|A8|A|P1|提醒只排今天|次日有课|ReminderPlanner|部分|待核|待核|待跑|待验|—|open|
+|A8|A|P1|提醒只排今天|次日有课|ReminderPlanner|verified|日界及清表后残留|14 天滚动计划与清表撤销|ReminderPlannerTest|futureRemindersAreRegisteredAndCleared 两个未来提醒及清除|D2|verified|
 |A9|A|P1|跨日不重排|午夜或重启|ClassReminderReceiver|部分|待核|待核|待跑|待验|—|open|
-|A10|A|P1|Doze 与精确权限|撤销或授予|ReminderScheduler,ReminderAlarmPolicy|部分|待核|待核|待跑|待验|—|open|
+|A10|A|P1|Doze 与精确权限|撤销或授予|ReminderScheduler,ReminderAlarmPolicy|部分|检查到调度之间可能收回权限、通知设置失真|SecurityException 降级，恢复时核通知|ReminderAlarmPolicyTest|设备注册清除，缺 Doze 实测和系统撤权|D2|fixed|
 |A11|A|P1|设置入口失效|二次进入两服务|SettingsScreen,MainActivity|部分|Pager 回收时初值吞事件|CAS 消费请求|全量|待双入口点击|A|fixed|
 |A12|A|P1|前台快照过期|后台写入|TimetableScreen|verified|跨实例监听异步，旧值参与合并|串行读取持久快照并递增|TimetableMergeTest|TimetableStoreInstrumentedTest 双实例及旧写者|A|verified|
 |A13|A|P1|revision 固定|连续保存|TimetableStore|verified|跨实例监听异步，旧值参与合并|串行读取持久快照并递增|TimetableMergeTest|TimetableStoreInstrumentedTest 双实例及旧写者|A|verified|
@@ -36,17 +36,17 @@
 |C4|C|P1|登录弹窗取消|返回|LoginFormActivity|部分|JS 回调迟到|校验存活、当前页和非空结果|解析测试|生命周期测试，待导入中返回|C|fixed|
 |C5|C|P1|初始化与取消泄漏|初始化异常或旋转|LoginFormActivity|部分|待核|待核|待跑|待验|—|open|
 |C6|C|P1|渲染崩溃|renderer gone|WebLoginActivity,WebImportActivity|部分|待核|待核|待跑|待验|—|open|
-|D1|D|P1|通知假开启|API33+ 拒绝|SettingsMaterial,SettingsMiuix|部分|待核|待核|待跑|待验|—|open|
+|D1|D|P1|通知假开启|API33+ 拒绝|SettingsMaterial,SettingsMiuix|部分|检查到调度之间可能收回权限、通知设置失真|SecurityException 降级，恢复时核通知|ReminderAlarmPolicyTest|设备注册清除，缺 Doze 实测和系统撤权|D2|fixed|
 |D2|D|P1|直接启动冲突|锁屏重启|AndroidManifest.xml,TemplateApplication|部分|待核|待核|待跑|待验|—|open|
-|D3|D|P1|包与版本冲突|核对归档|build.gradle.kts|部分|待核|待核|待跑|待验|—|open|
-|D4|D|P1|命名空间残留|合并清单|app/build.gradle.kts|部分|待核|待核|待跑|待验|—|open|
-|D5|D|P1|release 调试签名|无密钥构建|app/build.gradle.kts|部分|待核|待核|待跑|待验|—|open|
+|D3|D|P1|包与版本冲突|核对归档|build.gradle.kts|verified|历史模板与签名风险|单 app，归档 ID 单独，release 无密钥不签|TemplateConfigurationTest|apksigner 未签、模拟器主包安装|base9、D2|verified|
+|D4|D|P1|命名空间残留|合并清单|app/build.gradle.kts|verified|历史模板与签名风险|单 app，归档 ID 单独，release 无密钥不签|TemplateConfigurationTest|apksigner 未签、模拟器主包安装|base9、D2|verified|
+|D5|D|P1|release 调试签名|无密钥构建|app/build.gradle.kts|verified|历史模板与签名风险|单 app，归档 ID 单独，release 无密钥不签|TemplateConfigurationTest|apksigner 未签、模拟器主包安装|base9、D2|verified|
 |D6|D|P1|授权文件|检查分发|LICENSE,THIRD_PARTY_NOTICES.md|部分|待核|待核|待跑|待验|—|open|
 |H1|H|P1|考试保留与合并|多次更新|TimetableMerge|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
 |H2|H|P1|revision 与并发|多写者|TimetableStore|verified|跨实例监听异步，旧值参与合并|串行读取持久快照并递增|TimetableMergeTest|TimetableStoreInstrumentedTest 双实例及旧写者|A|verified|
 |H3|H|P1|Cookie 隔离|同域服务|SessionCookieJar|部分|旧响应重写及吞取消|按服务比较快照，限制协议端口，传播取消|SessionCookieJarTest|CampusCardLogoutTest，待真实会话|A|fixed|
 |H4|H|P1|可见兜底|挑战或改版|WebLoginActivity|部分|待核|待核|待跑|待验|—|open|
-|H5|H|P1|闹钟降级与重排|权限变化|ReminderScheduler|部分|待核|待核|待跑|待验|—|open|
+|H5|H|P1|闹钟降级与重排|权限变化|ReminderScheduler|部分|检查到调度之间可能收回权限、通知设置失真|SecurityException 降级，恢复时核通知|ReminderAlarmPolicyTest|设备注册清除，缺 Doze 实测和系统撤权|D2|fixed|
 |H6|H|P1|权限清理|合并清单|AndroidManifest.xml|部分|待核|待核|待跑|待验|—|open|
 |H7|H|P1|教务真实回归|登录同步注销|JwxtClient|部分|待核|待核|待跑|待验|—|open|
 |H8|H|P1|校园卡真实回归|登录刷新注销|CampusCardHttpClient|部分|待核|待核|待跑|待验|—|open|
@@ -69,7 +69,7 @@
 |E10|E|P2|缓存|断网|SemesterApi|部分|待核|待核|待跑|待验|—|open|
 |E11|E|P2|校历缺失|下一学期|SemesterApi|部分|待核|待核|待跑|待验|—|open|
 |E12|E|P2|损坏 JSON|坏快照|TimetableStore|部分|待核|待核|待跑|待验|—|open|
-|F1|F|P2|清表提醒|清表后触发|ReminderScheduler|部分|待核|待核|待跑|待验|—|open|
+|F1|F|P2|清表提醒|清表后触发|ReminderScheduler|verified|日界及清表后残留|14 天滚动计划与清表撤销|ReminderPlannerTest|futureRemindersAreRegisteredAndCleared 两个未来提醒及清除|D2|verified|
 |F2|F|P2|同步拉回|清表时同步|TimetableSyncWorker|verified|同步晚到|清表令请求代次失效|TimetableMergeTest|delayedRefreshCannotUndoClearOrAnotherImport|A|verified|
 |F3|F|P2|日期冻结|跨周午夜|TimetablePage|部分|待核|待核|待跑|待验|—|open|
 |F4|F|P2|后台刷新|退后台|CampusCardController|部分|待核|待核|待跑|待验|—|open|

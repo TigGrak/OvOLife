@@ -15,6 +15,18 @@ object ReminderAlarmPolicy {
     fun mode(platformSdk: Int, canScheduleExact: Boolean): Mode =
         if (platformSdk < Build.VERSION_CODES.S || canScheduleExact) Mode.EXACT else Mode.FALLBACK
 
+    fun schedule(mode: Mode, exact: () -> Unit, fallback: () -> Unit) {
+        if (mode == Mode.EXACT) {
+            try {
+                exact()
+                return
+            } catch (_: SecurityException) {
+                // Permission can change between the check and the binder call.
+            }
+        }
+        fallback()
+    }
+
     fun shouldRescheduleAfterPermissionChange(action: String?): Boolean =
         action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
 

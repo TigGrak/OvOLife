@@ -124,6 +124,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val preferences = com.ovolife.app.templateApp.services.featurePreferences
+        if (preferences.values.value.notificationsEnabled &&
+            getSystemService(android.app.NotificationManager::class.java)?.areNotificationsEnabled() != true
+        ) {
+            preferences.update { it.copy(notificationsEnabled = false) }
+        }
         com.sztu.life.notification.ReminderScheduler.reschedule(this)
         runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(this) }
         val updatePrefs = getSharedPreferences("ovolife_update", MODE_PRIVATE)

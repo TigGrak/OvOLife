@@ -122,4 +122,24 @@ class TimetableStoreInstrumentedTest {
         assertEquals(2, stale.timetable.value.revision)
         first.close()
     }
+
+    @Test
+    fun futureRemindersAreRegisteredAndCleared() {
+        val values = context.getSharedPreferences("sztu_feature_prefs", Context.MODE_PRIVATE)
+        values.edit().putBoolean("notifications_enabled", true).commit()
+        val store = TimetableStore(context)
+        val weekday = com.sztu.life.timetable.domain.WeekMath.today().dayOfWeek.ordinal
+        val course = Course("next", "demo", "", "", (weekday + 1) % 7 + 1, 1, 2, emptyList(), 0)
+        val codes = context.getSharedPreferences("sztu_reminders", Context.MODE_PRIVATE)
+        try {
+            store.save(Timetable(courses = listOf(course)))
+            assertEquals(2, codes.getStringSet("scheduled_codes", null)?.size)
+            store.clear()
+            assertEquals(true, codes.getStringSet("scheduled_codes", null).isNullOrEmpty())
+        } finally {
+            store.clear()
+            store.close()
+            values.edit().putBoolean("notifications_enabled", false).commit()
+        }
+    }
 }

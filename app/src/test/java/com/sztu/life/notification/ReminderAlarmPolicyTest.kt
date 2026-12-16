@@ -66,4 +66,15 @@ class ReminderAlarmPolicyTest {
         assertFalse(ReminderAlarmPolicy.shouldRescheduleAfterPermissionChange(null))
         assertFalse(ReminderAlarmPolicy.shouldRescheduleAfterPermissionChange("other.action"))
     }
+
+    @Test
+    fun revocationDuringBinderCallFallsBackExactlyOnce() {
+        var scheduled = 0
+        ReminderAlarmPolicy.schedule(
+            ReminderAlarmPolicy.Mode.EXACT,
+            exact = { throw SecurityException() },
+            fallback = { scheduled++ },
+        )
+        assertEquals(1, scheduled)
+    }
 }

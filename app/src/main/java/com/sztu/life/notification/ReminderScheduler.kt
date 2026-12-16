@@ -59,7 +59,7 @@ object ReminderScheduler {
         val codes = mutableSetOf<Int>()
         for (item in planned) {
             val code = "${item.course.id}|${item.triggerAtMillis}".hashCode()
-            if (!codes.add(code)) continue
+            if (code in codes) continue
             val intent = Intent(app, ClassReminderReceiver::class.java)
                 .setAction(ACTION_CLASS_REMINDER)
                 .setData(Uri.parse("sztu-reminder://$code"))
@@ -74,11 +74,12 @@ object ReminderScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             runCatching {
-                if (mode == ReminderAlarmPolicy.Mode.EXACT) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pending)
-                } else {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pending)
-                }
+                ReminderAlarmPolicy.schedule(
+                    mode,
+                    exact = { alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pending) },
+                    fallback = { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pending) },
+                )
+                codes.add(code)
             }
         }
         prefs.edit().putStringSet(KEY_CODES, codes.map { it.toString() }.toSet()).apply()
