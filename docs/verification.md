@@ -247,3 +247,10 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 ### 课表登录后刷新回归（2026-12-16）
 
 - 根因：c70da14 前用 `url.contains("xsMain.htmlx")` 判定 JWXT 登录成功；审计提交收窄 ready URL 到 `.jsp` 后漏掉 `.htmlx`，登录成功页不触发 `finishWithSession`，后续刷新未启动。已支持 `/jsxsd/framework/xsMain.htmlx` 与 `xsMain_new.htmlx`，`SessionCookieJarTest` 增加断言。证据见 `docs/adb-evidence/jwxt-htmlx-ready.txt`。本次未提交真实教务凭据。
+
+### 课程提醒偶发失败（2026-12-16）
+
+- 真机证据：通知权限已授予且已加电池优化白名单；电池白名单让 `canScheduleExactAlarms()` 返回 true（日志 `mode=EXACT exact=true`），但 OPPO/ColorOS 仍把 16 条 `setExactAndAllowWhileIdle` 提醒排成 `window=+1h0m0s0ms`（`exactAllowReason=allow-listed`）。提前 15-30 分钟的提醒会受 1 小时窗口影响，表现为偶发迟到。
+- 修复：精确路径改用 `setAlarmClock`；真机复测 16 条提醒全部 `window=0`。精确权限不可用时 fallback 改用 `setWindow(RTC_WAKEUP, trigger, 600000, pending)`（Android 12+ 最小不精确窗口 10 分钟）；模拟器 appop deny 复测 `window=+10m0s0ms`。
+- 其他：`ReminderBootReceiver` 增加 TIME_SET/TIMEZONE_CHANGED/DATE_CHANGED；`ReminderScheduler.reschedule/cancelAll` 同步化；临时 `FeaturePreferencesStore`/`TimetableStore` 关闭 listener。证据见 `docs/adb-evidence/reminder-fallback-window.txt`。
+- 门禁：单测 117/0、connected 40/0，`lintDebug`、`assembleDebug`、`assembleRelease` 通过（connected 一次因旧测试数据失败后重跑通过）。

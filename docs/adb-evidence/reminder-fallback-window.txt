@@ -1,0 +1,25 @@
+Reminder fallback window investigation (sanitized)
+
+Observed on OPPO PJZ110 (3B1F4JE5MS13X0BZ) with a debug-signed release build:
+- POST_NOTIFICATIONS was granted and the app had battery-optimization whitelisting.
+- The app logged mode=EXACT and canScheduleExactAlarms()=true (the battery allowlist exempted it
+  from the SCHEDULE_EXACT_ALARM app-op), yet dumpsys alarm showed every CLASS_REMINDER alarm with
+  window=+1h0m0s0ms and exactAllowReason=allow-listed.
+- This is the known OPPO/OnePlus de-batching of setExactAndAllowWhileIdle even when exact-alarm
+  access is effective. Reminder lead times were 15-30 minutes; the one-hour delivery window can
+  land after the class starts or vary with device state, matching intermittent reminders.
+
+Fix and verification:
+- The exact path now uses AlarmManager.setAlarmClock(): on the phone all 16 CLASS_REMINDER
+  records changed to window=0 after reinstalling and rescheduling.
+- The fallback now uses AlarmManager.setWindow(..., 600000, pending) (the Android 12+ minimum
+  inexact window is 10 minutes) when exact-alarm access is unavailable. On emulator-5554 with
+  SCHEDULE_EXACT_ALARM explicitly denied, a seeded 08:15 reminder for a 08:30 class was registered
+  with window=+10m0s0ms (previously +1h0m0s0ms).
+- ReminderReceiver now also reschedules on TIME_SET, TIMEZONE_CHANGED and DATE_CHANGED.
+- Reschedule/cancel are synchronized and temporary preference/timetable stores are closed to
+  avoid overlapping workers dropping alarms and accumulating listeners.
+
+Alarm-clock delivery is visible to the system as an upcoming alarm (the next-alarm indicator
+may appear). The exact-alarm permission is still user-controlled; without it the 10-minute
+window fallback is used. No account credentials or course data are recorded here.

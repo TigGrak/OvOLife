@@ -1,6 +1,7 @@
 package com.sztu.life.notification
 
 import android.app.AlarmManager
+import android.content.Intent
 import android.os.Build
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,5 +77,21 @@ class ReminderAlarmPolicyTest {
             fallback = { scheduled++ },
         )
         assertEquals(1, scheduled)
+    }
+
+    @Test
+    fun fallbackWindowUsesAndroidMinimumTenMinutes() {
+        assertEquals(600_000L, ReminderAlarmPolicy.INEXACT_WINDOW_MILLIS)
+    }
+
+    @Test
+    fun bootAndClockChangesTriggerReschedule() {
+        assertTrue(ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(Intent.ACTION_BOOT_COMPLETED))
+        assertTrue(ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(Intent.ACTION_MY_PACKAGE_REPLACED))
+        assertTrue(ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(Intent.ACTION_TIME_CHANGED))
+        assertTrue(ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(Intent.ACTION_TIMEZONE_CHANGED))
+        assertTrue(ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(Intent.ACTION_DATE_CHANGED))
+        assertFalse(ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(null))
+        assertFalse(ReminderAlarmPolicy.shouldRescheduleAfterSystemChange("other.action"))
     }
 }

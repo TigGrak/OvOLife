@@ -17,7 +17,9 @@ import java.util.concurrent.TimeUnit
 /**
  * Schedules exact class reminders for the next two weeks and keeps them topped up with a
  * daily WorkManager job. Reminders are recomputed on every app start, import and save; if the
- * exact-alarm permission is unavailable on Android 12+ it falls back to an inexact alarm.
+ * exact-alarm permission is unavailable on Android 12+ it falls back to a 10-minute-window
+ * inexact alarm instead of the platform's one-hour default. Alarms are serialized so a worker
+ * refresh cannot race an app-start reschedule and drop an alarm that was just installed.
  */
 object ReminderScheduler {
 
@@ -30,10 +32,21 @@ object ReminderScheduler {
     const val EXTRA_ROOM = "course_room"
     const val EXTRA_TIME = "course_start"
 
+    @Synchronized
     fun reschedule(context: Context) {
         val app = context.applicationContext
-        val preferences = FeaturePreferencesStore(app).values.value
-        val timetable = TimetableStore(app).timetable.value
+        val preferenceStore = FeaturePreferencesStore(app)
+        val preferences = try {
+            preferenceStore.values.value
+        } finally {
+            preferenceStore.close()
+        }
+        val timetableStore = TimetableStore(app)
+        val timetable = try {
+            timetableStore.timetable.value
+        } finally {
+            timetableStore.close()
+        }
         if (!preferences.notificationsEnabled || timetable.courses.isEmpty()) {
             cancelAll(app)
             return
@@ -56,6 +69,13 @@ object ReminderScheduler {
             ReminderAlarmPolicy.canScheduleExact(app),
         )
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val alarmClockShowIntent = PendingIntent.getActivity(
+            app,
+            0,
+            Intent(app, com.ovolife.app.ui.MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val codes = mutableSetOf<Int>()
         for (item in planned) {
             val code = "${item.course.id}|${item.triggerAtMillis}".hashCode()
@@ -76,8 +96,39 @@ object ReminderScheduler {
             runCatching {
                 ReminderAlarmPolicy.schedule(
                     mode,
-                    exact = { alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pending) },
-                    fallback = { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMillis, pending) },
+                    exact = {
+                        // Alarm-clock delivery is more reliable on OEMs that de-batch
+                        // setExactAndAllowWhileIdle (observed on ColorOS) while still honoring
+                        // the exact-alarm permission.
+                        alarmManager.setAlarmClock(
+                            AlarmManager.AlarmClockInfo(item.triggerAtMillis, alarmClockShowIntent),
+                            pending,
+                        )
+                    },
+                    fallback = {
+                        try {
+                            alarmManager.setWindow(
+                                AlarmManager.RTC_WAKEUP,
+                                item.triggerAtMillis,
+                                ReminderAlarmPolicy.INEXACT_WINDOW_MILLIS,
+                                pending,
+                            )
+                        } catch (_: SecurityException) {
+                            // Some vendor builds treat a short window as exact; keep a last-resort
+                            // fallback instead of dropping the reminder entirely.
+                            alarmManager.setAndAllowWhileIdle(
+                                AlarmManager.RTC_WAKEUP,
+                                item.triggerAtMillis,
+                                pending,
+                            )
+                        } catch (_: IllegalArgumentException) {
+                            alarmManager.setAndAllowWhileIdle(
+                                AlarmManager.RTC_WAKEUP,
+                                item.triggerAtMillis,
+                                pending,
+                            )
+                        }
+                    },
                 )
                 codes.add(code)
             }
@@ -86,6 +137,7 @@ object ReminderScheduler {
         scheduleDailyRefresh(app)
     }
 
+    @Synchronized
     fun cancelAll(context: Context) {
         val app = context.applicationContext
         cancelScheduledAlarms(app)

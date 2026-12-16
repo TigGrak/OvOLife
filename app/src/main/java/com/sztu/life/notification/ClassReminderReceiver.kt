@@ -10,11 +10,21 @@ import com.sztu.life.timetable.data.TimetableStore
 class ClassReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ReminderScheduler.ACTION_CLASS_REMINDER) return
-        val prefs = FeaturePreferencesStore(context).values.value
+        val preferenceStore = FeaturePreferencesStore(context)
+        val prefs = try {
+            preferenceStore.values.value
+        } finally {
+            preferenceStore.close()
+        }
         if (!prefs.notificationsEnabled) return
         val courseId = intent.getStringExtra(ReminderScheduler.EXTRA_COURSE_ID).orEmpty()
         if (courseId.isNotBlank()) {
-            val timetable = TimetableStore(context).timetable.value
+            val timetableStore = TimetableStore(context)
+            val timetable = try {
+                timetableStore.timetable.value
+            } finally {
+                timetableStore.close()
+            }
             if (timetable.courses.none { it.id == courseId }) return
         }
         val name = intent.getStringExtra(ReminderScheduler.EXTRA_NAME) ?: return
@@ -27,10 +37,8 @@ class ClassReminderReceiver : BroadcastReceiver() {
 /** Re-arms reminders after reboot/app update, since AlarmManager entries do not survive. */
 class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
-            -> ReminderScheduler.reschedule(context)
+        if (ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(intent.action)) {
+            ReminderScheduler.reschedule(context)
         }
     }
 }

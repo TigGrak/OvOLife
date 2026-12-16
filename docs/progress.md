@@ -109,3 +109,7 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 ### 2026-12-16 课表登录后未刷新
 
 定位到登录后跳转页仍是 `xsMain.htmlx`：c70da14 前的 AutoImportRunner/HeadlessTimetableFetcher 都按 `xsMain.htmlx` 判定登录成功；后续审计把 `SztuUrls.isJwxtReadyUrl` 收窄为精确 `.jsp` 路径，遗漏 `.htmlx`，导致 LoginCard/WebLoginActivity 不触发 finishWithSession，自然也不会调用课表刷新。已将 `xsMain.htmlx` 和 `xsMain_new.htmlx` 加入 ready 路径并补单测。
+
+### 2026-12-16 课程提醒偶发失败
+
+真机检查发现提醒已开启、通知权限已授予且已加入电池优化白名单；电池白名单使 `canScheduleExactAlarms()` 返回 true，但 OPPO/ColorOS 仍把 `setExactAndAllowWhileIdle` 排成 1 小时窗口（`dumpsys alarm`: `window=+1h0m0s0ms`、`exactAllowReason=allow-listed`），提前 15-30 分钟的提醒可能落到很晚。改用 `setAlarmClock` 后真机全部 16 条提醒变为 `window=0`。另外无精确权限时 fallback 改为 `setWindow(..., 600000, ...)`（10 分钟窗口）；并增加系统时间/时区/日期变化重排、调度串行化以及临时 Store listener 关闭。

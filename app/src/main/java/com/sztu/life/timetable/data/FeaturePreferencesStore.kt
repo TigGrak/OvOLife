@@ -29,6 +29,10 @@ class FeaturePreferencesStore(context: Context) {
         prefs.registerOnSharedPreferenceChangeListener(listener)
     }
 
+    fun close() {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     fun update(transform: (FeaturePreferences) -> FeaturePreferences) {
         val next = transform(_values.value)
         prefs.edit()
@@ -61,7 +65,6 @@ class FeaturePreferencesStore(context: Context) {
         const val KEY_WIDGET_AUTO_REVERT = "widget_auto_revert_seconds"
     }
 }
-
 
 
 

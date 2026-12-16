@@ -12,6 +12,9 @@ object ReminderAlarmPolicy {
 
     enum class Mode { EXACT, FALLBACK }
 
+    /** Smallest window Android 12+ accepts for an inexact alarm (10 minutes). */
+    const val INEXACT_WINDOW_MILLIS = 10 * 60 * 1000L
+
     fun mode(platformSdk: Int, canScheduleExact: Boolean): Mode =
         if (platformSdk < Build.VERSION_CODES.S || canScheduleExact) Mode.EXACT else Mode.FALLBACK
 
@@ -29,6 +32,13 @@ object ReminderAlarmPolicy {
 
     fun shouldRescheduleAfterPermissionChange(action: String?): Boolean =
         action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+
+    fun shouldRescheduleAfterSystemChange(action: String?): Boolean =
+        action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED ||
+            action == Intent.ACTION_DATE_CHANGED
 
     fun requiresExactAlarmPermission(platformSdk: Int): Boolean =
         platformSdk >= Build.VERSION_CODES.S
