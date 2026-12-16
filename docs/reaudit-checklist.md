@@ -7,7 +7,7 @@
 |A1|A|P1|校园码刷新|换第二张图|CampusCardPage,CampusCardController|部分|待核|待核|待跑|待验|—|open|
 |A2|A|P1|导入列错位|跨行表头|TimetableHtmlParser|部分|待核|待核|待跑|待验|—|open|
 |A3|A|P1|同格漏课|同格两课|SztuTimetableTablesParser|部分|待核|待核|待跑|待验|—|open|
-|A4|A|P1|快照覆盖|空解析|WebImportActivity,TimetableMerge|部分|待核|待核|待跑|待验|—|open|
+|A4|A|P1|快照覆盖|空解析|WebImportActivity,TimetableMerge|部分|JS 回调迟到|校验存活、当前页和非空结果|解析测试|生命周期测试，待导入中返回|C|fixed|
 |A5|A|P1|考试擦除|日常刷新|TimetableImporter|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
 |A6|A|P1|考试擦除|后台同步|TimetableSyncWorker|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
 |A7|A|P1|考试擦除|手动导入|WebImportActivity|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
@@ -30,10 +30,10 @@
 |B10|B|P1|死接收器|检查注册|AndroidManifest.xml|部分|待核|待核|待跑|待验|—|open|
 |B11|B|P1|debug 旧包|启动检查|MainActivity|部分|待核|待核|待跑|待验|—|open|
 |B12|B|P1|安装设置循环|拒绝返回|UpdateInstallActivity|部分|待核|待核|待跑|待验|—|open|
-|C1|C|P1|注入边界|伪域或重定向|SztuLoginPages,LoginFormActivity|部分|待核|待核|待跑|待验|—|open|
-|C2|C|P1|清理范围|双服务退出一个|WebCookieCleaner|部分|待核|待核|待跑|待验|—|open|
-|C3|C|P1|延迟回调保存|中途取消导入|WebImportActivity|部分|待核|待核|待跑|待验|—|open|
-|C4|C|P1|登录弹窗取消|返回|LoginFormActivity|部分|待核|待核|待跑|待验|—|open|
+|C1|C|P1|注入边界|伪域或重定向|SztuLoginPages,LoginFormActivity|verified|成功地址子串与注入范围过宽|双层服务源白名单与路径匹配|SztuLoginPagesTest、SessionCookieJarTest|LoginInjectionInstrumentedTest|C|verified|
+|C2|C|P1|清理范围|双服务退出一个|WebCookieCleaner|verified|全局清理风险|服务定向清理|SessionCookieJarTest|WebCookieCleanerInstrumentedTest 双向|C|verified|
+|C3|C|P1|延迟回调保存|中途取消导入|WebImportActivity|部分|JS 回调迟到|校验存活、当前页和非空结果|解析测试|生命周期测试，待导入中返回|C|fixed|
+|C4|C|P1|登录弹窗取消|返回|LoginFormActivity|部分|JS 回调迟到|校验存活、当前页和非空结果|解析测试|生命周期测试，待导入中返回|C|fixed|
 |C5|C|P1|初始化与取消泄漏|初始化异常或旋转|LoginFormActivity|部分|待核|待核|待跑|待验|—|open|
 |C6|C|P1|渲染崩溃|renderer gone|WebLoginActivity,WebImportActivity|部分|待核|待核|待跑|待验|—|open|
 |D1|D|P1|通知假开启|API33+ 拒绝|SettingsMaterial,SettingsMiuix|部分|待核|待核|待跑|待验|—|open|

@@ -144,7 +144,10 @@ class WebImportActivity : ComponentActivity() {
 
     private fun importCurrentPage() {
         val view = webView ?: return
+        val origin = view.url ?: return
+        if (!SztuUrls.isAllowedLoginUrl(origin)) return
         view.evaluateJavascript("document.documentElement.outerHTML") { raw ->
+            if (isFinishing || isDestroyed || webView !== view || view.url != origin) return@evaluateJavascript
             val html = runCatching {
                 (JSONTokener(raw).nextValue() as? String).orEmpty()
             }.getOrDefault("")
@@ -152,16 +155,12 @@ class WebImportActivity : ComponentActivity() {
                 Toast.makeText(this, getString(R.string.web_import_read_page_failed), Toast.LENGTH_SHORT).show()
                 return@evaluateJavascript
             }
-            val sessionStore = SecureSessionStore(this)
-            CookieManager.getInstance().getCookie(SztuUrls.JWXT_TIMETABLE)
-                ?.takeIf { it.isNotBlank() }
-                ?.let { sessionStore.save(SessionKind.TIMETABLE, it) }
             val prefs = templateApp.services.featurePreferences.values.value
             val parsed = JwxtHtml.parseTimetable(
                 html = html,
                 firstMondayFallback = prefs.semesterStart,
             ) ?: TimetableHtmlParser.parse(html).getOrNull()
-            if (parsed == null) {
+            if (parsed == null || parsed.isEmpty) {
                 Toast.makeText(
                     this,
                     getString(R.string.web_import_failed),
@@ -169,6 +168,10 @@ class WebImportActivity : ComponentActivity() {
                 ).show()
                 return@evaluateJavascript
             }
+            val sessionStore = SecureSessionStore(this)
+            CookieManager.getInstance().getCookie(SztuUrls.JWXT_TIMETABLE)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { sessionStore.save(SessionKind.TIMETABLE, it) }
             templateApp.services.timetableStore.save(parsed)
             lifecycleScope.launch(Dispatchers.IO) {
                 runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(templateApp.services) }

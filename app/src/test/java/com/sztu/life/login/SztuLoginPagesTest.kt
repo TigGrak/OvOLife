@@ -70,4 +70,12 @@ class SztuLoginPagesTest {
         assertTrue(campus.contains("location.protocol === 'https:'"))
         assertTrue(campus.contains("captchaData"))
     }
+
+    @Test
+    fun restrictInjectionToServiceOrigins() {
+        assertTrue(SztuLoginPages.canInject("https://auth.sztu.edu.cn/", SessionKind.TIMETABLE))
+        assertFalse(SztuLoginPages.canInject("https://other.sztu.edu.cn/", SessionKind.TIMETABLE))
+        assertFalse(SztuLoginPages.canInject("https://auth.sztu.edu.cn/", SessionKind.CAMPUS_CARD))
+        assertFalse(SztuLoginPages.canInject("https://sjdxykt.sztu.edu.cn/", SessionKind.TIMETABLE))
+    }
 }

@@ -1,0 +1,33 @@
+test-results/testDebugUnitTest {'tests': 106, 'failures': 0, 'errors': 0, 'skipped': 0}
+com.ovolife.app.resources.PublishedTranslationsTest 16
+com.ovolife.app.ui.component.markdown.MarkdownUrlPolicyTest 2
+com.ovolife.app.ui.navigation3.NavigatorTest 6
+com.ovolife.app.ui.theme.ColorModeTest 2
+com.ovolife.app.ui.util.ApkVerifierHashTest 1
+com.ovolife.app.ui.util.DeviceNameHelperTest 9
+com.ovolife.app.ui.util.LogSanitizerTest 1
+com.ovolife.app.ui.util.UpdateDownloadValidationTest 3
+com.ovolife.app.ui.util.VersionComparatorTest 3
+com.ovolife.app.ui.viewmodel.SettingsViewModelTest 5
+com.sztu.life.campuscard.CampusCardHtmlTest 3
+com.sztu.life.login.SztuLoginPagesTest 5
+com.sztu.life.net.JwxtHtmlTest 4
+com.sztu.life.net.SessionCookieJarTest 7
+com.sztu.life.notification.ReminderAlarmPolicyTest 4
+com.sztu.life.notification.ReminderPlannerTest 4
+com.sztu.life.real.RealCampusFixtureTest 1
+com.sztu.life.real.RealJwxtFixtureTest 2
+com.sztu.life.timetable.data.TimetableDiffTest 7
+com.sztu.life.timetable.data.TimetableMergeTest 4
+com.sztu.life.timetable.importer.SztuTimetableTablesParserTest 4
+com.sztu.life.timetable.importer.TimetableHtmlParserTest 5
+com.sztu.life.timetable.importer.WeekSpecParserTest 5
+com.sztu.life.timetable.sync.SemesterCalendarTest 3
+outputs/androidTest-results/connected {'tests': 37, 'failures': 0, 'errors': 0, 'skipped': 0}
+ 37
+> Task :app:testDebugUnitTest
+> Task :app:assembleDebug
+> Task :app:connectedDebugAndroidTest
+> Task :app:lintDebug
+BUILD SUCCESSFUL in 52s
+0 errors, 92 warnings

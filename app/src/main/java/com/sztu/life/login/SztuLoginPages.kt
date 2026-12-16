@@ -12,7 +12,18 @@ import com.sztu.life.session.SessionKind
  */
 object SztuLoginPages {
 
-    private val prelude = """
+    private fun allowedOrigins(kind: SessionKind) = when (kind) {
+        SessionKind.TIMETABLE -> listOf("https://auth.sztu.edu.cn", SztuUrls.JWXT_BASE)
+        SessionKind.CAMPUS_CARD -> listOf(SztuUrls.CAMPUS_BASE)
+    }
+
+    fun canInject(url: String?, kind: SessionKind): Boolean {
+        if (!canInject(url)) return false
+        val host = java.net.URI(url!!).host
+        return allowedOrigins(kind).any { java.net.URI(it).host.equals(host, ignoreCase = true) }
+    }
+
+    private fun prelude(kind: SessionKind) = """
         function visible(el) {
           return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
         }
@@ -24,7 +35,7 @@ object SztuLoginPages {
           return null;
         }
         function schoolHost() {
-          return location.protocol === 'https:' && /(^|\.)sztu\.edu\.cn$/i.test(location.hostname);
+          return location.protocol === 'https:' && [${allowedOrigins(kind).joinToString { jsString(it) }}].includes(location.origin);
         }
         function setValue(el, value) {
           var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
@@ -39,7 +50,7 @@ object SztuLoginPages {
     fun detectScript(kind: SessionKind): String = when (kind) {
         SessionKind.TIMETABLE -> """
             (function() {
-            $prelude
+            ${prelude(kind)}
               if (!schoolHost()) return JSON.stringify({ ready: false, reason: 'host' });
               var u = findVisible('#j_username');
               var p = findVisible('#j_password');
@@ -55,7 +66,7 @@ object SztuLoginPages {
         """.trimIndent()
         SessionKind.CAMPUS_CARD -> """
             (function() {
-            $prelude
+            ${prelude(kind)}
               if (!schoolHost()) return JSON.stringify({ ready: false, reason: 'host' });
               var u = findVisible('#sno');
               var p = findVisible('#pwd');
@@ -101,7 +112,7 @@ object SztuLoginPages {
         return when (kind) {
             SessionKind.TIMETABLE -> """
                 (function() {
-                $prelude
+                ${prelude(kind)}
                   if (!schoolHost()) return JSON.stringify({ ok: false, reason: 'host' });
                   var u = findVisible('#j_username');
                   var p = findVisible('#j_password');
@@ -120,7 +131,7 @@ object SztuLoginPages {
             """.trimIndent()
             SessionKind.CAMPUS_CARD -> """
                 (function() {
-                $prelude
+                ${prelude(kind)}
                   if (!schoolHost()) return JSON.stringify({ ok: false, reason: 'host' });
                   var auth = document.querySelector('a[data-value="rftSigner"]');
                   if (auth) auth.click();

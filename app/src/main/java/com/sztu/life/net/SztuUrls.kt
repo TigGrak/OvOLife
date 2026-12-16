@@ -19,7 +19,8 @@ object SztuUrls {
     /** Only HTTPS pages on school domains may be loaded by the in-app login WebView. */
     fun isAllowedLoginUrl(url: String): Boolean {
         val parsed = runCatching { URI(url) }.getOrNull() ?: return false
-        return parsed.scheme.equals("https", ignoreCase = true) && isSchoolHost(parsed.host)
+        return parsed.scheme.equals("https", ignoreCase = true) && isSchoolHost(parsed.host) &&
+            parsed.rawUserInfo == null && parsed.port in setOf(-1, 443)
     }
 
     /**
@@ -29,7 +30,9 @@ object SztuUrls {
      */
     fun upgradeToHttps(url: String): String? {
         val parsed = runCatching { URI(url) }.getOrNull() ?: return null
-        if (!parsed.scheme.equals("http", ignoreCase = true) || !isSchoolHost(parsed.host)) return null
+        if (!parsed.scheme.equals("http", ignoreCase = true) || !isSchoolHost(parsed.host) ||
+            parsed.rawUserInfo != null || parsed.port !in setOf(-1, 80)
+        ) return null
         return runCatching {
             URI(
                 "https",
@@ -43,9 +46,19 @@ object SztuUrls {
         }.getOrNull()
     }
 
-    fun isJwxtReadyUrl(url: String): Boolean =
-        url.contains("xsMain", ignoreCase = true) || url.contains("xskb_list.do", ignoreCase = true)
+    private fun servicePath(url: String, base: String): String? {
+        if (!isAllowedLoginUrl(url)) return null
+        val parsed = URI(url)
+        if (!parsed.host.equals(URI(base).host, ignoreCase = true)) return null
+        return parsed.rawPath.trimEnd('/')
+    }
+
+    fun isJwxtReadyUrl(url: String): Boolean {
+        val path = servicePath(url, JWXT_BASE) ?: return false
+        return path == "/jsxsd/xskb/xskb_list.do" ||
+            path == "/jsxsd/framework/xsMain.jsp" || path == "/jsxsd/framework/xsMain_new.jsp"
+    }
 
     fun isCampusReadyUrl(url: String): Boolean =
-        url.contains("showQRcode", ignoreCase = true)
+        servicePath(url, CAMPUS_BASE) == "/user/showQRcode"
 }

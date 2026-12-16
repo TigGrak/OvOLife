@@ -68,6 +68,7 @@ class WebLoginActivity : ComponentActivity() {
         view.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
+                if (isFinishing || isDestroyed || view !== webView || url != view.url) return
                 when (kind) {
                     SessionKind.TIMETABLE -> {
                         if (SztuUrls.isJwxtReadyUrl(url)) finishWithSession(kind)
@@ -77,7 +78,9 @@ class WebLoginActivity : ComponentActivity() {
                         view.evaluateJavascript(
                             "(function(){return document.getElementById('loginForm') ? 'login' : 'ready';})()",
                         ) { raw ->
-                            if (raw?.contains("ready") == true) finishWithSession(kind)
+                            if (!isFinishing && !isDestroyed && view === webView && view.url == url && raw?.contains("ready") == true) {
+                                finishWithSession(kind)
+                            }
                         }
                     }
                 }

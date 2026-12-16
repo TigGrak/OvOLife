@@ -117,4 +117,15 @@ class SessionCookieJarTest {
         assertEquals("session=new", store.load(kind))
         assertTrue(jar.loadForRequest(url).isEmpty())
     }
+
+    @Test
+    fun readyRequiresSpecificServiceAndPath() {
+        assertTrue(SztuUrls.isJwxtReadyUrl("https://jwxt.sztu.edu.cn/jsxsd/framework/xsMain.jsp?x=1"))
+        assertTrue(SztuUrls.isCampusReadyUrl(SztuUrls.CAMPUS_QR))
+        assertFalse(SztuUrls.isCampusReadyUrl(SztuUrls.CAMPUS_BASE + "/login?next=/user/showQRcode"))
+        assertFalse(SztuUrls.isJwxtReadyUrl(SztuUrls.CAMPUS_BASE + "/jsxsd/framework/xsMain.jsp"))
+        assertFalse(SztuUrls.isJwxtReadyUrl("https://example.org/xsMain"))
+        assertFalse(SztuUrls.isAllowedLoginUrl("https://other@auth.sztu.edu.cn/"))
+        assertFalse(SztuUrls.isAllowedLoginUrl("https://auth.sztu.edu.cn:8443/"))
+    }
 }

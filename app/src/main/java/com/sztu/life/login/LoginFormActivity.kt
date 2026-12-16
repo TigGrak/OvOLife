@@ -204,7 +204,7 @@ class LoginFormActivity : ComponentActivity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
-                if (destroyed) return
+                if (destroyed || isFinishing || webView !== view || view.url != url) return
                 if (maybeLoggedIn(view, url)) return
                 if (submitted) return
                 if (!SztuUrls.isAllowedLoginUrl(url)) return
@@ -277,7 +277,7 @@ class LoginFormActivity : ComponentActivity() {
                 view.evaluateJavascript(
                     "(function(){return document.getElementById('loginForm') ? 'login' : 'ready';})()",
                 ) { raw ->
-                    if (destroyed) return@evaluateJavascript
+                    if (destroyed || isFinishing || view !== webView || view.url != url || token != pageToken) return@evaluateJavascript
                     if (raw?.contains("ready") == true) {
                         finishWithSession()
                     } else if (!submitted) {
@@ -297,11 +297,11 @@ class LoginFormActivity : ComponentActivity() {
     }
 
     private fun detectLoginPage(token: Int) {
-        if (destroyed || submitted || token != pageToken || ui.pageReady) return
+        if (destroyed || isFinishing || submitted || token != pageToken || ui.pageReady) return
         val view = webView ?: return
-        if (!SztuLoginPages.canInject(view.url)) return
+        if (!SztuLoginPages.canInject(view.url, kind)) return
         view.evaluateJavascript(SztuLoginPages.detectScript(kind)) { raw ->
-            if (destroyed || submitted || token != pageToken || ui.pageReady) return@evaluateJavascript
+            if (destroyed || isFinishing || submitted || token != pageToken || ui.pageReady) return@evaluateJavascript
             val result = parseJsObject(raw) ?: run {
                 scheduleDetection(token)
                 return@evaluateJavascript
@@ -354,7 +354,7 @@ class LoginFormActivity : ComponentActivity() {
         if (username.isBlank() || password.isBlank()) return
         if (ui.captchaRequired && captcha.isBlank()) return
         val view = webView ?: return
-        if (!SztuLoginPages.canInject(view.url)) {
+        if (!SztuLoginPages.canInject(view.url, kind)) {
             ui = ui.copy(error = getString(R.string.login_form_inject_failed))
             return
         }
@@ -364,7 +364,7 @@ class LoginFormActivity : ComponentActivity() {
         view.evaluateJavascript(
             SztuLoginPages.injectScript(kind, username.trim(), password, captcha),
         ) { raw ->
-            if (destroyed) return@evaluateJavascript
+            if (destroyed || isFinishing || view !== webView) return@evaluateJavascript
             val result = parseJsObject(raw)
             if (result?.optBoolean("ok", false) == true) {
                 postSubmitRunnable = Runnable {
@@ -386,6 +386,7 @@ class LoginFormActivity : ComponentActivity() {
 
     private fun finishWithSession() {
         stopPageWork()
+        if (destroyed || isFinishing || manualPending) return
         if (!LoginSessionCapture.captureAndSave(this, kind)) {
             submitted = false
             ui = ui.copy(
@@ -492,6 +493,7 @@ class LoginFormActivity : ComponentActivity() {
     }
 
     private fun destroyWebView() {
+        pageToken++
         webView?.let { view ->
             runCatching {
                 view.stopLoading()
