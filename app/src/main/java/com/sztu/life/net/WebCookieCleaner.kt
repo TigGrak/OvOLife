@@ -58,10 +58,17 @@ object WebCookieCleaner {
                 origin to paths
             }.distinct()
             scopes.forEach { (origin, paths) ->
+                val host = URI(origin).host
                 names.forEach { name ->
                     paths.forEach { cookiePath ->
                         val target = origin + (if (cookiePath == "/") "/" else cookiePath.trimEnd('/') + "/")
                         manager.setCookie(target, "$name=; Max-Age=0; path=$cookiePath")
+                        // SSO cookies such as _idp_session are domain-scoped (.auth.sztu.edu.cn);
+                        // an expired host-only cookie does not remove them.
+                        manager.setCookie(
+                            target,
+                            "$name=; Max-Age=0; path=$cookiePath; Domain=.$host",
+                        )
                     }
                 }
             }

@@ -100,3 +100,8 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 
 登录卡片提交后会通知父页面 loginBusy：教务顶栏刷新按钮在登录进行中显示主题色 spinner 并拒绝再次触发，校园卡顶栏同样生效。用户点空白处时，如果正在提交则把卡片最小化而不是销毁 WebView，登录继续；成功后父页面自动刷新，失败则 Toast 并复位。显式取消/返回仍会中止、清理 WebView Cookie 并复位。教务 Cookie 清理补充 uth.sztu.edu.cn，避免取消登录后下一次卡片直接进入已认证系统而一直等待登录表单。卡片加载 spinner 改用主题的 onSurfaceVariant，不再使用默认紫色 primary。
 
+
+### 2026-12-16 登录卡片 Cookie 域清理与刷新 spinner 真机确认
+
+真机排查到 WebView 里存在 .auth.sztu.edu.cn domain-scoped SSO Cookie，之前的清理只过期 host-only Cookie，无法删除它们，导致登录卡片重开时仍自动进入已认证系统。WebCookieCleaner 现在对每个目标主机同时过期 host-only 与 Domain=.<host> Cookie，并保留原有站点隔离；真机清域后登录卡片恢复正常显示登录表单。提交测试凭据后点空白处，卡片最小化，顶栏显示主题 spinner 且不能再次点击；Material 顶栏 spinner 颜色也对齐为 onSurfaceVariant。
+

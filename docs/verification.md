@@ -236,3 +236,10 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 - 登录卡片加载指示器颜色改为 colors.onSurfaceVariant，Miuix/MD3、深浅色、Monet 均随主题。
 - 测试：WebCookieCleanerInstrumentedTest 增加 auth Cookie 清理断言；全量单测 115/0、connected 40/0，lintDebug、ssembleDebug、ssembleRelease 通过。模拟器登录页当时网络加载失败，提交态 UI 证据待真机确认。
 
+
+### 登录 Cookie 域清理与顶栏 spinner（2026-12-16）
+
+- 根因：WebView Cookie 中存在 .auth.sztu.edu.cn domain-scoped SSO Cookie；仅按 host-only 过期无法删除，重开登录卡片仍可能进入已认证系统。WebCookieCleaner 现同时写入 host-only 和 Domain=.<host> 过期 Cookie，并 flush。
+- 测试：WebCookieCleanerInstrumentedTest 覆盖 host-only、path-scoped、domain-scoped Cookie；真机清域后登录卡片显示登录表单。提交非真实测试凭据后点空白，卡片最小化，课表顶栏显示 CircularProgressIndicator 且刷新按钮不可点击；未记录真实凭据/Cookie 值。证据见 docs/adb-evidence/login-cookie-domain.txt。
+- 顶栏 Material spinner 颜色改为 colors.onSurfaceVariant，与校园卡刷新状态图标一致。全量单测 115/0、connected 40/0，lintDebug、assembleDebug、assembleRelease 通过。
+

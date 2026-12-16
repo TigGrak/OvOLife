@@ -43,6 +43,7 @@ class WebCookieCleanerInstrumentedTest {
         assertFalse(timetableCookie().contains("ovolife_test_timetable=1"))
         assertFalse(ssoCookie().contains("ovolife_test_sso=1"))
         assertFalse(ssoCookie().contains("ovolife_test_sso_path=1"))
+        assertFalse(ssoCookie().contains("ovolife_test_sso_domain=1"))
         assertTrue(campusCookie().contains("ovolife_test_campus=1"))
     }
 
@@ -64,6 +65,10 @@ class WebCookieCleanerInstrumentedTest {
             "https://auth.sztu.edu.cn/idp/authcenter/ActionAuthChain",
             "ovolife_test_sso_path=1; path=/idp/authcenter/",
         )
+        manager.setCookie(
+            "https://auth.sztu.edu.cn/",
+            "ovolife_test_sso_domain=1; path=/; domain=.auth.sztu.edu.cn",
+        )
         manager.setCookie("https://sjdxykt.sztu.edu.cn/", "ovolife_test_campus=1; path=/")
         manager.flush()
         Thread.sleep(150)
@@ -75,6 +80,10 @@ class WebCookieCleanerInstrumentedTest {
         manager.setCookie(
             "https://auth.sztu.edu.cn/idp/authcenter/ActionAuthChain",
             "ovolife_test_sso_path=; Max-Age=0; path=/idp/authcenter/",
+        )
+        manager.setCookie(
+            "https://auth.sztu.edu.cn/",
+            "ovolife_test_sso_domain=; Max-Age=0; path=/; domain=.auth.sztu.edu.cn",
         )
         manager.setCookie("https://sjdxykt.sztu.edu.cn/", "ovolife_test_campus=; Max-Age=0; path=/")
         manager.flush()

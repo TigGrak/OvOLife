@@ -970,7 +970,7 @@ private fun MaterialTimetableHeader(
                     Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = colors.primary,
+                            color = colors.onSurfaceVariant,
                             strokeWidth = 2.dp,
                         )
                     }
@@ -1019,7 +1019,6 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
-
 
 
 
