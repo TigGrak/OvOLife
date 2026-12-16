@@ -24,7 +24,6 @@
     <string name="settings_theme_mode_system">跟隨系統</string>
     <string name="settings_theme_mode_light">淺色</string>
     <string name="settings_theme_mode_dark">深色</string>
-    <string name="settings_theme_mode_amoled">AMOLED</string>
     <string name="settings_theme_summary">選擇應用的主題模式。</string>
     <string name="settings_enable_predictive_back">預測式返回手勢</string>
     <string name="settings_enable_predictive_back_summary">啟用預測式返回手勢支援。</string>
@@ -260,7 +259,6 @@
     <string name="login_form_inject_failed">自動登入失敗，請使用網頁登入。</string>
     <string name="login_form_web_verification">請在網頁中完成驗證；按返回鍵取消。</string>
 </resources>
-
 
 
 

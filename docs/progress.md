@@ -113,3 +113,7 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 ### 2026-12-16 课程提醒偶发失败
 
 真机检查发现提醒已开启、通知权限已授予且已加入电池优化白名单；电池白名单使 `canScheduleExactAlarms()` 返回 true，但 OPPO/ColorOS 仍把 `setExactAndAllowWhileIdle` 排成 1 小时窗口（`dumpsys alarm`: `window=+1h0m0s0ms`、`exactAllowReason=allow-listed`），提前 15-30 分钟的提醒可能落到很晚。改用 `setAlarmClock` 后真机全部 16 条提醒变为 `window=0`。另外无精确权限时 fallback 改为 `setWindow(..., 600000, ...)`（10 分钟窗口）；并增加系统时间/时区/日期变化重排、调度串行化以及临时 Store listener 关闭。
+
+### 2026-12-16 移除 AMOLED 主题选项
+
+Material 和 Miuix 的主题设置都移除了 AMOLED 选项，`ColorMode` 不再保留可选 AMOLED 枚举；旧版本存下的 `color_mode=6` 在仓库、主题读取和 ColorMode.fromValue 中统一迁移为 DARK，避免旧用户停在一个已不存在的选项。Material 不再向 MaterialKolor 传 isAmoled，Miuix TabRow 只保留 system/light/dark 三个基础项（Monet 仍由切换开关映射到对应 Monet 模式）。

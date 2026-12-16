@@ -6,6 +6,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.ovolife.app.templateApp
 import com.ovolife.app.ui.UiMode
+import com.ovolife.app.ui.theme.ColorMode
 
 class SettingsRepositoryImpl : SettingsRepository {
 
@@ -33,8 +34,8 @@ class SettingsRepositoryImpl : SettingsRepository {
         set(value) { updateChannel = if (value) 2 else 1 }
 
     override var themeMode: Int
-        get() = prefs.getInt("color_mode", 0)
-        set(value) = prefs.edit { putInt("color_mode", value) }
+        get() = ColorMode.fromValue(prefs.getInt("color_mode", 0)).value
+        set(value) = prefs.edit { putInt("color_mode", ColorMode.fromValue(value).value) }
 
     override var miuixMonet: Boolean
         get() = prefs.getBoolean("miuix_monet", false)
@@ -84,7 +85,6 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getFloat("page_scale", 1.0f)
         set(value) = prefs.edit { putFloat("page_scale", value) }
 }
-
 
 
 

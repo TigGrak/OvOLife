@@ -98,12 +98,11 @@ class SettingsViewModel(
         val newThemeMode = when (oldMode) {
             "material" if mode == "miuix" -> {
                 val colorMode = ColorMode.fromValue(currentThemeMode)
-                val baseMode = if (colorMode == ColorMode.DARK_AMOLED) 2 else currentThemeMode
                 if (repo.miuixMonet && !colorMode.isMonet) {
-                    ColorMode.fromValue(baseMode).toMonetMode()
+                    colorMode.toMonetMode()
                 } else if (!repo.miuixMonet && colorMode.isMonet) {
-                    ColorMode.fromValue(baseMode).toNonMonetMode()
-                } else baseMode
+                    colorMode.toNonMonetMode()
+                } else currentThemeMode
             }
 
             "miuix" if mode == "material" -> {
@@ -133,8 +132,9 @@ class SettingsViewModel(
     }
 
     fun setColorMode(mode: ColorMode) {
-        repo.themeMode = mode.value
-        _uiState.update { it.copy(themeMode = mode.value) }
+        val normalized = ColorMode.fromValue(mode.value).value
+        repo.themeMode = normalized
+        _uiState.update { it.copy(themeMode = normalized) }
     }
 
     fun setMiuixMonet(enabled: Boolean) {
@@ -202,7 +202,6 @@ class SettingsViewModel(
     }
 
 }
-
 
 
 

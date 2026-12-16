@@ -254,3 +254,10 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 - 修复：精确路径改用 `setAlarmClock`；真机复测 16 条提醒全部 `window=0`。精确权限不可用时 fallback 改用 `setWindow(RTC_WAKEUP, trigger, 600000, pending)`（Android 12+ 最小不精确窗口 10 分钟）；模拟器 appop deny 复测 `window=+10m0s0ms`。
 - 其他：`ReminderBootReceiver` 增加 TIME_SET/TIMEZONE_CHANGED/DATE_CHANGED；`ReminderScheduler.reschedule/cancelAll` 同步化；临时 `FeaturePreferencesStore`/`TimetableStore` 关闭 listener。证据见 `docs/adb-evidence/reminder-fallback-window.txt`。
 - 门禁：单测 117/0、connected 40/0，`lintDebug`、`assembleDebug`、`assembleRelease` 通过（connected 一次因旧测试数据失败后重跑通过）。
+
+### 移除 AMOLED 主题选项（2026-12-16）
+
+- Material 主题设置移除 AMOLED 选项，Miuix 主题 TabRow 改为 system/light/dark 三项；删除 AMOLED 字符串资源和 Brightness1 图标引用。
+- `ColorMode.DARK_AMOLED` 移除；`ColorMode.fromValue(6)`、`SettingsRepositoryImpl.themeMode`、`ThemeController` 将旧 `color_mode=6` 迁移为 DARK；Material 不再传 `isAmoled`。
+- ColorModeTest 改为验证旧值迁移到 DARK、当前可选模式不含 AMOLED，以及 Monet 映射一致。
+- 门禁：单测 117/0、connected 40/0，`lintDebug`、`assembleDebug`、`assembleRelease` 通过。

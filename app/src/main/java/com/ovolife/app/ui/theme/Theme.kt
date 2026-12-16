@@ -17,22 +17,23 @@ enum class ColorMode(val value: Int) {
     DARK(2),
     MONET_SYSTEM(3),
     MONET_LIGHT(4),
-    MONET_DARK(5),
-    DARK_AMOLED(6);
+    MONET_DARK(5);
 
     companion object {
-        fun fromValue(value: Int) = entries.find { it.value == value } ?: SYSTEM
+        private const val LEGACY_AMOLED_VALUE = 6
+
+        fun fromValue(value: Int) = entries.find { it.value == value }
+            ?: if (value == LEGACY_AMOLED_VALUE) DARK else SYSTEM
     }
 
     val isSystem: Boolean get() = value == 0 || value == 3
-    val isDark: Boolean get() = value == 2 || value == 5 || value == 6
-    val isAmoled: Boolean get() = value == 6
+    val isDark: Boolean get() = value == 2 || value == 5
     val isMonet: Boolean get() = value in 3..5
 
     fun toNonMonetMode(): Int = when (this) {
         MONET_SYSTEM -> 0
         MONET_LIGHT -> 1
-        MONET_DARK, DARK_AMOLED -> 2
+        MONET_DARK -> 2
         else -> value
     }
 
@@ -40,7 +41,6 @@ enum class ColorMode(val value: Int) {
         SYSTEM -> 3
         LIGHT -> 4
         DARK -> 5
-        DARK_AMOLED -> 5
         else -> value
     }
 }
@@ -56,7 +56,9 @@ object ThemeController {
     fun getAppSettings(context: Context): AppSettings {
         val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         val uiMode = prefs.getString("ui_mode", UiMode.DEFAULT_VALUE) ?: UiMode.DEFAULT_VALUE
-        var colorModeValue = prefs.getInt("color_mode", ColorMode.SYSTEM.value)
+        var colorModeValue = ColorMode.fromValue(
+            prefs.getInt("color_mode", ColorMode.SYSTEM.value),
+        ).value
 
         if (uiMode == "miuix") {
             val miuixMonet = prefs.getBoolean("miuix_monet", false)
@@ -116,7 +118,7 @@ fun TemplateTheme(
 fun isInDarkTheme(): Boolean {
     return when (LocalColorMode.current) {
         1, 4 -> false  // Force light mode
-        2, 5, 6 -> true   // Force dark mode
+        2, 5 -> true   // Force dark mode
         else -> isSystemInDarkTheme()  // Follow system (0 or default)
     }
 }
@@ -129,4 +131,3 @@ val LocalEnableBlur = staticCompositionLocalOf { false }
 val LocalEnableFloatingBottomBar = staticCompositionLocalOf { false }
 
 val LocalEnableFloatingBottomBarBlur = staticCompositionLocalOf { false }
-

@@ -724,7 +724,7 @@ internal fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(initia
 }
 
 private fun campusQrColors(colors: PageColors): Pair<Color, Color> {
-    // Both tokens switch with light/dark, AMOLED and Monet, so the QR panel follows the active
+    // Both tokens switch with light/dark and Monet, so the QR panel follows the active
     // Miuix or MD3 theme without a separate hard-coded light/dark palette.
     return colors.surfaceHigh to colors.onBackground
 }
@@ -754,7 +754,6 @@ private fun rememberCampusQrImage(
     val qr by rememberQrImage(base64)
     return qr
 }
-
 
 
 

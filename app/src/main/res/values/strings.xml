@@ -28,7 +28,6 @@
     <string name="settings_theme_mode_system">Follow system</string>
     <string name="settings_theme_mode_light">Light</string>
     <string name="settings_theme_mode_dark">Dark</string>
-    <string name="settings_theme_mode_amoled">AMOLED</string>
     <string name="settings_monet">Enable Monet</string>
     <string name="settings_key_color">Key color</string>
     <string name="settings_key_color_default">Default</string>
@@ -261,7 +260,6 @@
     <string name="login_form_inject_failed">Automatic sign-in failed. Use web sign-in.</string>
     <string name="login_form_web_verification">Complete the verification in the web page. Press Back to cancel.</string>
 </resources>
-
 
 
 

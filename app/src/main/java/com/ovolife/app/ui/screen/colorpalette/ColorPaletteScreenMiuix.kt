@@ -166,21 +166,15 @@ fun ColorPaletteScreenMiuix(
                         stringResource(id = R.string.settings_theme_mode_system),
                         stringResource(id = R.string.settings_theme_mode_light),
                         stringResource(id = R.string.settings_theme_mode_dark),
-                        stringResource(id = R.string.settings_theme_mode_amoled),
                     )
                     TabRow(
                         tabs = themeItems,
                         selectedTabIndex = when (uiState.themeMode) {
-                            6 -> 3
                             in 3..5 -> uiState.themeMode - 3
                             else -> uiState.themeMode.coerceIn(0, 2)
                         },
                         onTabSelected = { index ->
-                            if (index == 3) {
-                                actions.onSetColorMode(com.ovolife.app.ui.theme.ColorMode.DARK_AMOLED)
-                            } else {
-                                actions.onSetThemeMode(index)
-                            }
+                            actions.onSetThemeMode(index)
                         },
                     )
 
@@ -630,7 +624,6 @@ private fun PreviewBlockMiuix(
             .background(color)
     )
 }
-
 
 
 

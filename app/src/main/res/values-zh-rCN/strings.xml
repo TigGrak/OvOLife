@@ -27,7 +27,6 @@
     <string name="settings_theme_mode_system">跟随系统</string>
     <string name="settings_theme_mode_light">浅色</string>
     <string name="settings_theme_mode_dark">深色</string>
-    <string name="settings_theme_mode_amoled">AMOLED</string>
     <string name="settings_monet">启用 Monet 颜色</string>
     <string name="settings_key_color">强调色</string>
     <string name="settings_key_color_default">默认</string>
@@ -260,7 +259,6 @@
     <string name="login_form_inject_failed">自动登录失败，请使用网页登录。</string>
     <string name="login_form_web_verification">请在网页中完成验证；按返回键取消。</string>
 </resources>
-
 
 
 

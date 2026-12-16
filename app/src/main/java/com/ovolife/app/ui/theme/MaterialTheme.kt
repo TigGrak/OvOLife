@@ -21,7 +21,6 @@ fun MaterialTemplateTheme(
     val context = LocalContext.current
     val systemDarkTheme = isSystemInDarkTheme()
     val darkTheme = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && systemDarkTheme)
-    val amoledMode = appSettings.colorMode.isAmoled
     val dynamicColor = appSettings.keyColor == 0
     val colorStyle = appSettings.paletteStyle
     val colorSpec = appSettings.colorSpec
@@ -31,7 +30,6 @@ fun MaterialTemplateTheme(
         rememberDynamicColorScheme(
             seedColor = Color.Unspecified,
             isDark = darkTheme,
-            isAmoled = amoledMode,
             style = colorStyle,
             specVersion = colorSpec,
             primary = baseScheme.primary,
@@ -45,7 +43,6 @@ fun MaterialTemplateTheme(
         rememberDynamicColorScheme(
             seedColor = Color(appSettings.keyColor),
             isDark = darkTheme,
-            isAmoled = amoledMode,
             style = colorStyle,
             specVersion = colorSpec,
         )
@@ -65,4 +62,3 @@ fun MaterialTemplateTheme(
         content = content
     )
 }
-
