@@ -463,7 +463,6 @@ private fun ReadyCard(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(qrBackground)
                         .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -613,7 +612,6 @@ private fun ReadyCardMiuix(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(qrBackground)
                         .padding(10.dp)
                         .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
                     contentAlignment = Alignment.Center,
@@ -729,9 +727,8 @@ internal fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(initia
 }
 
 private fun campusQrColors(colors: PageColors): Pair<Color, Color> {
-    // Both tokens switch with light/dark and Monet, so the QR panel follows the active
-    // Miuix or MD3 theme without a separate hard-coded light/dark palette.
-    return colors.surfaceHigh to colors.onBackground
+    // The QR sits directly on the card surface; only the foreground follows the theme.
+    return Color.Transparent to colors.onBackground
 }
 
 @Composable
@@ -759,7 +756,6 @@ private fun rememberCampusQrImage(
     val qr by rememberQrImage(base64)
     return qr
 }
-
 
 
 
