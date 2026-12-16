@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -277,6 +278,7 @@ private fun CampusCardBody(
                 if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
                     ReadyCardMiuix(
                         data = state.data,
+                        colors = colors,
                         onRefresh = { controller.refresh() },
                         onLogout = { showLogoutConfirm = true },
                         modifier = Modifier.fillMaxSize(),
@@ -371,7 +373,13 @@ private fun ReadyCard(
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
 ) {
-    val qr by rememberQrImage(data.qrImageBase64)
+    val (qrBackground, qrForeground) = campusQrColors(colors)
+    val qr = rememberCampusQrImage(
+        payload = data.qrPayload,
+        base64 = data.qrImageBase64,
+        foreground = qrForeground,
+        background = qrBackground,
+    )
     Column(
         modifier = modifier
             .then(
@@ -426,7 +434,7 @@ private fun ReadyCard(
                     modifier = Modifier
                         .size(260.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White)
+                        .background(qrBackground)
                         .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -439,7 +447,7 @@ private fun ReadyCard(
                             contentScale = ContentScale.Fit,
                         )
                     } else {
-                        Text(stringResource(R.string.campus_code_unavailable), fontSize = 12.sp, color = colors.onSurfaceVariant)
+                        Text(stringResource(R.string.campus_code_unavailable), fontSize = 12.sp, color = qrForeground)
                     }
                 }
             }
@@ -506,13 +514,20 @@ private fun decodeBase64(value: String): ImageBitmap? {
 @Composable
 private fun ReadyCardMiuix(
     data: CampusCardData,
+    colors: PageColors,
     onRefresh: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
 ) {
-    val qr by rememberQrImage(data.qrImageBase64)
+    val (qrBackground, qrForeground) = campusQrColors(colors)
+    val qr = rememberCampusQrImage(
+        payload = data.qrPayload,
+        base64 = data.qrImageBase64,
+        foreground = qrForeground,
+        background = qrBackground,
+    )
     val colorScheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
     Column(
         modifier = modifier
@@ -567,7 +582,7 @@ private fun ReadyCardMiuix(
                     modifier = Modifier
                         .size(240.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White)
+                        .background(qrBackground)
                         .padding(10.dp)
                         .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
                     contentAlignment = Alignment.Center,
@@ -581,7 +596,7 @@ private fun ReadyCardMiuix(
                             contentScale = ContentScale.Fit,
                         )
                     } else {
-                        Text(stringResource(R.string.campus_code_none), fontSize = 12.sp, color = colorScheme.onBackgroundVariant)
+                        Text(stringResource(R.string.campus_code_none), fontSize = 12.sp, color = qrForeground)
                     }
                 }
             }
@@ -681,8 +696,37 @@ internal fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(initia
     value = withContext(Dispatchers.Default) { decodeBase64(base64) }
 }
 
+private fun campusQrColors(colors: PageColors): Pair<Color, Color> {
+    // Both tokens switch with light/dark, AMOLED and Monet, so the QR panel follows the active
+    // Miuix or MD3 theme without a separate hard-coded light/dark palette.
+    return colors.surfaceHigh to colors.onBackground
+}
 
-
+@Composable
+private fun rememberCampusQrImage(
+    payload: String?,
+    base64: String,
+    foreground: Color,
+    background: Color,
+): ImageBitmap? {
+    if (!payload.isNullOrBlank()) {
+        val content = payload
+        val qr by produceState<ImageBitmap?>(initialValue = null, content, foreground, background) {
+            value = withContext(Dispatchers.Default) {
+                runCatching {
+                    CampusCardQrCode.encodeBitmap(
+                        content = content,
+                        foreground = foreground.toArgb(),
+                        background = background.toArgb(),
+                    ).asImageBitmap()
+                }.getOrNull()
+            }
+        }
+        return qr
+    }
+    val qr by rememberQrImage(base64)
+    return qr
+}
 
 
 

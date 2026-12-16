@@ -15,7 +15,8 @@ import java.time.LocalDateTime
 
 data class CampusCardSnapshot(
     val balance: String,
-    val qrImageBase64: String,
+    val qrImageBase64: String = "",
+    val qrPayload: String? = null,
 )
 
 /** Native HTTP campus-card refresh using the session cookie saved after visible WebView login. */
@@ -24,7 +25,6 @@ class CampusCardHttpClient(
     private val baseUrl: String = SztuUrls.CAMPUS_BASE,
     private val codeCache: CampusCardCodeCache = CampusCardCodeCache(),
     private val now: () -> LocalDateTime = { LocalDateTime.now() },
-    private val qrEncoder: (String) -> String = { CampusCardQrCode.encodePngBase64(it) },
 ) {
 
     suspend fun fetch(): CampusCardSnapshot = withContext(Dispatchers.IO) {
@@ -112,7 +112,7 @@ class CampusCardHttpClient(
 
         return CampusCardSnapshot(
             balance = "¥ $balance",
-            qrImageBase64 = qrEncoder(fullCode),
+            qrPayload = fullCode,
         )
     }
 

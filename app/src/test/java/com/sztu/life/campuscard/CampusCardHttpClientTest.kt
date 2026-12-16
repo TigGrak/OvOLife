@@ -73,15 +73,14 @@ class CampusCardHttpClientTest {
             client = client,
             codeCache = cache,
             now = { now },
-            qrEncoder = { content -> "encoded:$content" },
         )
 
         val first = http.fetch()
         assertEquals("¥ 12.34", first.balance)
-        assertEquals("encoded:RFT://full-code", first.qrImageBase64)
+        assertEquals("RFT://full-code", first.qrPayload)
 
         val second = http.fetch()
-        assertEquals("encoded:RFT://full-code", second.qrImageBase64)
+        assertEquals("RFT://full-code", second.qrPayload)
 
         val replenish = recorded.filter { it.path == "/user/user/account/replenishQRcodeWithCycle" }
         assertEquals(1, replenish.size)

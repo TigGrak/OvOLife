@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 data class CampusCardData(
     val balance: String,
     val qrImageBase64: String,
+    val qrPayload: String? = null,
     val refreshing: Boolean = false,
 )
 
@@ -65,7 +66,11 @@ class CampusCardController(
             try {
                 val snapshot = CampusCardHttpClient(client, codeCache = codeCache).fetch()
                 _state.value = CampusCardState.Ready(
-                    CampusCardData(balance = snapshot.balance, qrImageBase64 = snapshot.qrImageBase64),
+                    CampusCardData(
+                        balance = snapshot.balance,
+                        qrImageBase64 = snapshot.qrImageBase64,
+                        qrPayload = snapshot.qrPayload,
+                    ),
                 )
             } catch (error: CancellationException) {
                 throw error

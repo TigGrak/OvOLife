@@ -86,3 +86,5 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 ### 2026-12-16 校园码原生读取
 
 真实校园卡页面是 JS 渲染的 HTML 壳，静态 HTML 没有二维码（`RealCampusFixtureTest` 明确断言 `qrSource == null`）；旧隐藏 WebView 抓取已由审计移除，因此原生页面原先固定显示“没有找到校园码图片”并转网页兜底。本次按页面 JS 等价流程实现：`replenishQRcodeWithCycle` 获取当前周期的码队列、`getAccountBalance` 获取真实余额、`createFullCode` 生成完整码串，再用 ZXing 在本地生成二维码 PNG；周期 key/码队列缓存/接口解析均有单测。Cookie 抓取补充 `/user/`、`/user/user/account/`、`/user/createFullCode` 作用域。真实账号登录后校园卡页达到 Ready，二维码控件与余额卡片均显示，不再报错；未记录凭据或二维码内容。全量 115 单测/39 仪器测试通过，lint/assembleDebug 通过。新增依赖 `com.google.zxing:core:3.5.4`。
+
+二维码颜色现由主题 token 驱动：前景取 onBackground，背景取 surfaceHigh，外卡片仍用主题 surface；Miuix、MD3、Monet、深色/浅色/AMOLED 切换时都会自动重绘，不再硬编码白底黑码。二维码生成从 HTTP 层移到 UI 层，按当前主题颜色编码。新增设备测试校验前景/背景色确实应用到 Bitmap。

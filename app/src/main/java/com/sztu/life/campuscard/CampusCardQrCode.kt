@@ -1,14 +1,11 @@
 package com.sztu.life.campuscard
 
 import android.graphics.Bitmap
-import android.graphics.Color
-import android.util.Base64
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import java.io.ByteArrayOutputStream
 import java.time.LocalDateTime
 import java.util.Locale
 
@@ -38,22 +35,20 @@ object CampusCardQrCyclePolicy {
 }
 
 object CampusCardQrCode {
-    fun encodePngBase64(content: String, size: Int = 600): String {
+    fun encodeBitmap(
+        content: String,
+        size: Int = 600,
+        foreground: Int,
+        background: Int,
+    ): Bitmap {
         val matrix = encodeMatrix(content, size)
         val pixels = IntArray(matrix.width * matrix.height)
         for (y in 0 until matrix.height) {
             for (x in 0 until matrix.width) {
-                pixels[y * matrix.width + x] = if (matrix[x, y]) Color.BLACK else Color.WHITE
+                pixels[y * matrix.width + x] = if (matrix[x, y]) foreground else background
             }
         }
-        val bitmap = Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
-        return try {
-            val output = ByteArrayOutputStream()
-            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
-            Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
-        } finally {
-            bitmap.recycle()
-        }
+        return Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
     }
 
     internal fun encodeMatrix(content: String, size: Int): BitMatrix {
