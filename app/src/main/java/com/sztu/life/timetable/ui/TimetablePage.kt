@@ -76,7 +76,8 @@ private fun TimetableHost(
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableIntStateOf(0) }
-    var fallbackMessage by remember { mutableStateOf<String?>(null) }
+    var fallbackMessage by remember { mutableStateOf("") }
+    var fallbackDialogVisible by remember { mutableStateOf(false) }
 
     var showLogin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (showLogin) {
@@ -92,7 +93,7 @@ private fun TimetableHost(
         showLogin = true
     }
     fun startManualFallback() {
-        fallbackMessage = null
+        fallbackDialogVisible = false
         manualLauncher.launch(Intent(context, WebImportActivity::class.java))
     }
     fun startRefresh() {
@@ -128,7 +129,10 @@ private fun TimetableHost(
             }
             TimetableRefreshResult.Superseded -> Unit
             TimetableRefreshResult.SessionExpired -> startLogin()
-            is TimetableRefreshResult.Failure -> fallbackMessage = result.message
+            is TimetableRefreshResult.Failure -> {
+                fallbackMessage = result.message
+                fallbackDialogVisible = true
+            }
         }
         refreshing = false
     }
@@ -159,20 +163,18 @@ private fun TimetableHost(
         }
     }
 
-    fallbackMessage?.let { message ->
-        AppDialog(
-            show = true,
-            title = stringResource(R.string.timetable_refresh_failed),
-            summary = message,
-            onDismissRequest = { fallbackMessage = null },
-        ) {
-            AppDialogActions(
-                confirmText = stringResource(R.string.timetable_manual_import_action),
-                onConfirm = { startManualFallback() },
-                dismissText = stringResource(R.string.dialog_cancel),
-                onDismiss = { fallbackMessage = null },
-            )
-        }
+    AppDialog(
+        show = fallbackDialogVisible,
+        title = stringResource(R.string.timetable_refresh_failed),
+        summary = fallbackMessage,
+        onDismissRequest = { fallbackDialogVisible = false },
+    ) {
+        AppDialogActions(
+            confirmText = stringResource(R.string.timetable_manual_import_action),
+            onConfirm = { startManualFallback() },
+            dismissText = stringResource(R.string.dialog_cancel),
+            onDismiss = { fallbackDialogVisible = false },
+        )
     }
 }
 

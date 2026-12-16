@@ -1,0 +1,29 @@
+Performance comparison (sanitized)
+Device: OPPO PJZ110 (3B1F4JE5MS13X0BZ)
+Sequence: 4 full left/right page-swipe pairs, then 4 bottom-bar tab taps.
+
+Installed build at measurement time: debug, versionCode 203, flags DEBUGGABLE/TEST_ONLY,
+lastUpdateTime 2026-12-16 18:45:30.
+- Total frames rendered: 513
+- Janky frames: 170 (33.14%)
+- 50th / 90th / 95th / 99th percentile: 26 / 46 / 61 / 150 ms
+- Slow UI thread: 168
+
+Release test build signed with the local debug keystore (not an official release key),
+same navigation sequence:
+- Total frames rendered: 755
+- Janky frames: 18 (2.38%)
+- 50th / 90th / 95th / 99th percentile: 14 / 21 / 25 / 44 ms
+- Slow UI thread: 18
+
+Final release test build (including dialog exit-animation fix and QR theme adaptation):
+- Total frames rendered: 762
+- Janky frames: 19 (2.49%)
+- 50th / 90th / 95th / 99th percentile: 12 / 21 / 26 / 38 ms
+- Slow UI thread: 18
+
+Additional observation at measurement time: device had about 280 MB free RAM and 8.7 GB of
+swap in use, which can also contribute to system-level jank.
+
+Conclusion: the lag reproduced in the DEBUGGABLE/TEST_ONLY debug package; the optimized
+release package was substantially smoother. Performance checks should use a release build.

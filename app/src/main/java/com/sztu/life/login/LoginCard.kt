@@ -63,6 +63,8 @@ import com.sztu.life.ui.rememberPageColors
 import org.json.JSONObject
 import org.json.JSONTokener
 
+private const val LOGIN_CARD_EXIT_MILLIS = 320L
+
 @Composable
 fun LoginCard(kind: SessionKind, onResult: (Boolean) -> Unit) {
     val activity = requireNotNull(LocalActivity.current)
@@ -105,6 +107,9 @@ private class LoginSession(
     private var captcha by mutableStateOf("")
     private var submitted = false
     private var webShown by mutableStateOf(false)
+    private var visible by mutableStateOf(true)
+    private var closing = false
+    private var closeRunnable: Runnable? = null
     private var manualPending = false
     private var pageToken = 0
     private var destroyed = false
@@ -356,7 +361,7 @@ private class LoginSession(
 
     private fun finishWithSession() {
         stopPageWork()
-        if (destroyed || isFinishing || manualPending) return
+        if (destroyed || closing || isFinishing || manualPending) return
         if (!LoginSessionCapture.captureAndSave(activity, kind)) {
             submitted = false
             ui = ui.copy(
@@ -371,9 +376,17 @@ private class LoginSession(
     }
 
     private fun cancelLogin() {
-        clearCredentials()
+        if (destroyed || closing) return
+        closing = true
+        visible = false
         stopPageWork()
-        complete(false)
+        destroyWebView()
+        val runnable = Runnable {
+            closeRunnable = null
+            complete(false)
+        }
+        closeRunnable = runnable
+        handler.postDelayed(runnable, LOGIN_CARD_EXIT_MILLIS)
     }
 
     private fun retryPage() {
@@ -476,6 +489,8 @@ private class LoginSession(
 
     private fun complete(success: Boolean) {
         if (destroyed) return
+        closeRunnable?.let { handler.removeCallbacks(it) }
+        closeRunnable = null
         dispose()
         onResult(success)
     }
@@ -483,6 +498,8 @@ private class LoginSession(
     fun dispose() {
         if (destroyed) return
         destroyed = true
+        closeRunnable?.let { handler.removeCallbacks(it) }
+        closeRunnable = null
         clearCredentials()
         stopPageWork()
         destroyWebView()
@@ -525,7 +542,7 @@ private class LoginSession(
         val canSubmit = state.pageReady && !state.submitting && username.isNotBlank() &&
             password.isNotBlank() && (!state.captchaRequired || captcha.isNotBlank())
         AppDialog(
-            show = true,
+            show = visible,
             title = stringResource(
                 if (kind == SessionKind.CAMPUS_CARD) R.string.login_form_title_campus
                 else R.string.login_form_title_timetable,

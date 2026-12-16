@@ -221,3 +221,10 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 - 真实账号：在模拟器以真实校园卡账号登录成功，原生 `CampusCardPage` 达到 Ready；UI 中存在 `content-desc=校园码` 的二维码图像和余额卡片，不再出现“没有找到校园码图片”。验证输出不保存账号、密码、余额或二维码内容。
 
 - 主题：原生二维码的 foreground/background 使用 PageColors 的 onBackground/surfaceHigh，卡片使用主题 surface；Miuix/MD3、Monet、深色/浅色/AMOLED 通过主题 token 自动切换。二维码在 Compose 层按当前主题生成，颜色变化时重新编码；设备测试 CampusCardQrBitmapTest 校验 Bitmap 实际包含指定前景/背景色。全量单测 115/0、connected 40/0，lint/assembleDebug 通过。
+
+### 弹窗退出动画与性能（2026-12-16）
+
+- 登录卡片/教务刷新失败卡片不在 show 变 false 时立即从组合树移除；登录卡片延迟 320ms 回调父级，失败卡片改为常驻并保留退出期间文案。Material AppDialog 与 Miuix OverlayDialog 的退出动画因此可见。
+- 性能：手机实际安装的是可调试 debug 包（TEST_ONLY/DEBUGGABLE）。同一页面左右滑+底栏点击序列，debug 抖动帧 33.14%（50 分位 26ms），release 测试包 2.38%~2.49%（50 分位 12~14ms）。详见 docs/adb-evidence/performance-debug-vs-release.txt。
+- 全量：单测 115/0，connected 40/0，lintDebug、assembleDebug、assembleRelease 通过。
+

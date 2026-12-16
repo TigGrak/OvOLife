@@ -88,3 +88,10 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 真实校园卡页面是 JS 渲染的 HTML 壳，静态 HTML 没有二维码（`RealCampusFixtureTest` 明确断言 `qrSource == null`）；旧隐藏 WebView 抓取已由审计移除，因此原生页面原先固定显示“没有找到校园码图片”并转网页兜底。本次按页面 JS 等价流程实现：`replenishQRcodeWithCycle` 获取当前周期的码队列、`getAccountBalance` 获取真实余额、`createFullCode` 生成完整码串，再用 ZXing 在本地生成二维码 PNG；周期 key/码队列缓存/接口解析均有单测。Cookie 抓取补充 `/user/`、`/user/user/account/`、`/user/createFullCode` 作用域。真实账号登录后校园卡页达到 Ready，二维码控件与余额卡片均显示，不再报错；未记录凭据或二维码内容。全量 115 单测/39 仪器测试通过，lint/assembleDebug 通过。新增依赖 `com.google.zxing:core:3.5.4`。
 
 二维码颜色现由主题 token 驱动：前景取 onBackground，背景取 surfaceHigh，外卡片仍用主题 surface；Miuix、MD3、Monet、深色/浅色/AMOLED 切换时都会自动重绘，不再硬编码白底黑码。二维码生成从 HTTP 层移到 UI 层，按当前主题颜色编码。新增设备测试校验前景/背景色确实应用到 Bitmap。
+
+### 2026-12-16 刷新弹窗退出动画与性能诊断
+
+刷新时弹出的登录/失败卡片由条件组合持有：点击空白后父级立即把 AppDialog 从组合树移除，导致 Material/Miuix 的退出动画来不及播放。登录卡片改为先 show=false，保留 320ms 让退出动画完成后再回调父级；教务刷新失败卡片改为常驻组合、只切换 show，并在退出期间保留文案。AppDialog 现有 Material fade/scale 与 Miuix OverlayDialog 动画因此能正常播放。
+
+性能：用户手机当时运行的是 DEBUGGABLE/TEST_ONLY 调试包（无 R8）。同一导航序列实测 debug 抖动帧 33.14%、50 分位 26ms；同代码 release 测试包降至 2.38%~2.49%、50 分位 12~14ms。手机当时内存余量约 280MB、swap 使用约 8.7GB，也会加重系统级卡顿。结论：主要瓶颈是 debug 构建，应使用 release 包做性能验证。
+
