@@ -399,7 +399,7 @@ private fun ReadyCard(
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
 ) {
-    val (qrBackground, qrForeground) = campusQrColors(colors)
+    val (qrBackground, qrForeground) = campusQrColors()
     val qr = rememberCampusQrImage(
         payload = data.qrPayload,
         base64 = data.qrImageBase64,
@@ -547,7 +547,7 @@ private fun ReadyCardMiuix(
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
 ) {
-    val (qrBackground, qrForeground) = campusQrColors(colors)
+    val (qrBackground, qrForeground) = campusQrColors()
     val qr = rememberCampusQrImage(
         payload = data.qrPayload,
         base64 = data.qrImageBase64,
@@ -723,10 +723,9 @@ internal fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(initia
     value = withContext(Dispatchers.Default) { decodeBase64(base64) }
 }
 
-private fun campusQrColors(colors: PageColors): Pair<Color, Color> {
-    // Both tokens switch with light/dark and Monet, so the QR panel follows the active
-    // Miuix or MD3 theme without a separate hard-coded light/dark palette.
-    return colors.surfaceHigh to colors.onBackground
+private fun campusQrColors(): Pair<Color, Color> {
+    // Keep the code dark-on-light for campus scanners; the surrounding card follows the theme.
+    return Color.White to Color(0xFF111111)
 }
 
 @Composable
@@ -754,7 +753,6 @@ private fun rememberCampusQrImage(
     val qr by rememberQrImage(base64)
     return qr
 }
-
 
 
 

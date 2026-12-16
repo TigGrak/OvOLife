@@ -1,11 +1,14 @@
 package com.sztu.life.campuscard
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.google.zxing.qrcode.encoder.Encoder
 import java.time.LocalDateTime
 import java.util.Locale
 
@@ -35,28 +38,107 @@ object CampusCardQrCyclePolicy {
 }
 
 object CampusCardQrCode {
+    private const val QUIET_ZONE_MODULES = 4
+    private const val MODULE_RADIUS_RATIO = 0.28f
+    private val encodingHints = mapOf(
+        EncodeHintType.CHARACTER_SET to "UTF-8",
+        EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.Q,
+    )
+
     fun encodeBitmap(
         content: String,
         size: Int = 600,
         foreground: Int,
         background: Int,
     ): Bitmap {
-        val matrix = encodeMatrix(content, size)
-        val pixels = IntArray(matrix.width * matrix.height)
-        for (y in 0 until matrix.height) {
-            for (x in 0 until matrix.width) {
-                pixels[y * matrix.width + x] = if (matrix[x, y]) foreground else background
+        val modules = Encoder.encode(content, ErrorCorrectionLevel.Q, encodingHints).matrix
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(background)
+
+        val moduleCount = modules.width
+        val totalModules = moduleCount + QUIET_ZONE_MODULES * 2
+        val moduleSize = size.toFloat() / totalModules
+        val origin = QUIET_ZONE_MODULES * moduleSize
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        val radius = moduleSize * MODULE_RADIUS_RATIO
+
+        for (y in 0 until moduleCount) {
+            for (x in 0 until moduleCount) {
+                if (modules.get(x, y).toInt() != 1 || isFinderModule(x, y, moduleCount)) continue
+                val left = origin + x * moduleSize
+                val top = origin + y * moduleSize
+                paint.color = foreground
+                canvas.drawRoundRect(
+                    left,
+                    top,
+                    left + moduleSize,
+                    top + moduleSize,
+                    radius,
+                    radius,
+                    paint,
+                )
             }
         }
-        return Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
+
+        drawFinderPattern(canvas, paint, origin, moduleSize, 0, 0, foreground, background)
+        drawFinderPattern(canvas, paint, origin, moduleSize, moduleCount - 7, 0, foreground, background)
+        drawFinderPattern(canvas, paint, origin, moduleSize, 0, moduleCount - 7, foreground, background)
+        return bitmap
+    }
+
+    private fun drawFinderPattern(
+        canvas: Canvas,
+        paint: Paint,
+        origin: Float,
+        moduleSize: Float,
+        moduleX: Int,
+        moduleY: Int,
+        foreground: Int,
+        background: Int,
+    ) {
+        val left = origin + moduleX * moduleSize
+        val top = origin + moduleY * moduleSize
+        val right = left + 7 * moduleSize
+        val bottom = top + 7 * moduleSize
+
+        paint.color = foreground
+        canvas.drawRoundRect(left, top, right, bottom, moduleSize * 1.2f, moduleSize * 1.2f, paint)
+
+        paint.color = background
+        canvas.drawRoundRect(
+            left + moduleSize,
+            top + moduleSize,
+            right - moduleSize,
+            bottom - moduleSize,
+            moduleSize * 0.85f,
+            moduleSize * 0.85f,
+            paint,
+        )
+
+        paint.color = foreground
+        canvas.drawRoundRect(
+            left + 2 * moduleSize,
+            top + 2 * moduleSize,
+            right - 2 * moduleSize,
+            bottom - 2 * moduleSize,
+            moduleSize * 0.5f,
+            moduleSize * 0.5f,
+            paint,
+        )
+    }
+
+    private fun isFinderModule(x: Int, y: Int, moduleCount: Int): Boolean {
+        val inTopLeft = x in 0..6 && y in 0..6
+        val inTopRight = x in (moduleCount - 7) until moduleCount && y in 0..6
+        val inBottomLeft = x in 0..6 && y in (moduleCount - 7) until moduleCount
+        return inTopLeft || inTopRight || inBottomLeft
     }
 
     internal fun encodeMatrix(content: String, size: Int): BitMatrix {
-        val hints = mapOf(
-            EncodeHintType.CHARACTER_SET to "UTF-8",
-            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
-            EncodeHintType.MARGIN to 1,
-        )
+        val hints = encodingHints + (EncodeHintType.MARGIN to 1)
         return QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size, hints)
     }
 }
