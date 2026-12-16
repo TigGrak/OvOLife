@@ -53,7 +53,7 @@
 |H9|H|P1|fixture 脱敏|扫描资源|app/src/test|部分|待核|待核|待跑|待验|—|open|
 |H10|H|P1|CI|工作流检查|.github|部分|待核|待核|待跑|待验|—|open|
 |H11|H|P1|文档与许可|对照构建|README.md,LICENSE|部分|待核|待核|待跑|待验|—|open|
-|R1|R|P2|体积|分析两变体与目录|app/build.gradle.kts|部分|待核|待核|待跑|待验|—|open|
+|R1|R|P2|体积|分析两变体与目录|app/build.gradle.kts|verified|全量扩展图标进入 debug DEX|按需构建 44 个向量|107 单测，lint 0/92|38 设备，Studio 同步成功|R1b、reaudit-size.md|verified|
 |R2|R|P1|Studio Run|IDE 冷启动及重跑|.idea,docs/android-studio.md|部分|待核|待核|待跑|待验|—|open|
 |R3|R|P1|原生代填|双服务验证码与提交|LoginFormActivity|部分|待核|待核|待跑|待验|—|open|
 |R4|R|P1|两套顶栏|对照 7fe56fb 与主题矩阵|MainActivity,TimetablePage,SettingsMaterial,SettingsMiuix,CampusCardPage,WebImportActivity,KitTopBarIconButton|部分|待核|待核|待跑|待验|—|open|

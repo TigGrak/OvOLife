@@ -148,11 +148,72 @@ base {
     )
 }
 
+// Compile only the extended vectors used by the app. The official sources keep the
+// same paths, RTL metadata and vector data as the binary artifact in the Compose BOM.
+val iconSources = configurations.create("iconSources") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val selectedIcons = tasks.register<Sync>("extractMaterialIcons") {
+    from(iconSources.elements.map { sources -> zipTree(sources.single().asFile) })
+    into(layout.buildDirectory.dir("generated/materialIcons"))
+    includeEmptyDirs = false
+    listOf(
+        "automirrored/filled/MenuOpen.kt",
+        "automirrored/rounded/MenuOpen.kt",
+        "filled/BatterySaver.kt",
+        "filled/Brightness1.kt",
+        "filled/Brightness3.kt",
+        "filled/Brightness4.kt",
+        "filled/Brightness7.kt",
+        "filled/BugReport.kt",
+        "filled/CalendarMonth.kt",
+        "filled/ContactPage.kt",
+        "filled/CreditCard.kt",
+        "filled/Palette.kt",
+        "filled/Save.kt",
+        "filled/Update.kt",
+        "outlined/CalendarMonth.kt",
+        "outlined/CreditCard.kt",
+        "rounded/AspectRatio.kt",
+        "rounded/Autorenew.kt",
+        "rounded/BatterySaver.kt",
+        "rounded/BlurOn.kt",
+        "rounded/BugReport.kt",
+        "rounded/CalendarMonth.kt",
+        "rounded/CallToAction.kt",
+        "rounded/Colorize.kt",
+        "rounded/ContactPage.kt",
+        "rounded/CreditCard.kt",
+        "rounded/Dashboard.kt",
+        "rounded/DesignServices.kt",
+        "rounded/Download.kt",
+        "rounded/FileDownload.kt",
+        "rounded/Logout.kt",
+        "rounded/MyLocation.kt",
+        "rounded/NotificationsActive.kt",
+        "rounded/Palette.kt",
+        "rounded/Save.kt",
+        "rounded/School.kt",
+        "rounded/Style.kt",
+        "rounded/Swipe.kt",
+        "rounded/Update.kt",
+        "rounded/ViewCarousel.kt",
+        "rounded/Visibility.kt",
+        "rounded/VisibilityOff.kt",
+        "rounded/Wallpaper.kt",
+        "rounded/WaterDrop.kt",
+    ).forEach { include("commonMain/androidx/compose/material/icons/$it") }
+}
+android.sourceSets.getByName("main").kotlin.directories.add("build/generated/materialIcons")
+tasks.named("preBuild") { dependsOn(selectedIcons) }
+
 dependencies {
     implementation(libs.androidx.activity.compose)
 
     implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.compose.material.icons.core)
+    iconSources("androidx.compose.material:material-icons-extended-android:${libs.versions.material.icons.get()}:sources@jar")
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
 
