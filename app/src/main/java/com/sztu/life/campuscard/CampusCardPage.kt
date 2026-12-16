@@ -81,7 +81,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.sztu.life.login.WebLoginActivity
-import com.sztu.life.login.LoginFormActivity
+import com.sztu.life.login.LoginCard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.ovolife.app.R
@@ -222,16 +222,18 @@ private fun CampusCardBody(
     val context = LocalContext.current
     var showLogoutConfirm by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val loginLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) controller.refresh()
+    var showLogin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showLogin) {
+        LoginCard(com.sztu.life.session.SessionKind.CAMPUS_CARD) { success ->
+            showLogin = false
+            if (success) controller.refresh()
+        }
     }
     val webLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { }
     fun openLogin() {
-        loginLauncher.launch(LoginFormActivity.intent(context, LoginFormActivity.SERVICE_CAMPUS))
+        showLogin = true
     }
     fun openWeb() {
         webLauncher.launch(WebLoginActivity.campusViewIntent(context))

@@ -37,6 +37,28 @@ object SztuLoginPages {
         function schoolHost() {
           return location.protocol === 'https:' && [${allowedOrigins(kind).joinToString { jsString(it) }}].includes(location.origin);
         }
+        function readCaptcha(img) {
+          if (!img) {
+            return JSON.stringify({ ready: false, requiresManual: true, reason: 'captcha_image' });
+          }
+          if (!img.complete) {
+            return JSON.stringify({ ready: false, pendingCaptcha: true });
+          }
+          try {
+            var canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth || img.width;
+            canvas.height = img.naturalHeight || img.height;
+            canvas.getContext('2d').drawImage(img, 0, 0);
+            return JSON.stringify({
+              ready: true,
+              hasCaptcha: true,
+              requiresManual: false,
+              captchaData: canvas.toDataURL('image/png')
+            });
+          } catch (e) {
+            return JSON.stringify({ ready: false, requiresManual: true, reason: 'captcha_read' });
+          }
+        }
         function setValue(el, value) {
           var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
           setter.call(el, value);
@@ -56,12 +78,10 @@ object SztuLoginPages {
               var p = findVisible('#j_password');
               var button = findVisible('#loginButton');
               var captcha = findVisible('#j_checkcode');
-              return JSON.stringify({
-                ready: !!(u && p && button && !captcha),
-                hasCaptcha: !!captcha,
-                requiresManual: !!captcha,
-                captchaData: null
-              });
+              if (!u || !p || !button) return JSON.stringify({ ready: false });
+              if (!captcha) return JSON.stringify({ ready: true, hasCaptcha: false });
+              var img = findVisible('img[src*="checkcode" i], img[id*="checkcode" i]');
+              return readCaptcha(img);
             })()
         """.trimIndent()
         SessionKind.CAMPUS_CARD -> """
@@ -76,26 +96,7 @@ object SztuLoginPages {
                 return JSON.stringify({ ready: false, requiresManual: false });
               }
               var img = findVisible('#captchaCodeImg');
-              if (!img) {
-                return JSON.stringify({ ready: false, requiresManual: true, reason: 'captcha_image' });
-              }
-              if (!img.complete) {
-                return JSON.stringify({ ready: false, pendingCaptcha: true });
-              }
-              try {
-                var canvas = document.createElement('canvas');
-                canvas.width = img.naturalWidth || img.width;
-                canvas.height = img.naturalHeight || img.height;
-                canvas.getContext('2d').drawImage(img, 0, 0);
-                return JSON.stringify({
-                  ready: true,
-                  hasCaptcha: true,
-                  requiresManual: false,
-                  captchaData: canvas.toDataURL('image/png')
-                });
-              } catch (e) {
-                return JSON.stringify({ ready: false, requiresManual: true, reason: 'captcha_read' });
-              }
+              return readCaptcha(img);
             })()
         """.trimIndent()
     }

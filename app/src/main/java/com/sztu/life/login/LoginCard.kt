@@ -2,10 +2,8 @@ package com.sztu.life.login
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -20,37 +18,29 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,34 +48,63 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.ovolife.app.R
-import com.ovolife.app.ui.LocalUiMode
-import com.ovolife.app.ui.UiMode
-import com.ovolife.app.ui.theme.TemplateTheme
 import com.sztu.life.account.AccountKind
 import com.sztu.life.account.SecureAccountStore
 import com.sztu.life.net.SztuUrls
 import com.sztu.life.net.WebCookieCleaner
 import com.sztu.life.session.SessionKind
+import com.sztu.life.ui.AppDialog
+import com.sztu.life.ui.AppDialogActions
 import com.sztu.life.ui.AppTextField
+import com.sztu.life.ui.rememberPageColors
 import org.json.JSONObject
 import org.json.JSONTokener
 
-/** Native login form that fills and submits the controlled WebView without exposing the page. */
-class LoginFormActivity : ComponentActivity() {
+@Composable
+fun LoginCard(kind: SessionKind, onResult: (Boolean) -> Unit) {
+    val activity = requireNotNull(LocalActivity.current)
+    val result by rememberUpdatedState(onResult)
+    var manual by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        result(it.resultCode == Activity.RESULT_OK)
+    }
+    if (manual) return
+    val session = remember(activity, kind) {
+        LoginSession(activity, kind, { result(it) }) { intent ->
+            manual = true
+            launcher.launch(intent)
+        }
+    }
+    DisposableEffect(session) {
+        session.start()
+        onDispose { session.dispose() }
+    }
+    LifecycleStartEffect(session) {
+        session.resume()
+        onStopOrDispose { session.pause() }
+    }
+    BackHandler { session.back() }
+    session.Card()
+}
 
-    private var kind: SessionKind = SessionKind.TIMETABLE
+private class LoginSession(
+    private val activity: Activity,
+    private val kind: SessionKind,
+    private val onResult: (Boolean) -> Unit,
+    private val launchManual: (Intent) -> Unit,
+) {
+    private fun getString(id: Int) = activity.getString(id)
+    private val isFinishing get() = activity.isFinishing || activity.isDestroyed
     private var webView: WebView? = null
     private var ui by mutableStateOf(LoginFormUiState())
     private var username by mutableStateOf("")
     private var password by mutableStateOf("")
     private var captcha by mutableStateOf("")
     private var submitted = false
-    private var webShown = false
+    private var webShown by mutableStateOf(false)
     private var manualPending = false
     private var pageToken = 0
     private var destroyed = false
@@ -93,76 +112,25 @@ class LoginFormActivity : ComponentActivity() {
     private var loadTimeoutRunnable: Runnable? = null
     private var postSubmitRunnable: Runnable? = null
     private val handler = Handler(Looper.getMainLooper())
-    private val manualLoginLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            setResult(Activity.RESULT_OK)
-        } else {
-            setResult(result.resultCode, result.data)
-        }
-        finish()
-    }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        kind = when (intent.getStringExtra(EXTRA_SERVICE)) {
-            SERVICE_CAMPUS -> SessionKind.CAMPUS_CARD
-            else -> SessionKind.TIMETABLE
-        }
+    fun start() {
         val accountKind = if (kind == SessionKind.CAMPUS_CARD) AccountKind.CAMPUS_CARD else AccountKind.TIMETABLE
-        username = runCatching { SecureAccountStore(this).username(accountKind) }.getOrNull().orEmpty()
-        setContent {
-            CompositionLocalProvider(LocalUiMode provides UiMode.Material) {
-                TemplateTheme(uiMode = UiMode.Material) {
-                    LoginFormScreen(
-                        title = stringResource(
-                            if (kind == SessionKind.CAMPUS_CARD) R.string.login_form_title_campus
-                            else R.string.login_form_title_timetable,
-                        ),
-                        state = ui,
-                        username = username,
-                        onUsernameChange = { username = it },
-                        password = password,
-                        onPasswordChange = { password = it },
-                        captcha = captcha,
-                        onCaptchaChange = { captcha = it },
-                        onSubmit = ::submit,
-                        onCancel = ::cancelLogin,
-                        onRetry = ::retryPage,
-                        onManualLogin = ::openManualLogin,
-                    )
-                }
-            }
-        }
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                val view = webView
-                if (webShown && view?.canGoBack() == true) {
-                    view.goBack()
-                } else {
-                    cancelLogin()
-                }
-            }
-        })
+        username = runCatching { SecureAccountStore(activity).username(accountKind) }.getOrNull().orEmpty()
         createAndLoadWebView()
     }
 
-    override fun onStart() {
-        super.onStart()
-        webView?.onResume()
-    }
+    fun resume() = webView?.onResume()
+    fun pause() = webView?.onPause()
 
-    override fun onStop() {
-        webView?.onPause()
-        super.onStop()
+    fun back() {
+        val view = webView
+        if (webShown && view?.canGoBack() == true) view.goBack() else cancelLogin()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun createAndLoadWebView() {
         val view = try {
-            WebView(this)
+            WebView(activity)
         } catch (error: Throwable) {
             ui = ui.copy(loading = false, error = getString(R.string.web_login_create_failed))
             return
@@ -220,7 +188,7 @@ class LoginFormActivity : ComponentActivity() {
                     return true
                 }
                 if (SztuUrls.isAllowedLoginUrl(url)) return false
-                Toast.makeText(this@LoginFormActivity, getString(R.string.web_navigation_external_blocked), Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, getString(R.string.web_navigation_external_blocked), Toast.LENGTH_SHORT).show()
                 return true
             }
 
@@ -245,7 +213,9 @@ class LoginFormActivity : ComponentActivity() {
             }
         }
         WebCookieCleaner.clear(kind)
-        addContentView(view, FrameLayout.LayoutParams(1, 1))
+        // Keep the form out of accessibility, focus and autofill while the native card is open.
+        view.alpha = 0f
+        activity.addContentView(view, FrameLayout.LayoutParams(1, 1))
         view.loadUrl(
             when (kind) {
                 SessionKind.TIMETABLE -> SztuUrls.JWXT_HOME
@@ -309,7 +279,7 @@ class LoginFormActivity : ComponentActivity() {
             when {
                 result.optBoolean("ready", false) -> {
                     val data = result.optString("captchaData", "").takeIf { it.isNotBlank() }
-                    if (kind == SessionKind.CAMPUS_CARD && result.optBoolean("hasCaptcha", false) && data == null) {
+                    if (result.optBoolean("hasCaptcha", false) && data == null) {
                         ui = ui.copy(
                             loading = false,
                             error = getString(R.string.login_form_captcha_unavailable),
@@ -387,7 +357,7 @@ class LoginFormActivity : ComponentActivity() {
     private fun finishWithSession() {
         stopPageWork()
         if (destroyed || isFinishing || manualPending) return
-        if (!LoginSessionCapture.captureAndSave(this, kind)) {
+        if (!LoginSessionCapture.captureAndSave(activity, kind)) {
             submitted = false
             ui = ui.copy(
                 submitting = false,
@@ -397,19 +367,17 @@ class LoginFormActivity : ComponentActivity() {
             return
         }
         clearCredentials()
-        setResult(Activity.RESULT_OK)
-        finish()
+        complete(true)
     }
 
     private fun cancelLogin() {
         clearCredentials()
         stopPageWork()
-        setResult(Activity.RESULT_CANCELED)
-        finish()
+        complete(false)
     }
 
     private fun retryPage() {
-        clearCredentials()
+        captcha = ""
         submitted = false
         webShown = false
         ui = LoginFormUiState(loading = true)
@@ -423,9 +391,9 @@ class LoginFormActivity : ComponentActivity() {
         clearCredentials()
         stopPageWork()
         destroyWebView()
-        manualLoginLauncher.launch(
+        launchManual(
             WebLoginActivity.intent(
-                this,
+                activity,
                 if (kind == SessionKind.CAMPUS_CARD) WebLoginActivity.SERVICE_CAMPUS else WebLoginActivity.SERVICE_TIMETABLE,
             ),
         )
@@ -450,10 +418,11 @@ class LoginFormActivity : ComponentActivity() {
         view.requestLayout()
         view.requestFocus()
         webShown = true
-        Toast.makeText(this, getString(R.string.login_form_web_verification), Toast.LENGTH_LONG).show()
+        Toast.makeText(activity, getString(R.string.login_form_web_verification), Toast.LENGTH_LONG).show()
     }
 
     private fun setWebViewInteractive(view: WebView, interactive: Boolean) {
+        view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         view.isFocusable = interactive
         view.isFocusableInTouchMode = interactive
         view.descendantFocusability = if (interactive) {
@@ -472,8 +441,8 @@ class LoginFormActivity : ComponentActivity() {
         clearCredentials()
         stopPageWork()
         destroyWebView()
-        setResult(Activity.RESULT_CANCELED, Intent().putExtra(EXTRA_ERROR, getString(R.string.web_login_render_process_gone)))
-        finish()
+        Toast.makeText(activity, R.string.web_login_render_process_gone, Toast.LENGTH_LONG).show()
+        complete(false)
     }
 
     private fun stopPageWork() {
@@ -505,12 +474,18 @@ class LoginFormActivity : ComponentActivity() {
         webShown = false
     }
 
-    override fun onDestroy() {
+    private fun complete(success: Boolean) {
+        if (destroyed) return
+        dispose()
+        onResult(success)
+    }
+
+    fun dispose() {
+        if (destroyed) return
         destroyed = true
         clearCredentials()
         stopPageWork()
         destroyWebView()
-        super.onDestroy()
     }
 
     private fun parseJsObject(raw: String?): JSONObject? {
@@ -542,150 +517,61 @@ class LoginFormActivity : ComponentActivity() {
     )
 
     @Composable
-    private fun LoginFormScreen(
-        title: String,
-        state: LoginFormUiState,
-        username: String,
-        onUsernameChange: (String) -> Unit,
-        password: String,
-        onPasswordChange: (String) -> Unit,
-        captcha: String,
-        onCaptchaChange: (String) -> Unit,
-        onSubmit: () -> Unit,
-        onCancel: () -> Unit,
-        onRetry: () -> Unit,
-        onManualLogin: () -> Unit,
-    ) {
-        val captchaBitmap = remember(state.captchaDataUrl) { decodeCaptcha(state.captchaDataUrl) }
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .imePadding(),
-            color = MaterialTheme.colorScheme.background,
+    fun Card() {
+        if (webShown || destroyed) return
+        val state = ui
+        val colors = rememberPageColors()
+        val bitmap = remember(state.captchaDataUrl) { decodeCaptcha(state.captchaDataUrl) }
+        val canSubmit = state.pageReady && !state.submitting && username.isNotBlank() &&
+            password.isNotBlank() && (!state.captchaRequired || captcha.isNotBlank())
+        AppDialog(
+            show = true,
+            title = stringResource(
+                if (kind == SessionKind.CAMPUS_CARD) R.string.login_form_title_campus
+                else R.string.login_form_title_timetable,
+            ),
+            onDismissRequest = ::cancelLogin,
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
+                AppTextField(username, { username = it }, stringResource(R.string.login_form_username),
+                    enabled = !state.submitting)
+                AppTextField(password, { password = it }, stringResource(R.string.login_form_password),
+                    password = true, enabled = !state.submitting)
+                if (state.captchaRequired && bitmap != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppTextField(captcha, { captcha = it }, stringResource(R.string.login_form_captcha),
+                            enabled = !state.submitting, modifier = Modifier.weight(1f))
+                        Image(bitmap, stringResource(R.string.login_form_captcha_image),
+                            modifier = Modifier.padding(start = 8.dp).size(110.dp, 52.dp),
+                            contentScale = ContentScale.Fit)
+                    }
+                }
+                if (state.loading) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.login_form_loading), Modifier.padding(start = 8.dp),
+                            color = colors.onBackground)
+                    }
+                }
+                state.error?.let { Text(it, color = colors.error) }
+                TextButton(onClick = ::openManualLogin, enabled = !state.submitting) {
+                    Text(stringResource(R.string.login_form_manual_login), color = colors.primary)
+                }
+                val retry = !state.loading && !state.pageReady
+                AppDialogActions(
+                    confirmText = stringResource(when {
+                        retry -> R.string.login_form_retry
+                        state.submitting -> R.string.login_form_submitting
+                        else -> R.string.login_form_submit
+                    }),
+                    confirmEnabled = retry || canSubmit,
+                    onConfirm = { if (retry) retryPage() else submit() },
+                    onDismiss = ::cancelLogin,
                 )
-                if (state.loading && !state.pageReady) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                        Text(
-                            text = stringResource(R.string.login_form_loading),
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                if (state.pageReady) {
-                    AppTextField(
-                        value = username,
-                        onValueChange = onUsernameChange,
-                        label = stringResource(R.string.login_form_username),
-                        enabled = !state.submitting,
-                    )
-                    AppTextField(
-                        value = password,
-                        onValueChange = onPasswordChange,
-                        label = stringResource(R.string.login_form_password),
-                        password = true,
-                        enabled = !state.submitting,
-                    )
-                    if (state.captchaRequired) {
-                        if (captchaBitmap != null) {
-                            Image(
-                                bitmap = captchaBitmap,
-                                contentDescription = stringResource(R.string.login_form_captcha_image),
-                                modifier = Modifier
-                                    .height(44.dp)
-                                    .fillMaxWidth(),
-                                contentScale = ContentScale.Fit,
-                            )
-                        }
-                        AppTextField(
-                            value = captcha,
-                            onValueChange = onCaptchaChange,
-                            label = stringResource(R.string.login_form_captcha),
-                            enabled = !state.submitting,
-                        )
-                    }
-                }
-                state.error?.let { message ->
-                    Text(
-                        text = message,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Start,
-                    )
-                }
-                if (state.pageReady) {
-                    val canSubmit = !state.submitting &&
-                        username.isNotBlank() &&
-                        password.isNotBlank() &&
-                        (!state.captchaRequired || captcha.isNotBlank())
-                    Button(
-                        onClick = onSubmit,
-                        enabled = canSubmit,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        if (state.submitting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                        }
-                        Text(
-                            stringResource(
-                                if (state.submitting) R.string.login_form_submitting else R.string.login_form_submit,
-                            ),
-                        )
-                    }
-                } else if (!state.loading) {
-                    Button(
-                        onClick = onRetry,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.login_form_retry))
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onManualLogin) {
-                        Text(stringResource(R.string.login_form_manual_login))
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    TextButton(onClick = onCancel) {
-                        Text(stringResource(R.string.dialog_cancel))
-                    }
-                }
             }
         }
-    }
-
-    companion object {
-        const val EXTRA_SERVICE = "service"
-        const val EXTRA_ERROR = "error"
-        const val SERVICE_TIMETABLE = "timetable"
-        const val SERVICE_CAMPUS = "campus"
-
-        fun intent(context: Context, service: String): Intent =
-            Intent(context, LoginFormActivity::class.java).putExtra(EXTRA_SERVICE, service)
     }
 }

@@ -156,4 +156,24 @@ class LoginInjectionInstrumentedTest {
     private fun onMain(block: () -> Unit) {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
     }
+
+    @Test
+    fun timetableChallengeStaysOnNativeFormWhenImageIsReadable() {
+        val view = loadPage(
+            """
+            <input id="j_username"><input id="j_password" type="password">
+            <input id="j_checkcode"><button id="loginButton">OK</button>
+            <img id="checkCodeImage" width="10" height="10">
+            <script>document.querySelector("img").src=document.createElement("canvas").toDataURL()</script>
+            """.trimIndent(),
+            "https://auth.sztu.edu.cn/",
+        )
+        val state = injectAndParse(view, SztuLoginPages.detectScript(SessionKind.TIMETABLE))
+        assertTrue(state.getBoolean("ready"))
+        assertTrue(state.getBoolean("hasCaptcha"))
+        assertTrue(state.getString("captchaData").startsWith("data:image/png"))
+        val result = injectAndParse(view, SztuLoginPages.injectScript(SessionKind.TIMETABLE, "demo", "test", "demo"))
+        assertTrue(result.getBoolean("ok"))
+        assertTrue(evaluateObject(view, "({filled:document.querySelector('#j_checkcode').value==='demo'})").getBoolean("filled"))
+    }
 }

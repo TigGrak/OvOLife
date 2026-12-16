@@ -30,11 +30,11 @@
 |B10|B|P1|死接收器|检查注册|AndroidManifest.xml|部分|待核|待核|待跑|待验|—|open|
 |B11|B|P1|debug 旧包|启动检查|MainActivity|部分|待核|待核|待跑|待验|—|open|
 |B12|B|P1|安装设置循环|拒绝返回|UpdateInstallActivity|部分|待核|待核|待跑|待验|—|open|
-|C1|C|P1|注入边界|伪域或重定向|SztuLoginPages,LoginFormActivity|verified|成功地址子串与注入范围过宽|双层服务源白名单与路径匹配|SztuLoginPagesTest、SessionCookieJarTest|LoginInjectionInstrumentedTest|C|verified|
+|C1|C|P1|注入边界|伪域或重定向|SztuLoginPages,LoginCard|verified|成功地址子串与注入范围过宽|双层服务源白名单与路径匹配|SztuLoginPagesTest、SessionCookieJarTest|LoginInjectionInstrumentedTest|C|verified|
 |C2|C|P1|清理范围|双服务退出一个|WebCookieCleaner|verified|全局清理风险|服务定向清理|SessionCookieJarTest|WebCookieCleanerInstrumentedTest 双向|C|verified|
 |C3|C|P1|延迟回调保存|中途取消导入|WebImportActivity|部分|JS 回调迟到|校验存活、当前页和非空结果|解析测试|生命周期测试，待导入中返回|C|fixed|
-|C4|C|P1|登录弹窗取消|返回|LoginFormActivity|部分|JS 回调迟到|校验存活、当前页和非空结果|解析测试|生命周期测试，待导入中返回|C|fixed|
-|C5|C|P1|初始化与取消泄漏|初始化异常或旋转|LoginFormActivity|部分|待核|待核|待跑|待验|—|open|
+|C4|C|P1|登录弹窗取消|返回|LoginCard|部分|JS 回调迟到|校验存活、当前页和非空结果|解析测试|生命周期测试，待导入中返回|C|fixed|
+|C5|C|P1|初始化与取消泄漏|初始化异常或旋转|LoginCard|部分|待核|待核|待跑|待验|—|open|
 |C6|C|P1|渲染崩溃|renderer gone|WebLoginActivity,WebImportActivity|部分|待核|待核|待跑|待验|—|open|
 |D1|D|P1|通知假开启|API33+ 拒绝|SettingsMaterial,SettingsMiuix|部分|检查到调度之间可能收回权限、通知设置失真|SecurityException 降级，恢复时核通知|ReminderAlarmPolicyTest|设备注册清除，缺 Doze 实测和系统撤权|D2|fixed|
 |D2|D|P1|直接启动冲突|锁屏重启|AndroidManifest.xml,TemplateApplication|部分|待核|待核|待跑|待验|—|open|
@@ -48,14 +48,14 @@
 |H4|H|P1|可见兜底|挑战或改版|WebLoginActivity|部分|待核|待核|待跑|待验|—|open|
 |H5|H|P1|闹钟降级与重排|权限变化|ReminderScheduler|部分|检查到调度之间可能收回权限、通知设置失真|SecurityException 降级，恢复时核通知|ReminderAlarmPolicyTest|设备注册清除，缺 Doze 实测和系统撤权|D2|fixed|
 |H6|H|P1|权限清理|合并清单|AndroidManifest.xml|部分|待核|待核|待跑|待验|—|open|
-|H7|H|P1|教务真实回归|登录同步注销|JwxtClient|部分|待核|待核|待跑|待验|—|open|
+|H7|H|P1|教务真实回归|登录同步注销|JwxtClient|部分|认证站连接断开|保持 HTTPS，允许重试|模拟 DOM 提交通过|auth TLS EOF，本次未完成登录|cards-ui|blocked|
 |H8|H|P1|校园卡真实回归|登录刷新注销|CampusCardHttpClient|部分|待核|待核|待跑|待验|—|open|
 |H9|H|P1|fixture 脱敏|扫描资源|app/src/test|部分|待核|待核|待跑|待验|—|open|
 |H10|H|P1|CI|工作流检查|.github|部分|待核|待核|待跑|待验|—|open|
 |H11|H|P1|文档与许可|对照构建|README.md,LICENSE|部分|待核|待核|待跑|待验|—|open|
 |R1|R|P2|体积|分析两变体与目录|app/build.gradle.kts|verified|全量扩展图标进入 debug DEX|按需构建 44 个向量|107 单测，lint 0/92|38 设备，Studio 同步成功|R1b、reaudit-size.md|verified|
 |R2|R|P1|Studio Run|IDE 冷启动及重跑|.idea,docs/android-studio.md|部分|待核|待核|待跑|待验|—|open|
-|R3|R|P1|原生代填|双服务验证码与提交|LoginFormActivity|部分|待核|待核|待跑|待验|—|open|
+|R3|R|P1|原生代填|双服务验证码与提交|LoginCard|部分|整页 Activity 与网页识别耦合|页面内 AppDialog，受控代填，可读验证码与重试|SztuLoginPagesTest|双风格双入口 MainActivity 返回，未实账|card2、cards-ui|fixed|
 |R4|R|P1|两套顶栏|对照 7fe56fb 与主题矩阵|MainActivity,TimetablePage,SettingsMaterial,SettingsMiuix,CampusCardPage,WebImportActivity,KitTopBarIconButton|部分|待核|待核|待跑|待验|—|open|
 |E1|E|P2|起算日|按周反推|WeekMath|部分|待核|待核|待跑|待验|—|open|
 |E2|E|P2|旧值覆盖|切换学期|SemesterCalendar|部分|待核|待核|待跑|待验|—|open|
@@ -74,8 +74,8 @@
 |F3|F|P2|日期冻结|跨周午夜|TimetablePage|部分|待核|待核|待跑|待验|—|open|
 |F4|F|P2|后台刷新|退后台|CampusCardController|部分|待核|待核|待跑|待验|—|open|
 |F5|F|P2|旋转停更|旋转恢复|CampusCardPage|部分|待核|待核|待跑|待验|—|open|
-|F6|F|P2|固定等待|慢登录|LoginFormActivity|部分|待核|待核|待跑|待验|—|open|
-|F7|F|P2|失败清表单|提交失败|LoginFormActivity|部分|待核|待核|待跑|待验|—|open|
+|F6|F|P2|固定等待|慢登录|LoginCard|部分|整页 Activity 与网页识别耦合|页面内 AppDialog，受控代填，可读验证码与重试|SztuLoginPagesTest|双风格双入口 MainActivity 返回，未实账|card2、cards-ui|fixed|
+|F7|F|P2|失败清表单|提交失败|LoginCard|部分|整页 Activity 与网页识别耦合|页面内 AppDialog，受控代填，可读验证码与重试|SztuLoginPagesTest|双风格双入口 MainActivity 返回，未实账|card2、cards-ui|fixed|
 |F8|F|P2|Widget 返回|进程重启|TodayTimetableWidgetProvider|部分|待核|待核|待跑|待验|—|open|
 |F9|F|P2|TOGGLE 导出|外部广播|WidgetActionReceiver|部分|待核|待核|待跑|待验|—|open|
 |F10|F|P2|通知入口|点击提醒|ClassReminderNotifier|部分|待核|待核|待跑|待验|—|open|

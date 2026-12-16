@@ -1,6 +1,5 @@
 package com.sztu.life.timetable.ui
 
-import android.app.Activity
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -42,7 +41,7 @@ import com.ovolife.app.ui.UiMode
 import com.ovolife.app.ui.util.BlurredBar
 import com.ovolife.app.ui.util.rememberBlurBackdrop
 import com.sztu.life.SztuServices
-import com.sztu.life.login.LoginFormActivity
+import com.sztu.life.login.LoginCard
 import com.sztu.life.session.SessionKind
 import com.sztu.life.timetable.importer.WebImportActivity
 import com.sztu.life.timetable.remote.TimetableRefreshResult
@@ -79,22 +78,18 @@ private fun TimetableHost(
     var refreshTick by remember { mutableIntStateOf(0) }
     var fallbackMessage by remember { mutableStateOf<String?>(null) }
 
-    val loginLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            refreshTick++
-        } else {
-            result.data?.getStringExtra(LoginFormActivity.EXTRA_ERROR)?.let {
-                Toast.makeText(context, it, Toast.LENGTH_LONG).show()
-            }
+    var showLogin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showLogin) {
+        LoginCard(com.sztu.life.session.SessionKind.TIMETABLE) { success ->
+            showLogin = false
+            if (success) refreshTick++
         }
     }
     val manualLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { }
     fun startLogin() {
-        loginLauncher.launch(LoginFormActivity.intent(context, LoginFormActivity.SERVICE_TIMETABLE))
+        showLogin = true
     }
     fun startManualFallback() {
         fallbackMessage = null
@@ -156,7 +151,7 @@ private fun TimetableHost(
                 timetable = timetable,
                 preferences = preferences,
                 colors = colors,
-                onImport = { startManualFallback() },
+                onImport = { startLogin() },
                 onRefresh = { startRefresh() },
                 refreshing = refreshing,
                 contentBottomPadding = contentBottomPadding,
