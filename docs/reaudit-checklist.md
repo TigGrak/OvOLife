@@ -18,14 +18,14 @@
 |A12|A|P1|前台快照过期|后台写入|TimetableScreen|verified|跨实例监听异步，旧值参与合并|串行读取持久快照并递增|TimetableMergeTest|TimetableStoreInstrumentedTest 双实例及旧写者|A|verified|
 |A13|A|P1|revision 固定|连续保存|TimetableStore|verified|跨实例监听异步，旧值参与合并|串行读取持久快照并递增|TimetableMergeTest|TimetableStoreInstrumentedTest 双实例及旧写者|A|verified|
 |A14|A|P1|退出残留|退出后重进|CampusCardController,SecureAccountStore|部分|旧响应重写及吞取消|按服务比较快照，限制协议端口，传播取消|SessionCookieJarTest|CampusCardLogoutTest，待真实会话|A|fixed|
-|B1|B|P1|摘要|错误 SHA-256|ApkVerifier|部分|待核|待核|待跑|待验|—|open|
-|B2|B|P1|签名|异签包|ApkVerifier|部分|待核|待核|待跑|待验|—|open|
-|B3|B|P1|包名|其他包|ApkVerifier|部分|待核|待核|待跑|待验|—|open|
-|B4|B|P1|版本|降级包|ApkVerifier|部分|待核|待核|待跑|待验|—|open|
+|B1|B|P1|摘要|错误 SHA-256|ApkVerifier|部分|摘要缺失放行、签名取交集、零长度放行|双入口要求摘要、签名集合全等、非空且长度匹配|UpdateDownloadValidationTest|ApkVerifierTest，未测异签新版本与传输中断|B|fixed|
+|B2|B|P1|签名|异签包|ApkVerifier|部分|摘要缺失放行、签名取交集、零长度放行|双入口要求摘要、签名集合全等、非空且长度匹配|UpdateDownloadValidationTest|ApkVerifierTest，未测异签新版本与传输中断|B|fixed|
+|B3|B|P1|包名|其他包|ApkVerifier|verified|需拒异包与旧版|保留包名及版本校验|ApkVerifierHashTest|sameVersionAndOtherPackageAreRejected|B|verified|
+|B4|B|P1|版本|降级包|ApkVerifier|verified|需拒异包与旧版|保留包名及版本校验|ApkVerifierHashTest|sameVersionAndOtherPackageAreRejected|B|verified|
 |B5|B|P1|后台启动安装|下载完成|UpdateDownloadService|部分|待核|待核|待跑|待验|—|open|
 |B6|B|P1|Toast 线程|下载异常|UpdateDownloadService|部分|待核|待核|待跑|待验|—|open|
 |B7|B|P1|通知点击|完成下载|UpdateDownloadService|部分|待核|待核|待跑|待验|—|open|
-|B8|B|P1|长度|截断响应|UpdateDownloader|部分|待核|待核|待跑|待验|—|open|
+|B8|B|P1|长度|截断响应|UpdateDownloader|部分|摘要缺失放行、签名取交集、零长度放行|双入口要求摘要、签名集合全等、非空且长度匹配|UpdateDownloadValidationTest|ApkVerifierTest，未测异签新版本与传输中断|B|fixed|
 |B9|B|P1|并发写|重复下载|UpdateDownloadService|部分|待核|待核|待跑|待验|—|open|
 |B10|B|P1|死接收器|检查注册|AndroidManifest.xml|部分|待核|待核|待跑|待验|—|open|
 |B11|B|P1|debug 旧包|启动检查|MainActivity|部分|待核|待核|待跑|待验|—|open|

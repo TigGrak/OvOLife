@@ -192,3 +192,7 @@
 ### 2026-12-16 重审 A / H / F2
 
 5fb2b8e 基线初次离线缺插件，默认目录的 Gradle/JDK 锁与临时文件访问失败。复制用户 modules-2 至独立 .gradle-home-reaudit，JDK 21，Gradle 9.7.1，独立 tmp 与已有 debug key 后，base9 单测 102，设备 34，lint 0/92，debug 与 unsigned release 成功。修复旧写者、清表后写入、退出晚响应和 Pager 登录触发器。定向 SessionCookieJarTest、TimetableMergeTest 成功，A 全量 103/36，lint 0/92，debug 成功。证据见 adb-evidence/reaudit-{base9,A}.txt。
+
+### 2026-12-16 重审 B
+
+GitHub 更新入口及服务拒绝缺失或非法 SHA-256，签名按当前完整签名集合核对。未配置证书轮换。新增零长度、异包、同版本拒绝测试。定向通过，全量 104/37、lint 0/92、debug 成功，见 reaudit-B.txt。

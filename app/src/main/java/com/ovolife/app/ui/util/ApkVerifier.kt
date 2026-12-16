@@ -25,17 +25,13 @@ object ApkVerifier {
         val archiveCerts = certificateDigests(archive)
         val currentCerts = certificateDigests(current)
         if (archiveCerts.isEmpty() || currentCerts.isEmpty()) return "安装包缺少签名信息"
-        if (archiveCerts.none { it in currentCerts }) return "安装包签名与当前应用不一致"
+        if (archiveCerts != currentCerts) return "安装包签名与当前应用不一致"
         return null
     }
 
     private fun certificateDigests(info: PackageInfo): Set<String> {
         val signing = info.signingInfo ?: return emptySet()
-        val signatures = if (signing.hasMultipleSigners()) {
-            signing.apkContentsSigners
-        } else {
-            signing.signingCertificateHistory
-        }
+        val signatures = signing.apkContentsSigners
         return signatures?.map { sha256Hex(it.toByteArray()) }?.toSet().orEmpty()
     }
 

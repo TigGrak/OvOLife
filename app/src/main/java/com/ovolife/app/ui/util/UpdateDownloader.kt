@@ -20,6 +20,10 @@ object UpdateDownloader {
     const val PENDING_INSTALL = "pending_install"
 
     fun start(context: Context, url: String, sha256: String? = null) {
+        if (!UpdateDownloadValidation.validDigest(sha256)) {
+            Toast.makeText(context, R.string.update_package_verification_failed, Toast.LENGTH_LONG).show()
+            return
+        }
         if (url.isBlank()) {
             Toast.makeText(context, context.getString(R.string.update_no_download_url), Toast.LENGTH_SHORT).show()
             return

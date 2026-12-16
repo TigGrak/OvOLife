@@ -35,7 +35,7 @@ class UpdateDownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val url = intent?.getStringExtra(EXTRA_URL)
-        if (url.isNullOrBlank()) {
+        if (url.isNullOrBlank() || !UpdateDownloadValidation.validDigest(intent?.getStringExtra(EXTRA_SHA256))) {
             if (!downloading) stopSelf()
             return START_NOT_STICKY
         }

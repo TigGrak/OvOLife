@@ -31,4 +31,14 @@ class ApkVerifierTest {
         assertNotNull(ApkVerifier.verify(context, invalid, requireNewer = false))
         invalid.delete()
     }
+
+    @Test
+    fun sameVersionAndOtherPackageAreRejected() {
+        val own = File(context.applicationInfo.sourceDir)
+        assertNotNull(ApkVerifier.verify(context, own))
+        val testPackage = InstrumentationRegistry.getInstrumentation().context
+        val foreign = File(testPackage.applicationInfo.sourceDir)
+        assertTrue(foreign.exists())
+        assertNotNull(ApkVerifier.verify(context, foreign, requireNewer = false))
+    }
 }
