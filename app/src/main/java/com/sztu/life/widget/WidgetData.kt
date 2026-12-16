@@ -1,56 +1,44 @@
 package com.sztu.life.widget
 
-import android.content.Context
-import com.sztu.life.timetable.data.FeaturePreferencesStore
-import com.sztu.life.timetable.data.TimetableStore
+import com.sztu.life.timetable.data.FeaturePreferences
 import com.sztu.life.timetable.domain.WeekMath
 import com.sztu.life.timetable.model.Course
-import kotlinx.datetime.DateTimeUnit
+import com.sztu.life.timetable.model.Timetable
+import java.time.LocalTime
+import java.time.ZonedDateTime
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.plus
 
-object WidgetData {
+internal data class WidgetDay(
+    val courses: List<Course>,
+    val completed: List<Boolean>,
+    val nextRefresh: Long,
+) {
+    val remaining get() = completed.count { !it }
+}
 
-    fun context(context: Context) = context.applicationContext
-
-    fun isAppDark(context: Context): Boolean {
-        val mode = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-            .getInt("color_mode", 0)
-        val systemNight = (context.resources.configuration.uiMode and
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
-        return when (mode) {
-            2, 5, 6 -> true
-            1, 4 -> false
-            else -> systemNight
+internal object WidgetData {
+    fun snapshot(
+        timetable: Timetable,
+        prefs: FeaturePreferences,
+        tomorrow: Boolean,
+        now: ZonedDateTime,
+    ): WidgetDay {
+        val date = now.toLocalDate().plusDays(if (tomorrow) 1L else 0L)
+        val baseline = WeekMath.parseDate(prefs.semesterStart.ifBlank { timetable.firstMonday })
+        val week = WeekMath.weekNumber(baseline, LocalDate.parse(date.toString()))
+        val weekday = date.dayOfWeek.value
+        val courses = timetable.courses
+            .filter { (prefs.showWeekends || weekday <= 5) && it.weekday == weekday &&
+                (week < 1 || it.activeIn(week)) }
+            .sortedBy { WeekMath.rowOf(it.startPeriod) }
+        var next = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+        val completed = courses.map { course ->
+            val end = WeekMath.period(course.endPeriod)?.end ?: return@map false
+            val finish = date.atTime(LocalTime.parse(end)).atZone(now.zone)
+            if (finish > now && finish < next) next = finish
+            finish <= now
         }
-    }
-
-    fun courses(context: Context, tomorrow: Boolean): List<Course> {
-        TodayTimetableWidgetProvider.normalizeTomorrow(context)
-        val timetable = TimetableStore(context).timetable.value
-        val prefs = FeaturePreferencesStore(context).values.value
-        val target = WeekMath.today().plus(if (tomorrow) 1 else 0, DateTimeUnit.DAY)
-        val weekday = target.dayOfWeek.ordinal + 1
-        if (!prefs.showWeekends && weekday > 5) return emptyList()
-        val baselineText =
-            if (prefs.semesterStart.isNotBlank()) prefs.semesterStart else timetable.firstMonday
-        val baseline = runCatching { LocalDate.parse(baselineText) }.getOrNull()
-        val week = WeekMath.weekNumber(baseline, target)
-        return timetable.courses
-            .filter { it.weekday == weekday && (week < 1 || it.activeIn(week)) }
-            .sortedBy { it.startPeriod }
-    }
-
-    fun isCompleted(course: Course, tomorrow: Boolean): Boolean {
-        if (tomorrow) return false
-        val end = WeekMath.period(course.endPeriod)?.end.orEmpty()
-        if (end.isBlank()) return false
-        val parts = end.split(":")
-        val endMinutes = (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
-            (parts.getOrNull(1)?.toIntOrNull() ?: 0)
-        val now = WeekMath.now()
-        return now.hour * 60 + now.minute >= endMinutes
+        return WidgetDay(courses, completed, next.toInstant().toEpochMilli())
     }
 
     fun colorFor(course: Course): Int {
@@ -64,7 +52,7 @@ object WidgetData {
             0xFF84CC16.toInt(),
             0xFFF97316.toInt(),
         )
-        return palette[kotlin.math.abs(course.name.hashCode()) % palette.size]
+        return palette[kotlin.math.abs(course.name.hashCode() % palette.size)]
     }
 }
 

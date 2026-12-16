@@ -1,0 +1,3 @@
+<resources>
+    <item type="drawable" name="widget_button_auto">@drawable/widget_button_bg_dark</item>
+</resources>

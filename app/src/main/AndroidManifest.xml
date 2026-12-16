@@ -95,11 +95,6 @@
             </intent-filter>
         </receiver>
 
-        <service
-            android:name="com.sztu.life.widget.WidgetCourseService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
         <receiver
             android:name="com.sztu.life.widget.TodayTimetableWidgetProvider"
             android:exported="true"

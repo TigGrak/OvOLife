@@ -1,12 +1,15 @@
 package com.ovolife.app
 
 import android.app.Application
+import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.UserManager
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import com.sztu.life.SztuServices
+import com.sztu.life.widget.TodayTimetableWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,6 +66,22 @@ class TemplateApplication : Application(), ViewModelStoreOwner {
     private fun isUserUnlocked(): Boolean =
         getSystemService(UserManager::class.java)?.isUserUnlocked == true
 
+    private var widgetNight = 0
+    private val widgetSettings = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == "color_mode" || key == "key_color" ||
+            key == "semester_start" || key == "show_weekends"
+        ) TodayTimetableWidgetProvider.refreshAll(this)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val night = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (night != widgetNight) {
+            widgetNight = night
+            TodayTimetableWidgetProvider.refreshAll(this)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         templateApp = this
@@ -73,6 +92,10 @@ class TemplateApplication : Application(), ViewModelStoreOwner {
         com.sztu.life.notification.ClassReminderNotifier.ensureChannel(this)
         applyFirstRunDefaults()
         clearStaleWorkOnce()
+        widgetNight = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        for (name in listOf("settings", "sztu_feature_prefs")) {
+            getSharedPreferences(name, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(widgetSettings)
+        }
         com.sztu.life.notification.ReminderScheduler.reschedule(this)
         com.sztu.life.sync.TimetableSyncScheduler.reschedule(
             this,

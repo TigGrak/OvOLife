@@ -39,6 +39,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(intent.action)) {
             ReminderScheduler.reschedule(context)
+            com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(context)
         }
     }
 }
@@ -48,6 +49,7 @@ class ExactAlarmPermissionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (ReminderAlarmPolicy.shouldRescheduleAfterPermissionChange(intent.action)) {
             ReminderScheduler.reschedule(context)
+            com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(context)
         }
     }
 }
