@@ -440,6 +440,7 @@ private fun WeekGrid(
                     val axisWidth = 26.dp
                     val columnWidth = (maxWidth - axisWidth) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
+            val isCurrentWeek = today in dates
             val nowMinutes = nowTime.hour * 60 + nowTime.minute
             val timePosition = nowMinutes / 60f
             val selectedIndex = days.indexOf(selectedDay)
@@ -593,26 +594,28 @@ private fun WeekGrid(
                             .background(colors.primary),
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .offset(x = 4.dp, y = topInset + lineY - 4.dp)
-                        .width(18.dp)
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(colors.primary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = buildString {
-                            append(nowTime.hour.toString().padStart(2, '0'))
-                            append(":")
-                            append(nowTime.minute.toString().padStart(2, '0'))
-                        },
-                        fontSize = 5.sp,
-                        lineHeight = 7.sp,
-                        color = colors.onPrimary,
-                        maxLines = 1,
-                    )
+                if (isCurrentWeek) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = 4.dp, y = topInset + lineY - 4.dp)
+                            .width(18.dp)
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(colors.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = buildString {
+                                append(nowTime.hour.toString().padStart(2, '0'))
+                                append(":")
+                                append(nowTime.minute.toString().padStart(2, '0'))
+                            },
+                            fontSize = 5.sp,
+                            lineHeight = 7.sp,
+                            color = colors.onPrimary,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }            }
                 }
@@ -1019,7 +1022,6 @@ private fun timeToMinutes(value: String): Int {
     return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
         (parts.getOrNull(1)?.toIntOrNull() ?: 0)
 }
-
 
 
 

@@ -261,3 +261,8 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 - `ColorMode.DARK_AMOLED` 移除；`ColorMode.fromValue(6)`、`SettingsRepositoryImpl.themeMode`、`ThemeController` 将旧 `color_mode=6` 迁移为 DARK；Material 不再传 `isAmoled`。
 - ColorModeTest 改为验证旧值迁移到 DARK、当前可选模式不含 AMOLED，以及 Monet 映射一致。
 - 门禁：单测 117/0、connected 40/0，`lintDebug`、`assembleDebug`、`assembleRelease` 通过。
+
+### 非本周课表时间胶囊（2026-12-16）
+
+- WeekGrid 用 `today in dates` 判定本周，仅本周绘制时间胶囊；非本周页面保留小时轴但不显示时间胶囊。模拟器周切页验证通过，证据见 `docs/adb-evidence/time-capsule-current-week.txt`。
+- 门禁：单测 117/0、connected 40/0，`lintDebug`、`assembleDebug`、`assembleRelease` 通过。

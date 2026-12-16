@@ -117,3 +117,7 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 ### 2026-12-16 移除 AMOLED 主题选项
 
 Material 和 Miuix 的主题设置都移除了 AMOLED 选项，`ColorMode` 不再保留可选 AMOLED 枚举；旧版本存下的 `color_mode=6` 在仓库、主题读取和 ColorMode.fromValue 中统一迁移为 DARK，避免旧用户停在一个已不存在的选项。Material 不再向 MaterialKolor 传 isAmoled，Miuix TabRow 只保留 system/light/dark 三个基础项（Monet 仍由切换开关映射到对应 Monet 模式）。
+
+### 2026-12-16 非本周课表时间胶囊
+
+WeekGrid 原先无条件绘制左侧 HH:mm 时间胶囊，非本周页面 todayIndex=-1 只隐藏了当前日时间横线，胶囊仍显示。现在按 `today in dates` 判断当前周，仅当前周绘制时间胶囊；当前日时间线仍只画在当天列。模拟器验证 Week 1 有时间胶囊，切到 Week 2 后胶囊消失。
