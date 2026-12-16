@@ -3,6 +3,8 @@ package com.sztu.life.campuscard
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.common.BitMatrix
@@ -83,9 +85,9 @@ object CampusCardQrCode {
             }
         }
 
-        drawFinderPattern(canvas, paint, origin, moduleSize, 0, 0, foreground, background)
-        drawFinderPattern(canvas, paint, origin, moduleSize, moduleCount - 7, 0, foreground, background)
-        drawFinderPattern(canvas, paint, origin, moduleSize, 0, moduleCount - 7, foreground, background)
+        drawFinderPattern(canvas, paint, origin, moduleSize, 0, 0, foreground)
+        drawFinderPattern(canvas, paint, origin, moduleSize, moduleCount - 7, 0, foreground)
+        drawFinderPattern(canvas, paint, origin, moduleSize, 0, moduleCount - 7, foreground)
         return bitmap
     }
 
@@ -97,28 +99,35 @@ object CampusCardQrCode {
         moduleX: Int,
         moduleY: Int,
         foreground: Int,
-        background: Int,
     ) {
         val left = origin + moduleX * moduleSize
         val top = origin + moduleY * moduleSize
         val right = left + 7 * moduleSize
         val bottom = top + 7 * moduleSize
 
+        val ring = Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            addRoundRect(
+                RectF(left, top, right, bottom),
+                moduleSize * 1.2f,
+                moduleSize * 1.2f,
+                Path.Direction.CW,
+            )
+            addRoundRect(
+                RectF(
+                    left + moduleSize,
+                    top + moduleSize,
+                    right - moduleSize,
+                    bottom - moduleSize,
+                ),
+                moduleSize * 0.85f,
+                moduleSize * 0.85f,
+                Path.Direction.CW,
+            )
+        }
         paint.color = foreground
-        canvas.drawRoundRect(left, top, right, bottom, moduleSize * 1.2f, moduleSize * 1.2f, paint)
+        canvas.drawPath(ring, paint)
 
-        paint.color = background
-        canvas.drawRoundRect(
-            left + moduleSize,
-            top + moduleSize,
-            right - moduleSize,
-            bottom - moduleSize,
-            moduleSize * 0.85f,
-            moduleSize * 0.85f,
-            paint,
-        )
-
-        paint.color = foreground
         canvas.drawRoundRect(
             left + 2 * moduleSize,
             top + 2 * moduleSize,
