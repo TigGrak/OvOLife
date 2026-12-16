@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -399,7 +400,7 @@ private fun ReadyCard(
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
 ) {
-    val (qrBackground, qrForeground) = campusQrColors()
+    val (qrBackground, qrForeground) = campusQrColors(colors)
     val qr = rememberCampusQrImage(
         payload = data.qrPayload,
         base64 = data.qrImageBase64,
@@ -458,7 +459,9 @@ private fun ReadyCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(260.dp)
+                        .widthIn(max = 360.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
                         .clip(RoundedCornerShape(18.dp))
                         .background(qrBackground)
                         .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
@@ -547,7 +550,7 @@ private fun ReadyCardMiuix(
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
 ) {
-    val (qrBackground, qrForeground) = campusQrColors()
+    val (qrBackground, qrForeground) = campusQrColors(colors)
     val qr = rememberCampusQrImage(
         payload = data.qrPayload,
         base64 = data.qrImageBase64,
@@ -606,7 +609,9 @@ private fun ReadyCardMiuix(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(240.dp)
+                        .widthIn(max = 360.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
                         .clip(RoundedCornerShape(18.dp))
                         .background(qrBackground)
                         .padding(10.dp)
@@ -723,9 +728,10 @@ internal fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(initia
     value = withContext(Dispatchers.Default) { decodeBase64(base64) }
 }
 
-private fun campusQrColors(): Pair<Color, Color> {
-    // Keep the code dark-on-light for campus scanners; the surrounding card follows the theme.
-    return Color.White to Color(0xFF111111)
+private fun campusQrColors(colors: PageColors): Pair<Color, Color> {
+    // Both tokens switch with light/dark and Monet, so the QR panel follows the active
+    // Miuix or MD3 theme without a separate hard-coded light/dark palette.
+    return colors.surfaceHigh to colors.onBackground
 }
 
 @Composable
@@ -753,7 +759,6 @@ private fun rememberCampusQrImage(
     val qr by rememberQrImage(base64)
     return qr
 }
-
 
 
 
