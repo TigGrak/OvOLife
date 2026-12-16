@@ -121,3 +121,7 @@ Material 和 Miuix 的主题设置都移除了 AMOLED 选项，`ColorMode` 不�
 ### 2026-12-16 非本周课表时间胶囊
 
 WeekGrid 原先无条件绘制左侧 HH:mm 时间胶囊，非本周页面 todayIndex=-1 只隐藏了当前日时间横线，胶囊仍显示。现在按 `today in dates` 判断当前周，仅当前周绘制时间胶囊；当前日时间线仍只画在当天列。模拟器验证 Week 1 有时间胶囊，切到 Week 2 后胶囊消失。
+
+### 2026-12-16 课表具体教室丢失
+
+教务课表单元格的地点实际分为两行：`【C-5公共教学楼】` 和 `C-5-226`。SztuTimetableTablesParser/TimetableHtmlParser 之前取周次行后第一行，导致课表只剩带【】的楼名。新增 TimetableRoomParser：优先取第二行具体教室，并统一去掉【】；没有第二行时回退到第一行并去括号。旧“教室在周次前”的布局保留 fallback。RealJwxtFixtureTest 增加无【】和具体教室断言。

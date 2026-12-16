@@ -266,3 +266,9 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 
 - WeekGrid 用 `today in dates` 判定本周，仅本周绘制时间胶囊；非本周页面保留小时轴但不显示时间胶囊。模拟器周切页验证通过，证据见 `docs/adb-evidence/time-capsule-current-week.txt`。
 - 门禁：单测 117/0、connected 40/0，`lintDebug`、`assembleDebug`、`assembleRelease` 通过。
+
+### 课表教室解析（2026-12-16）
+
+- 真实课表地点是两行：`【C-5公共教学楼】` + `C-5-226`；旧 parser 取第一行导致只剩楼名。新增 `TimetableRoomParser` 优先取具体教室行、去掉【】，仅无教室行时回退楼名；同时接入 `SztuTimetableTablesParser` 和 `TimetableHtmlParser`，保留旧“教室在周次前”的 fallback。
+- 单测新增两个具体教室用例；`RealJwxtFixtureTest` 断言所有教室非空、不含【】且包含 C-5-226。证据见 `docs/adb-evidence/timetable-room-parsing.txt`。
+- 门禁：单测 119/0、connected 40/0，`lintDebug`、`assembleDebug`、`assembleRelease` 通过。

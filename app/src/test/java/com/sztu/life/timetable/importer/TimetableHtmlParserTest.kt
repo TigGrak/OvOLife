@@ -114,4 +114,24 @@ class TimetableHtmlParserTest {
         val timetable = TimetableHtmlParser.parse(html).getOrThrow()
         assertEquals(listOf(1, 7), timetable.courses.map { it.startPeriod }.sorted())
     }
+
+    @Test
+    fun prefersClassroomAfterBracketedBuilding() {
+        val real = """
+            <html><body><table>
+              <tr><th>节次</th><th>星期一</th><th>星期二</th><th>星期三</th></tr>
+              <tr>
+                <td>第1-2节</td>
+                <td>高等数学<br>陈立<br>[1-2节] 1-16(周)<br>【C-5公共教学楼】<br>C-5-226<br>备注：<br>(课堂讲授:72)</td>
+                <td></td><td></td>
+              </tr>
+              <tr><td>第3-4节</td><td></td><td></td><td></td></tr>
+            </table></body></html>
+        """.trimIndent()
+        val course = TimetableHtmlParser.parse(real, term = "2026-2027-1").getOrThrow()
+            .courses
+            .single()
+        assertEquals("C-5-226", course.room)
+        assertTrue("【" !in course.room && "】" !in course.room)
+    }
 }

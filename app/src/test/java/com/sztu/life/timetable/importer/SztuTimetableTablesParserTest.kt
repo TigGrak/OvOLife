@@ -89,4 +89,20 @@ class SztuTimetableTablesParserTest {
         assertEquals("2026-08-31", SztuTimetableTablesParser.semesterStart("2026-2027-1"))
         assertEquals("2027-03-01", SztuTimetableTablesParser.semesterStart("2026-2027-2"))
     }
+
+    @Test
+    fun prefersSpecificClassroomAfterBracketedBuilding() {
+        val rows = listOf(
+            listOf("节次", "星期一"),
+            listOf(
+                "第1-2节",
+                "高等数学\n陈立\n[1-2节] 1-16(周)\n【C-5公共教学楼】\nC-5-226\n备注：\n(课堂讲授:72)",
+            ),
+        )
+        val course = SztuTimetableTablesParser.parse(rows, term = "2026-2027-1")!!
+            .courses
+            .single()
+        assertEquals("C-5-226", course.room)
+        assertTrue("【" !in course.room && "】" !in course.room)
+    }
 }

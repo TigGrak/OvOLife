@@ -34,6 +34,9 @@ class RealJwxtFixtureTest {
         assertTrue(courses.all { it.startPeriod in 1..15 && it.endPeriod <= 15 })
         assertTrue(courses.all { it.weekday in 1..7 })
         assertTrue(courses.all { it.weeks.isNotEmpty() })
+        assertTrue(courses.all { it.room.isNotBlank() })
+        assertTrue(courses.none { "【" in it.room || "】" in it.room })
+        assertTrue(courses.any { it.room == "C-5-226" })
         assertTrue(courses.any { it.weeks.any { week -> week.start != week.end } })
     }
 

@@ -110,11 +110,17 @@ object TimetableHtmlParser {
             rowPeriods
         }
         val teacher = cleaned.getOrNull(1).orEmpty()
-        val room = when {
-            weeksIndex >= 0 && weeksIndex + 1 < cleaned.size -> cleaned[weeksIndex + 1]
-            weeksIndex > 2 -> cleaned[2]
-            weeksIndex < 0 -> cleaned.getOrNull(2).orEmpty()
-            else -> ""
+        val afterWeeks = if (weeksIndex >= 0) {
+            TimetableRoomParser.afterWeeks(cleaned, weeksIndex)
+        } else {
+            ""
+        }
+        val room = afterWeeks.ifBlank {
+            when {
+                weeksIndex > 2 -> TimetableRoomParser.clean(cleaned[2])
+                weeksIndex < 0 -> TimetableRoomParser.clean(cleaned.getOrNull(2).orEmpty())
+                else -> ""
+            }
         }
         return periods.map { range ->
             val start = range.first.coerceIn(1, 15)

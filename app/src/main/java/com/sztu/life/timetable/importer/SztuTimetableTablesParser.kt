@@ -104,7 +104,7 @@ object SztuTimetableTablesParser {
         val periods = periodPattern.find(weeksLine)?.let { match ->
             WeekSpecParser.periodRanges(match.groupValues[1])
         }?.takeIf { it.isNotEmpty() } ?: rowPeriods
-        val location = lines.getOrNull(weeksIndex + 1).orEmpty()
+        val location = TimetableRoomParser.afterWeeks(lines, weeksIndex)
         val teacher = lines.getOrNull(weeksIndex - 1).orEmpty()
         val name = lines.firstOrNull()?.takeIf { it.isNotBlank() } ?: return emptyList()
         return periods.map { range ->
