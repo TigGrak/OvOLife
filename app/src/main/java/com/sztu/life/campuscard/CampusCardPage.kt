@@ -221,7 +221,6 @@ private fun CampusCardBody(
     val colors = rememberPageColors()
     val context = LocalContext.current
     var showLogoutConfirm by remember { mutableStateOf(false) }
-    var handledTrigger by remember { mutableIntStateOf(loginTrigger) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val loginLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -238,8 +237,7 @@ private fun CampusCardBody(
         webLauncher.launch(WebLoginActivity.campusViewIntent(context))
     }
     LaunchedEffect(loginTrigger) {
-        if (loginTrigger != handledTrigger) {
-            handledTrigger = loginTrigger
+        if (loginTrigger != 0 && com.ovolife.app.templateApp.services.campusLoginTrigger.compareAndSet(loginTrigger, 0)) {
             openLogin()
         }
     }

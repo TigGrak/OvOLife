@@ -78,7 +78,6 @@ private fun TimetableHost(
     var refreshing by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableIntStateOf(0) }
     var fallbackMessage by remember { mutableStateOf<String?>(null) }
-    var handledTrigger by remember { mutableIntStateOf(loginTrigger) }
 
     val loginLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -132,6 +131,7 @@ private fun TimetableHost(
                 }
                 message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
             }
+            TimetableRefreshResult.Superseded -> Unit
             TimetableRefreshResult.SessionExpired -> startLogin()
             is TimetableRefreshResult.Failure -> fallbackMessage = result.message
         }
@@ -139,8 +139,7 @@ private fun TimetableHost(
     }
 
     LaunchedEffect(loginTrigger) {
-        if (loginTrigger != handledTrigger) {
-            handledTrigger = loginTrigger
+        if (loginTrigger != 0 && services.timetableLoginTrigger.compareAndSet(loginTrigger, 0)) {
             startLogin()
         }
     }

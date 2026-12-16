@@ -58,3 +58,7 @@ T1–T8 全部完成并分别提交；硬性清单为 **86 verified / 1 blocked 
 
 - R4 顶栏恢复：基准 `7fe56fb`（c70da14^）确认；审计外层 Scaffold 的 top inset 使顶栏下移 63px，恢复为 Bottom+Horizontal 后 Material/Miuix 顶栏位置与基准一致；主题矩阵/旋转无 FATAL；全量 unit 102/0、connected 34/0、release unsigned。commit 已记录。
 
+
+### 2026-12-16 重审 A / H / F2
+
+5fb2b8e 基线初次离线缺插件，默认目录的 Gradle/JDK 锁与临时文件访问失败。复制用户 modules-2 至独立 .gradle-home-reaudit，JDK 21，Gradle 9.7.1，独立 tmp 与已有 debug key 后，base9 单测 102，设备 34，lint 0/92，debug 与 unsigned release 成功。修复旧写者、清表后写入、退出晚响应和 Pager 登录触发器。定向 SessionCookieJarTest、TimetableMergeTest 成功，A 全量 103/36，lint 0/92，debug 成功。证据见 adb-evidence/reaudit-{base9,A}.txt。

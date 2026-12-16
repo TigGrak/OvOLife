@@ -1,23 +1,23 @@
 # OvOLife 独立重审 · 2026-12-16
 
 起点 5fb2b8e。A–H 对应委托分组，R 为本轮专项。文件省略 .kt。部分/open 表示证据尚不完整，不继承此前轮次结果。verified 需本轮测试和适用验收同时成立。
-
+证据简写 X 指 docs/adb-evidence/reaudit-X.txt。基线 base9，单测 102、设备 34、lint 0 错误 92 警告。
 |ID|来源|级别|问题|触发方式|涉及文件|当前代码实际状态|根因|修复方案|测试|adb/Android Studio 验收|证据|状态|
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 |A1|A|P1|校园码刷新|换第二张图|CampusCardPage,CampusCardController|部分|待核|待核|待跑|待验|—|open|
 |A2|A|P1|导入列错位|跨行表头|TimetableHtmlParser|部分|待核|待核|待跑|待验|—|open|
 |A3|A|P1|同格漏课|同格两课|SztuTimetableTablesParser|部分|待核|待核|待跑|待验|—|open|
 |A4|A|P1|快照覆盖|空解析|WebImportActivity,TimetableMerge|部分|待核|待核|待跑|待验|—|open|
-|A5|A|P1|考试擦除|日常刷新|TimetableImporter|部分|待核|待核|待跑|待验|—|open|
-|A6|A|P1|考试擦除|后台同步|TimetableSyncWorker|部分|待核|待核|待跑|待验|—|open|
-|A7|A|P1|考试擦除|手动导入|WebImportActivity|部分|待核|待核|待跑|待验|—|open|
+|A5|A|P1|考试擦除|日常刷新|TimetableImporter|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
+|A6|A|P1|考试擦除|后台同步|TimetableSyncWorker|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
+|A7|A|P1|考试擦除|手动导入|WebImportActivity|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
 |A8|A|P1|提醒只排今天|次日有课|ReminderPlanner|部分|待核|待核|待跑|待验|—|open|
 |A9|A|P1|跨日不重排|午夜或重启|ClassReminderReceiver|部分|待核|待核|待跑|待验|—|open|
 |A10|A|P1|Doze 与精确权限|撤销或授予|ReminderScheduler,ReminderAlarmPolicy|部分|待核|待核|待跑|待验|—|open|
-|A11|A|P1|设置入口失效|二次进入两服务|SettingsScreen,MainActivity|部分|待核|待核|待跑|待验|—|open|
-|A12|A|P1|前台快照过期|后台写入|TimetableScreen|部分|待核|待核|待跑|待验|—|open|
-|A13|A|P1|revision 固定|连续保存|TimetableStore|部分|待核|待核|待跑|待验|—|open|
-|A14|A|P1|退出残留|退出后重进|CampusCardController,SecureAccountStore|部分|待核|待核|待跑|待验|—|open|
+|A11|A|P1|设置入口失效|二次进入两服务|SettingsScreen,MainActivity|部分|Pager 回收时初值吞事件|CAS 消费请求|全量|待双入口点击|A|fixed|
+|A12|A|P1|前台快照过期|后台写入|TimetableScreen|verified|跨实例监听异步，旧值参与合并|串行读取持久快照并递增|TimetableMergeTest|TimetableStoreInstrumentedTest 双实例及旧写者|A|verified|
+|A13|A|P1|revision 固定|连续保存|TimetableStore|verified|跨实例监听异步，旧值参与合并|串行读取持久快照并递增|TimetableMergeTest|TimetableStoreInstrumentedTest 双实例及旧写者|A|verified|
+|A14|A|P1|退出残留|退出后重进|CampusCardController,SecureAccountStore|部分|旧响应重写及吞取消|按服务比较快照，限制协议端口，传播取消|SessionCookieJarTest|CampusCardLogoutTest，待真实会话|A|fixed|
 |B1|B|P1|摘要|错误 SHA-256|ApkVerifier|部分|待核|待核|待跑|待验|—|open|
 |B2|B|P1|签名|异签包|ApkVerifier|部分|待核|待核|待跑|待验|—|open|
 |B3|B|P1|包名|其他包|ApkVerifier|部分|待核|待核|待跑|待验|—|open|
@@ -42,9 +42,9 @@
 |D4|D|P1|命名空间残留|合并清单|app/build.gradle.kts|部分|待核|待核|待跑|待验|—|open|
 |D5|D|P1|release 调试签名|无密钥构建|app/build.gradle.kts|部分|待核|待核|待跑|待验|—|open|
 |D6|D|P1|授权文件|检查分发|LICENSE,THIRD_PARTY_NOTICES.md|部分|待核|待核|待跑|待验|—|open|
-|H1|H|P1|考试保留与合并|多次更新|TimetableMerge|部分|待核|待核|待跑|待验|—|open|
-|H2|H|P1|revision 与并发|多写者|TimetableStore|部分|待核|待核|待跑|待验|—|open|
-|H3|H|P1|Cookie 隔离|同域服务|SessionCookieJar|部分|待核|待核|待跑|待验|—|open|
+|H1|H|P1|考试保留与合并|多次更新|TimetableMerge|部分|旧快照可能漏考试|同一保存入口读最新值合并|TimetableMergeTest|设备保存保留考试，缺三入口实网|A|fixed|
+|H2|H|P1|revision 与并发|多写者|TimetableStore|verified|跨实例监听异步，旧值参与合并|串行读取持久快照并递增|TimetableMergeTest|TimetableStoreInstrumentedTest 双实例及旧写者|A|verified|
+|H3|H|P1|Cookie 隔离|同域服务|SessionCookieJar|部分|旧响应重写及吞取消|按服务比较快照，限制协议端口，传播取消|SessionCookieJarTest|CampusCardLogoutTest，待真实会话|A|fixed|
 |H4|H|P1|可见兜底|挑战或改版|WebLoginActivity|部分|待核|待核|待跑|待验|—|open|
 |H5|H|P1|闹钟降级与重排|权限变化|ReminderScheduler|部分|待核|待核|待跑|待验|—|open|
 |H6|H|P1|权限清理|合并清单|AndroidManifest.xml|部分|待核|待核|待跑|待验|—|open|
@@ -70,7 +70,7 @@
 |E11|E|P2|校历缺失|下一学期|SemesterApi|部分|待核|待核|待跑|待验|—|open|
 |E12|E|P2|损坏 JSON|坏快照|TimetableStore|部分|待核|待核|待跑|待验|—|open|
 |F1|F|P2|清表提醒|清表后触发|ReminderScheduler|部分|待核|待核|待跑|待验|—|open|
-|F2|F|P2|同步拉回|清表时同步|TimetableSyncWorker|部分|待核|待核|待跑|待验|—|open|
+|F2|F|P2|同步拉回|清表时同步|TimetableSyncWorker|verified|同步晚到|清表令请求代次失效|TimetableMergeTest|delayedRefreshCannotUndoClearOrAnotherImport|A|verified|
 |F3|F|P2|日期冻结|跨周午夜|TimetablePage|部分|待核|待核|待跑|待验|—|open|
 |F4|F|P2|后台刷新|退后台|CampusCardController|部分|待核|待核|待跑|待验|—|open|
 |F5|F|P2|旋转停更|旋转恢复|CampusCardPage|部分|待核|待核|待跑|待验|—|open|

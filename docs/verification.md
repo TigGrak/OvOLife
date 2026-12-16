@@ -188,3 +188,7 @@
 - 恢复：`MainActivity` 外层 `contentWindowInsets` 排除 top，保留 Bottom/Horizontal，Material 与 Miuix 都生效；页面内部顶栏实现未重画，未恢复 Home/Permission，保留 T1/T2/T3/T6/R1–R3 的所有审计修复。没有整文件 revert 基准。
 - 对比：base/after 空课表大标题像素 bbox（Material 47,261-227,346；Miuix 72,226-231,303）一致；截图 `round3-r4-topbar-compare.png`。主题矩阵覆盖 Material/Miuix × light/dark/AMOLED/Monet 与课表/设置/校园卡，fatal=0（`round3-r4-matrix.txt`、`round3-r4-theme-matrix.png`）。横屏旋转验证无 FATAL（`round3-r4-rotation.txt`）。
 - 最终门禁：unit **102/0**、connected **34/0**、lint/assembleDebug 通过（`round3-r4-gates.log`、`round3-r4-connected.xml`）；release 成功且 unsigned（`round3-r4-release.txt`）。
+
+### 2026-12-16 重审 A / H / F2
+
+5fb2b8e 基线初次离线缺插件，默认目录的 Gradle/JDK 锁与临时文件访问失败。复制用户 modules-2 至独立 .gradle-home-reaudit，JDK 21，Gradle 9.7.1，独立 tmp 与已有 debug key 后，base9 单测 102，设备 34，lint 0/92，debug 与 unsigned release 成功。修复旧写者、清表后写入、退出晚响应和 Pager 登录触发器。定向 SessionCookieJarTest、TimetableMergeTest 成功，A 全量 103/36，lint 0/92，debug 成功。证据见 adb-evidence/reaudit-{base9,A}.txt。

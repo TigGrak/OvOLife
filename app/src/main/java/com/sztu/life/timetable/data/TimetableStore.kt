@@ -37,8 +37,22 @@ class TimetableStore(context: Context) {
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
 
-    fun save(value: Timetable) {
-        val before = _timetable.value
+    fun save(value: Timetable) = synchronized(writeLock) {
+        saveLocked(value)
+    }
+
+    // A clear or a newer import invalidates every outstanding network result, across stores.
+    fun generation(): Long = synchronized(writeLock) { generation }
+
+    fun saveIfCurrent(value: Timetable, expected: Long): Boolean = synchronized(writeLock) {
+        if (generation != expected) return false
+        saveLocked(value)
+        true
+    }
+
+    private fun saveLocked(value: Timetable) {
+        val before = read()
+        generation++
         val merged = TimetableMerge.mergeExams(before, value)
         val stamped = normalizeTerm(merged).copy(
             revision = TimetableCodec.nextRevision(before.revision, value.revision),
@@ -60,13 +74,15 @@ class TimetableStore(context: Context) {
         runCatching { com.sztu.life.notification.ReminderScheduler.reschedule(appContext) }
     }
 
-    fun clear() {
+    fun clear() = synchronized(writeLock) {
+        generation++
         prefs.edit().remove(KEY_TIMETABLE).remove(KEY_BACKUP).apply()
         _timetable.value = Timetable()
         runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext) }
         runCatching {
             com.sztu.life.notification.ReminderScheduler.cancelAll(appContext)
         }
+        Unit
     }
 
     fun reload() {
@@ -94,6 +110,8 @@ class TimetableStore(context: Context) {
     }
 
     private companion object {
+        val writeLock = Any()
+        var generation = 0L
         const val PREFS = "sztu_timetable"
         const val KEY_TIMETABLE = "snapshot"
         const val KEY_BACKUP = "snapshot_backup"

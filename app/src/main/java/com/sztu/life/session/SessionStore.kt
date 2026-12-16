@@ -81,8 +81,7 @@ class SecureSessionStore(context: Context) : SessionPersistence {
         return runCatching { decrypt(raw) }.getOrNull()
     }
 
-    @Synchronized
-    override fun save(kind: SessionKind, cookieHeader: String) {
+    override fun save(kind: SessionKind, cookieHeader: String) = synchronized(kind) {
         if (cookieHeader.isBlank()) {
             clear(kind)
             return
@@ -91,13 +90,11 @@ class SecureSessionStore(context: Context) : SessionPersistence {
         prefs.edit().putString(kind.key, encrypted).apply()
     }
 
-    @Synchronized
-    override fun clear(kind: SessionKind) {
+    override fun clear(kind: SessionKind) = synchronized(kind) {
         prefs.edit().remove(kind.key).apply()
     }
 
-    @Synchronized
-    private fun secretKey(): SecretKey {
+    private fun secretKey(): SecretKey = synchronized(SecureSessionStore::class.java) {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)

@@ -97,4 +97,24 @@ class SessionCookieJarTest {
         assertTrue(SztuUrls.upgradeToHttps("http://jwxt.sztu.edu.cn.evil.com/Logon.do") == null)
         assertTrue(SztuUrls.upgradeToHttps("http://evil.com/") == null)
     }
+
+    @Test
+    fun lateResponseCannotRestoreLoggedOutSessionOrReplaceNewLogin() {
+        val store = FakePersistence()
+        val kind = SessionKind.CAMPUS_CARD
+        val url = kind.cookieUrl.toHttpUrl()
+        store.save(kind, "session=old")
+        val jar = SessionCookieJar(store, kind)
+        assertTrue(jar.loadForRequest(url).isNotEmpty())
+        assertTrue(jar.loadForRequest(url.newBuilder().scheme("http").build()).isEmpty())
+        assertTrue(jar.loadForRequest(url.newBuilder().port(8443).build()).isEmpty())
+        val late = listOf(Cookie.parse(url, "session=late; Path=/")!!)
+        store.clear(kind)
+        jar.saveFromResponse(url, late)
+        assertFalse(store.has(kind))
+        store.save(kind, "session=new")
+        jar.saveFromResponse(url, late)
+        assertEquals("session=new", store.load(kind))
+        assertTrue(jar.loadForRequest(url).isEmpty())
+    }
 }

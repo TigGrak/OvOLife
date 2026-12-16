@@ -96,4 +96,30 @@ class TimetableStoreInstrumentedTest {
         first.close()
         second.close()
     }
+
+    @Test
+    fun delayedRefreshCannotUndoClearOrAnotherImport() {
+        val first = TimetableStore(context)
+        val worker = TimetableStore(context)
+        val token = worker.generation()
+        first.save(Timetable(term = "first"))
+        assertEquals(false, worker.saveIfCurrent(Timetable(term = "stale"), token))
+        val next = worker.generation()
+        first.clear()
+        assertEquals(false, worker.saveIfCurrent(Timetable(term = "late"), next))
+        assertEquals(null, prefs.getString("snapshot", null))
+        worker.close()
+        first.close()
+    }
+
+    @Test
+    fun writerDoesNotDependOnMainThreadPreferenceListener() {
+        val first = TimetableStore(context)
+        val stale = TimetableStore(context)
+        stale.close()
+        first.save(Timetable())
+        stale.save(Timetable())
+        assertEquals(2, stale.timetable.value.revision)
+        first.close()
+    }
 }

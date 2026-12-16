@@ -35,8 +35,9 @@ class SztuServices(
 
     /** Clear timetable data and all scheduled/loaded auth state so the next sync cannot resurrect it. */
     fun clearTimetableData() {
-        timetableStore.clear()
         sessions.clear(SessionKind.TIMETABLE)
+        timetableStore.clear()
+        pendingTimetableChanges.value = null
         accounts.clear(AccountKind.TIMETABLE)
         WebCookieCleaner.clear(SessionKind.TIMETABLE)
     }

@@ -8,12 +8,15 @@ import com.sztu.life.session.SessionPersistence
 import com.sztu.life.timetable.data.FeaturePreferencesStore
 import com.sztu.life.timetable.data.TimetableStore
 import com.sztu.life.timetable.model.Timetable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 sealed interface TimetableRefreshResult {
     data class Success(val timetable: Timetable) : TimetableRefreshResult
+    data object Superseded : TimetableRefreshResult
     data object SessionExpired : TimetableRefreshResult
     data class Failure(val message: String) : TimetableRefreshResult
 }
@@ -29,6 +32,7 @@ class TimetableImporter(
     private val baseClient: OkHttpClient = HttpClients.base(),
 ) {
     suspend fun refresh(): TimetableRefreshResult = withContext(Dispatchers.IO) {
+        val generation = store.generation()
         if (!sessions.has(SessionKind.TIMETABLE)) return@withContext TimetableRefreshResult.SessionExpired
         val jar = SessionCookieJar(sessions, SessionKind.TIMETABLE)
         val client = baseClient.newBuilder().cookieJar(jar).build()
@@ -36,9 +40,14 @@ class TimetableImporter(
         val fallback = current.semesterStart.ifBlank { store.timetable.value.firstMonday }
         try {
             val timetable = JwxtClient(client).fetch(firstMondayFallback = fallback)
-            store.save(timetable)
+            ensureActive()
+            if (!sessions.has(SessionKind.TIMETABLE) || !store.saveIfCurrent(timetable, generation)) {
+                return@withContext TimetableRefreshResult.Superseded
+            }
             runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(preferences) }
             TimetableRefreshResult.Success(store.timetable.value)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: SessionExpiredException) {
             TimetableRefreshResult.SessionExpired
         } catch (e: Exception) {

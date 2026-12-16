@@ -10,6 +10,8 @@ import com.sztu.life.session.SessionKind
 import com.sztu.life.session.SessionPersistence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,12 +66,16 @@ class CampusCardController(
                 _state.value = CampusCardState.Ready(
                     CampusCardData(balance = snapshot.balance, qrImageBase64 = snapshot.qrImageBase64),
                 )
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: SessionExpiredException) {
+                ensureActive()
                 sessions.clear(SessionKind.CAMPUS_CARD)
                 accountStore.clear(AccountKind.CAMPUS_CARD)
                 WebCookieCleaner.clear(SessionKind.CAMPUS_CARD)
                 _state.value = CampusCardState.LoggedOut
             } catch (error: Exception) {
+                ensureActive()
                 _state.value = if (current is CampusCardState.Ready) {
                     current.copy(data = current.data.copy(refreshing = false))
                 } else {

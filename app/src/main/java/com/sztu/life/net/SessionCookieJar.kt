@@ -18,22 +18,26 @@ class SessionCookieJar(
 ) : CookieJar {
 
     private val baseUrl: HttpUrl = kind.baseUrl.toHttpUrl()
+    private var snapshot: String? = null
     private var loaded = false
     private var scopedFormat = false
     private val cookies = mutableListOf<ScopedCookie>()
 
     private data class ScopedCookie(val scopePath: String, val cookie: Cookie)
 
+    @Synchronized
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
-        if (url.host != baseUrl.host) return emptyList()
+        if (!url.isHttps || url.port != baseUrl.port || url.host != baseUrl.host) return emptyList()
         ensureLoaded()
+        if (snapshot != persistence.load(kind)) return emptyList()
         val now = System.currentTimeMillis()
         cookies.removeAll { it.cookie.expiresAt <= now }
         return cookies.filter { scopeMatches(it.scopePath, url.encodedPath) }.map { it.cookie }
     }
 
+    @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        if (url.host != baseUrl.host) return
+        if (!url.isHttps || url.port != baseUrl.port || url.host != baseUrl.host) return
         ensureLoaded()
         val now = System.currentTimeMillis()
         cookies.forEach { incoming ->
@@ -42,7 +46,11 @@ class SessionCookieJar(
             }
             if (incoming.expiresAt > now) this.cookies.add(ScopedCookie(incoming.path, incoming))
         }
-        persist()
+        synchronized(kind) {
+            if (persistence.load(kind) != snapshot) return
+            persist()
+            snapshot = persistence.load(kind)
+        }
     }
 
     fun clear() {
@@ -54,7 +62,8 @@ class SessionCookieJar(
     private fun ensureLoaded() {
         if (loaded) return
         loaded = true
-        val header = persistence.load(kind) ?: return
+        snapshot = persistence.load(kind)
+        val header = snapshot ?: return
         val scopes = CookieCodec.parseScopes(header)
         if (scopes.isEmpty()) {
             CookieCodec.parsePairs(header).forEach { (name, value) ->

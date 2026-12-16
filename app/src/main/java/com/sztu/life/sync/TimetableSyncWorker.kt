@@ -50,7 +50,7 @@ class TimetableSyncWorker(
                 }
                 Result.success()
             }
-            TimetableRefreshResult.SessionExpired -> Result.success()
+            TimetableRefreshResult.Superseded, TimetableRefreshResult.SessionExpired -> Result.success()
             is TimetableRefreshResult.Failure -> {
                 if (runAttemptCount < 2) Result.retry() else Result.success()
             }
