@@ -58,6 +58,7 @@ import com.ovolife.app.ui.util.isNewerVersion
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
@@ -116,6 +117,8 @@ import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
+
+private const val UPDATE_DIALOG_EXIT_MILLIS = 320L
 
 class MainActivity : ComponentActivity() {
 
@@ -285,6 +288,7 @@ fun MainScreen(
     val updateUpToDateText = stringResource(R.string.update_up_to_date)
     val updateCheckFailedText = stringResource(R.string.update_check_failed)
     var updateInfo by remember { mutableStateOf<LatestVersionInfo?>(null) }
+    var updateDialogVisible by remember { mutableStateOf(false) }
     var pendingUpdateDownload by remember { mutableStateOf<LatestVersionInfo?>(null) }
     val checkScope = rememberCoroutineScope()
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -306,7 +310,15 @@ fun MainScreen(
     LaunchedEffect(pendingUpdate) {
         pendingUpdate?.let {
             updateInfo = it
+            updateDialogVisible = true
             featureServices.pendingUpdate.value = null
+        }
+    }
+    // Keep the card content composed while AppDialog's exit transition runs.
+    LaunchedEffect(updateDialogVisible, updateInfo) {
+        if (updateInfo != null && !updateDialogVisible) {
+            delay(UPDATE_DIALOG_EXIT_MILLIS)
+            if (!updateDialogVisible) updateInfo = null
         }
     }
     val updateTrigger by featureServices.updateCheckTrigger.collectAsState()
@@ -334,6 +346,7 @@ fun MainScreen(
                     val info = result.getOrNull()
                     if (info != null && isNewerVersion(info.versionName, BuildConfig.VERSION_NAME)) {
                         updateInfo = info
+                        updateDialogVisible = true
                     } else if (!silent) {
                         android.widget.Toast.makeText(context, updateUpToDateText, android.widget.Toast.LENGTH_SHORT).show()
                     }
@@ -429,13 +442,14 @@ fun MainScreen(
             )
         }
     }
-    updateInfo?.let { info ->
-        AppDialog(
-            show = true,
-            title = stringResource(R.string.update_new_version_title),
-            summary = null,
-            onDismissRequest = { updateInfo = null },
-        ) {
+    val update = updateInfo
+    AppDialog(
+        show = updateDialogVisible && update != null,
+        title = stringResource(R.string.update_new_version_title),
+        summary = null,
+        onDismissRequest = { updateDialogVisible = false },
+    ) {
+        if (update != null) {
             androidx.compose.foundation.layout.Box(
                 modifier = androidx.compose.ui.Modifier
                     .fillMaxWidth()
@@ -446,27 +460,27 @@ fun MainScreen(
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()),
             ) {
                 com.ovolife.app.ui.util.MarkdownText(
-                    markdown = info.changelog.ifBlank { stringResource(R.string.update_new_version_summary) },
+                    markdown = update.changelog.ifBlank { stringResource(R.string.update_new_version_summary) },
                 )
             }
             AppDialogActions(
                 confirmText = stringResource(R.string.update),
                 onConfirm = {
-                    updateInfo = null
+                    updateDialogVisible = false
                     val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         androidx.core.content.ContextCompat.checkSelfPermission(
                             context,
                             android.Manifest.permission.POST_NOTIFICATIONS,
                         ) != android.content.pm.PackageManager.PERMISSION_GRANTED
                     if (needsPermission) {
-                        pendingUpdateDownload = info
+                        pendingUpdateDownload = update
                         notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     } else {
-                        UpdateDownloader.start(context, info.downloadUrl, info.sha256)
+                        UpdateDownloader.start(context, update.downloadUrl, update.sha256)
                     }
                 },
                 dismissText = stringResource(R.string.dialog_later),
-                onDismiss = { updateInfo = null },
+                onDismiss = { updateDialogVisible = false },
             )
         }
     }
@@ -652,8 +666,6 @@ private fun MainScreenBackHandler(
         }
     )
 }
-
-
 
 
 
