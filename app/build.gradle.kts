@@ -251,6 +251,7 @@ dependencies {
     implementation(libs.kotlinx.datetime)
     implementation(libs.androidx.work.runtime)
     implementation(libs.jsoup)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

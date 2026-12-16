@@ -2,6 +2,7 @@ package com.sztu.life.real
 
 import com.sztu.life.campuscard.CampusCardHtml
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -21,5 +22,6 @@ class RealCampusFixtureTest {
         )
         // The real page renders the QR code client-side; HTTP static parsing must not invent one.
         assertNull(CampusCardHtml.parse(html).qrSource)
+        assertNotNull(CampusCardHtml.parseQrShellConfig(html))
     }
 }

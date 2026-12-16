@@ -39,6 +39,7 @@ class CampusCardController(
     private val _state = MutableStateFlow<CampusCardState>(CampusCardState.LoggedOut)
     val state: StateFlow<CampusCardState> = _state.asStateFlow()
     private var refreshJob: Job? = null
+    private val codeCache = CampusCardCodeCache()
 
     fun hasSession(): Boolean = sessions.has(SessionKind.CAMPUS_CARD)
 
@@ -62,7 +63,7 @@ class CampusCardController(
             val jar = SessionCookieJar(sessions, SessionKind.CAMPUS_CARD)
             val client = HttpClients.base().newBuilder().cookieJar(jar).build()
             try {
-                val snapshot = CampusCardHttpClient(client).fetch()
+                val snapshot = CampusCardHttpClient(client, codeCache = codeCache).fetch()
                 _state.value = CampusCardState.Ready(
                     CampusCardData(balance = snapshot.balance, qrImageBase64 = snapshot.qrImageBase64),
                 )
@@ -73,6 +74,7 @@ class CampusCardController(
                 sessions.clear(SessionKind.CAMPUS_CARD)
                 accountStore.clear(AccountKind.CAMPUS_CARD)
                 WebCookieCleaner.clear(SessionKind.CAMPUS_CARD)
+                codeCache.clear()
                 _state.value = CampusCardState.LoggedOut
             } catch (error: Exception) {
                 ensureActive()
@@ -91,6 +93,7 @@ class CampusCardController(
         sessions.clear(SessionKind.CAMPUS_CARD)
         accountStore.clear(AccountKind.CAMPUS_CARD)
         WebCookieCleaner.clear(SessionKind.CAMPUS_CARD)
+        codeCache.clear()
         _state.value = CampusCardState.LoggedOut
     }
 }

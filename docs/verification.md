@@ -212,3 +212,10 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 ### 2026-12-16 重审 R3 登录卡片
 
 两页直接弹出与 7fe56fb 同类的 AppDialog，独立 Activity 仅供 debug 仪器测试。模拟器 5554 两种风格均实测取消返回原页，校园卡出现验证码。教务认证 host TLS EOF，未提交真实凭据。card2 单测 107、设备 39、lint 0/92，设备 TestRunner 报 39/0，Gradle 监听器报一次数组越界，后续重跑。
+
+### 校园卡二维码原生读取（2026-12-16）
+
+- 根因：真实 `/user/showQRcode` 是 JS 渲染壳，静态 HTML 无二维码；原 `CampusCardHttpClient` 在静态解析失败时显示“没有找到校园码图片”，只能降级可见 WebView。
+- 实现：新增 `CampusCardQrCode`（周期 key/本地 ZXing 二维码）、`CampusCardCodeCache`（同一两小时周期的 code 队列）、`CampusCardApiJson`（接口 envelope/codeVos/余额/fullCode 解析）；`CampusCardHttpClient` 增加原生流程：`replenishQRcodeWithCycle` → `getAccountBalance` → `createFullCode` → 本地二维码 PNG。`CampusCardController` 在刷新间复用码缓存；`LoginSessionCapture` 增加校园卡 `/user/`、`/user/user/account/`、`/user/createFullCode` Cookie 作用域。
+- 测试：新增周期算法/二维码矩阵解码/码队列/接口 JSON/完整假服务流程单测（固定 `code-one/code-two`、周期 key、`balance=1234`、`limit=20000`、`cCode`、`protocolHeader` 断言）。全量单测 **115/0**、connected **39/0**，`lintDebug`、`assembleDebug` 通过。
+- 真实账号：在模拟器以真实校园卡账号登录成功，原生 `CampusCardPage` 达到 Ready；UI 中存在 `content-desc=校园码` 的二维码图像和余额卡片，不再出现“没有找到校园码图片”。验证输出不保存账号、密码、余额或二维码内容。

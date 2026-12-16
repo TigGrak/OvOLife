@@ -18,6 +18,9 @@ object LoginSessionCapture {
                 "/" to SessionKind.CAMPUS_CARD.baseUrl + "/",
                 "/sso/" to SessionKind.CAMPUS_CARD.baseUrl + "/sso/",
                 "/boss/" to SessionKind.CAMPUS_CARD.baseUrl + "/boss/",
+                "/user/" to SessionKind.CAMPUS_CARD.baseUrl + "/user/",
+                "/user/user/account/" to SessionKind.CAMPUS_CARD.baseUrl + "/user/user/account/",
+                "/user/createFullCode" to SessionKind.CAMPUS_CARD.baseUrl + "/user/createFullCode",
                 "/user/showQRcode" to SessionKind.CAMPUS_CARD.cookieUrl,
             ).mapNotNull { (scope, url) ->
                 manager.getCookie(url).orEmpty()

@@ -82,3 +82,7 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 ### 2026-12-16 重审 R3 登录卡片
 
 两页直接弹出与 7fe56fb 同类的 AppDialog，独立 Activity 仅供 debug 仪器测试。模拟器 5554 两种风格均实测取消返回原页，校园卡出现验证码。教务认证 host TLS EOF，未提交真实凭据。card2 单测 107、设备 39、lint 0/92，设备 TestRunner 报 39/0，Gradle 监听器报一次数组越界，后续重跑。
+
+### 2026-12-16 校园码原生读取
+
+真实校园卡页面是 JS 渲染的 HTML 壳，静态 HTML 没有二维码（`RealCampusFixtureTest` 明确断言 `qrSource == null`）；旧隐藏 WebView 抓取已由审计移除，因此原生页面原先固定显示“没有找到校园码图片”并转网页兜底。本次按页面 JS 等价流程实现：`replenishQRcodeWithCycle` 获取当前周期的码队列、`getAccountBalance` 获取真实余额、`createFullCode` 生成完整码串，再用 ZXing 在本地生成二维码 PNG；周期 key/码队列缓存/接口解析均有单测。Cookie 抓取补充 `/user/`、`/user/user/account/`、`/user/createFullCode` 作用域。真实账号登录后校园卡页达到 Ready，二维码控件与余额卡片均显示，不再报错；未记录凭据或二维码内容。全量 115 单测/39 仪器测试通过，lint/assembleDebug 通过。新增依赖 `com.google.zxing:core:3.5.4`。

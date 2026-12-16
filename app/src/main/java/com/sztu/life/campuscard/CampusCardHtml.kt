@@ -10,10 +10,18 @@ object CampusCardHtml {
 
     data class Parsed(val balance: String, val qrSource: String?)
 
+    data class QrShellConfig(
+        val cCode: String,
+        val protocolHeader: String,
+        val limit: String,
+    )
+
     private val balanceRegex = Regex(
         "(?:余额|账户余额|卡余额)[^0-9]{0,12}([0-9]+(?:,[0-9]{3})*(?:\\.[0-9]{1,2})?)",
     )
     private val currencyRegex = Regex("[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)")
+    private val cCodeRegex = Regex("""["']?cCode["']?\s*:\s*['"]([^'"]+)['"]""")
+    private val limitRegex = Regex("""var\s+limit\s*=\s*['"]([^'"]+)['"]""")
 
     fun isLoginPage(finalUrl: String?, html: String): Boolean {
         val url = finalUrl.orEmpty().lowercase(Locale.ROOT)
@@ -53,6 +61,18 @@ object CampusCardHtml {
     fun resolve(src: String, baseUrl: String): String {
         if (src.startsWith("data:")) return src
         return runCatching { URI(baseUrl).resolve(src).toString() }.getOrDefault(src)
+    }
+
+    /** Reads the server-provided constants used by the page's client-side QR request. */
+    fun parseQrShellConfig(html: String): QrShellConfig? {
+        val document = Jsoup.parse(html)
+        val protocolHeader = document.getElementById("qrcodeProtocolHeader")?.attr("value")?.trim().orEmpty()
+        val cCode = cCodeRegex.find(html)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        if (cCode.isBlank() || protocolHeader.isBlank()) return null
+        val limit = limitRegex.find(html)?.groupValues?.getOrNull(1)?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: "200.00"
+        return QrShellConfig(cCode = cCode, protocolHeader = protocolHeader, limit = limit)
     }
 
     fun isAllowedImageUrl(url: String): Boolean =

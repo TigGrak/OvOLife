@@ -16,6 +16,7 @@ materialKolor = "5.0.1"
 datetime = "0.6.2"
 work = "2.12.0"
 jsoup = "1.18.3"
+zxing = "3.5.4"
 
 miuix = "0.9.4"
 okhttp = "5.5.0"
@@ -82,3 +83,4 @@ androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref
 
 
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }

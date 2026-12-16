@@ -40,4 +40,24 @@ class CampusCardHtmlTest {
         assertTrue(CampusCardHtml.isLoginPage("https://sjdxykt.sztu.edu.cn/login", ""))
         assertFalse(CampusCardHtml.isLoginPage("https://sjdxykt.sztu.edu.cn/user/showQRcode", qrHtml))
     }
+
+    @Test
+    fun parsesTheClientRenderedQrShellConfiguration() {
+        val html = """
+            <html><body>
+              <input type="hidden" id="qrcodeProtocolHeader" value="RFT://">
+              <script>
+                var limit = '200.00';
+                function createFullCode() {
+                  $.ajax({data: { "cCode": 'unit-test-c-code' }});
+                }
+              </script>
+            </body></html>
+        """.trimIndent()
+        val config = CampusCardHtml.parseQrShellConfig(html)
+        assertNotNull(config)
+        assertEquals("unit-test-c-code", config?.cCode)
+        assertEquals("RFT://", config?.protocolHeader)
+        assertEquals("200.00", config?.limit)
+    }
 }
