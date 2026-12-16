@@ -228,3 +228,11 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 - 性能：手机实际安装的是可调试 debug 包（TEST_ONLY/DEBUGGABLE）。同一页面左右滑+底栏点击序列，debug 抖动帧 33.14%（50 分位 26ms），release 测试包 2.38%~2.49%（50 分位 12~14ms）。详见 docs/adb-evidence/performance-debug-vs-release.txt。
 - 全量：单测 115/0，connected 40/0，lintDebug、assembleDebug、assembleRelease 通过。
 
+
+### 登录卡片提交态与刷新状态（2026-12-16）
+
+- 登录中（submitted/submitting）点空白：equestDismiss() 只把卡片 isible=false，保留隐藏 WebView 让登录继续；父级通过 onBusyChange 显示刷新 spinner 并阻止重复刷新。成功后自动刷新，失败/超时/无会话则 Toast 并回调结束。
+- 显式取消/返回仍走 cancelLogin()，320ms 退出动画后清理目标 WebView Cookie；教务 Cookie 清理新增 uth.sztu.edu.cn，避免已登录 SSO 状态让下一次卡片卡在加载页。
+- 登录卡片加载指示器颜色改为 colors.onSurfaceVariant，Miuix/MD3、深浅色、Monet 均随主题。
+- 测试：WebCookieCleanerInstrumentedTest 增加 auth Cookie 清理断言；全量单测 115/0、connected 40/0，lintDebug、ssembleDebug、ssembleRelease 通过。模拟器登录页当时网络加载失败，提交态 UI 证据待真机确认。
+

@@ -103,9 +103,35 @@ fun CampusCardPager(
     contentBottomPadding: Dp,
     contentTopPadding: Dp = 0.dp,
 ) {
+    var showLogin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var loginBusy by remember { mutableStateOf(false) }
+    if (showLogin) {
+        LoginCard(
+            kind = com.sztu.life.session.SessionKind.CAMPUS_CARD,
+            onBusyChange = { loginBusy = it },
+        ) { success ->
+            showLogin = false
+            loginBusy = false
+            if (success) controller.refresh()
+        }
+    }
     when (LocalUiMode.current) {
-        UiMode.Material -> CampusCardMaterial(controller, loginTrigger, active, contentBottomPadding)
-        UiMode.Miuix -> CampusCardMiuix(controller, loginTrigger, active, contentBottomPadding)
+        UiMode.Material -> CampusCardMaterial(
+            controller = controller,
+            loginTrigger = loginTrigger,
+            active = active,
+            contentBottomPadding = contentBottomPadding,
+            loginBusy = loginBusy,
+            onOpenLogin = { showLogin = true },
+        )
+        UiMode.Miuix -> CampusCardMiuix(
+            controller = controller,
+            loginTrigger = loginTrigger,
+            active = active,
+            contentBottomPadding = contentBottomPadding,
+            loginBusy = loginBusy,
+            onOpenLogin = { showLogin = true },
+        )
     }
 }
 
@@ -115,6 +141,8 @@ private fun CampusCardMiuix(
     loginTrigger: Int,
     active: Boolean,
     contentBottomPadding: Dp,
+    loginBusy: Boolean,
+    onOpenLogin: () -> Unit,
     contentTopPadding: Dp = 0.dp,
 ) {
     val state by controller.state.collectAsState()
@@ -137,7 +165,7 @@ private fun CampusCardMiuix(
                     color = barColor,
                     scrollBehavior = scrollBehavior,
                     actions = {
-                        CampusTopActions(state, controller)
+                        CampusTopActions(state, controller, loginBusy)
                     },
                 )
             }
@@ -152,6 +180,7 @@ private fun CampusCardMiuix(
                 controller = controller,
                 active = active,
                 loginTrigger = loginTrigger,
+                onOpenLogin = onOpenLogin,
                 modifier = Modifier,
                 contentBottomPadding = contentBottomPadding + 16.dp,
                 contentTopPadding = innerPadding.calculateTopPadding(),
@@ -166,6 +195,8 @@ private fun CampusCardMaterial(
     loginTrigger: Int,
     active: Boolean,
     contentBottomPadding: Dp,
+    loginBusy: Boolean,
+    onOpenLogin: () -> Unit,
     contentTopPadding: Dp = 0.dp,
 ) {
     val state by controller.state.collectAsState()
@@ -190,7 +221,7 @@ private fun CampusCardMaterial(
                 ),
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    CampusTopActions(state, controller)
+                    CampusTopActions(state, controller, loginBusy)
                 },
             )
         },
@@ -201,6 +232,7 @@ private fun CampusCardMaterial(
                 controller = controller,
                 active = active,
                 loginTrigger = loginTrigger,
+                onOpenLogin = onOpenLogin,
                 modifier = Modifier,
                 contentBottomPadding = contentBottomPadding + 16.dp,
                 contentTopPadding = innerPadding.calculateTopPadding(),
@@ -215,6 +247,7 @@ private fun CampusCardBody(
     controller: CampusCardController,
     loginTrigger: Int,
     active: Boolean,
+    onOpenLogin: () -> Unit,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
@@ -223,18 +256,11 @@ private fun CampusCardBody(
     val context = LocalContext.current
     var showLogoutConfirm by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    var showLogin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    if (showLogin) {
-        LoginCard(com.sztu.life.session.SessionKind.CAMPUS_CARD) { success ->
-            showLogin = false
-            if (success) controller.refresh()
-        }
-    }
     val webLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { }
     fun openLogin() {
-        showLogin = true
+        onOpenLogin()
     }
     fun openWeb() {
         webLauncher.launch(WebLoginActivity.campusViewIntent(context))
@@ -615,6 +641,7 @@ private fun ReadyCardMiuix(
 private fun CampusTopActions(
     state: CampusCardState,
     controller: CampusCardController,
+    loginBusy: Boolean,
 ) {
     val colors = rememberPageColors()
     val ready = state as? CampusCardState.Ready
@@ -633,7 +660,7 @@ private fun CampusTopActions(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.animation.AnimatedContent(
-                targetState = ready?.data?.refreshing == true,
+                targetState = ready?.data?.refreshing == true || loginBusy,
                 modifier = Modifier.size(48.dp),
                 contentAlignment = Alignment.Center,
                 transitionSpec = {
@@ -727,8 +754,6 @@ private fun rememberCampusQrImage(
     val qr by rememberQrImage(base64)
     return qr
 }
-
-
 
 
 

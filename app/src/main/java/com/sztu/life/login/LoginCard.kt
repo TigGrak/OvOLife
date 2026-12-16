@@ -66,16 +66,21 @@ import org.json.JSONTokener
 private const val LOGIN_CARD_EXIT_MILLIS = 320L
 
 @Composable
-fun LoginCard(kind: SessionKind, onResult: (Boolean) -> Unit) {
+fun LoginCard(
+    kind: SessionKind,
+    onBusyChange: (Boolean) -> Unit = {},
+    onResult: (Boolean) -> Unit,
+) {
     val activity = requireNotNull(LocalActivity.current)
     val result by rememberUpdatedState(onResult)
+    val busy by rememberUpdatedState(onBusyChange)
     var manual by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         result(it.resultCode == Activity.RESULT_OK)
     }
     if (manual) return
     val session = remember(activity, kind) {
-        LoginSession(activity, kind, { result(it) }) { intent ->
+        LoginSession(activity, kind, { result(it) }, { busy(it) }) { intent ->
             manual = true
             launcher.launch(intent)
         }
@@ -96,6 +101,7 @@ private class LoginSession(
     private val activity: Activity,
     private val kind: SessionKind,
     private val onResult: (Boolean) -> Unit,
+    private val onBusyChange: (Boolean) -> Unit,
     private val launchManual: (Intent) -> Unit,
 ) {
     private fun getString(id: Int) = activity.getString(id)
@@ -108,8 +114,10 @@ private class LoginSession(
     private var submitted = false
     private var webShown by mutableStateOf(false)
     private var visible by mutableStateOf(true)
+    private var minimized = false
     private var closing = false
     private var closeRunnable: Runnable? = null
+    private var busyReported = false
     private var manualPending = false
     private var pageToken = 0
     private var destroyed = false
@@ -336,6 +344,7 @@ private class LoginSession(
         submitted = true
         stopPageWork()
         ui = ui.copy(submitting = true, error = null)
+        reportBusy(true)
         view.evaluateJavascript(
             SztuLoginPages.injectScript(kind, username.trim(), password, captcha),
         ) { raw ->
@@ -345,16 +354,32 @@ private class LoginSession(
                 postSubmitRunnable = Runnable {
                     if (!destroyed && submitted) {
                         ui = ui.copy(submitting = false)
-                        showWebView()
+                        reportBusy(false)
+                        if (minimized) {
+                            Toast.makeText(
+                                activity,
+                                R.string.login_form_page_unavailable,
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            complete(false)
+                        } else {
+                            showWebView()
+                        }
                     }
                 }
                 handler.postDelayed(postSubmitRunnable!!, 12_000)
             } else {
                 submitted = false
-                ui = ui.copy(
-                    submitting = false,
-                    error = getString(R.string.login_form_inject_failed),
-                )
+                reportBusy(false)
+                if (minimized) {
+                    Toast.makeText(activity, R.string.login_form_inject_failed, Toast.LENGTH_LONG).show()
+                    complete(false)
+                } else {
+                    ui = ui.copy(
+                        submitting = false,
+                        error = getString(R.string.login_form_inject_failed),
+                    )
+                }
             }
         }
     }
@@ -364,11 +389,17 @@ private class LoginSession(
         if (destroyed || closing || isFinishing || manualPending) return
         if (!LoginSessionCapture.captureAndSave(activity, kind)) {
             submitted = false
-            ui = ui.copy(
-                submitting = false,
-                error = getString(R.string.web_login_no_session),
-            )
-            showWebView()
+            reportBusy(false)
+            if (minimized) {
+                Toast.makeText(activity, R.string.web_login_no_session, Toast.LENGTH_LONG).show()
+                complete(false)
+            } else {
+                ui = ui.copy(
+                    submitting = false,
+                    error = getString(R.string.web_login_no_session),
+                )
+                showWebView()
+            }
             return
         }
         clearCredentials()
@@ -379,6 +410,7 @@ private class LoginSession(
         if (destroyed || closing) return
         closing = true
         visible = false
+        minimized = false
         stopPageWork()
         destroyWebView()
         val runnable = Runnable {
@@ -387,6 +419,16 @@ private class LoginSession(
         }
         closeRunnable = runnable
         handler.postDelayed(runnable, LOGIN_CARD_EXIT_MILLIS)
+    }
+
+    private fun requestDismiss() {
+        if (destroyed || closing) return
+        if (submitted || ui.submitting) {
+            minimized = true
+            visible = false
+        } else {
+            cancelLogin()
+        }
     }
 
     private fun retryPage() {
@@ -467,6 +509,12 @@ private class LoginSession(
         postSubmitRunnable = null
     }
 
+    private fun reportBusy(busy: Boolean) {
+        if (busyReported == busy) return
+        busyReported = busy
+        onBusyChange(busy)
+    }
+
     private fun clearCredentials() {
         username = ""
         password = ""
@@ -491,6 +539,8 @@ private class LoginSession(
         if (destroyed) return
         closeRunnable?.let { handler.removeCallbacks(it) }
         closeRunnable = null
+        reportBusy(false)
+        if (!success) WebCookieCleaner.clear(kind)
         dispose()
         onResult(success)
     }
@@ -500,6 +550,7 @@ private class LoginSession(
         destroyed = true
         closeRunnable?.let { handler.removeCallbacks(it) }
         closeRunnable = null
+        reportBusy(false)
         clearCredentials()
         stopPageWork()
         destroyWebView()
@@ -547,7 +598,7 @@ private class LoginSession(
                 if (kind == SessionKind.CAMPUS_CARD) R.string.login_form_title_campus
                 else R.string.login_form_title_timetable,
             ),
-            onDismissRequest = ::cancelLogin,
+            onDismissRequest = ::requestDismiss,
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -568,7 +619,11 @@ private class LoginSession(
                 }
                 if (state.loading) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = colors.onSurfaceVariant,
+                            strokeWidth = 2.dp,
+                        )
                         Text(stringResource(R.string.login_form_loading), Modifier.padding(start = 8.dp),
                             color = colors.onBackground)
                     }

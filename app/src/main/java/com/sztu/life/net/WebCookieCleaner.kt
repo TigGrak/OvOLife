@@ -8,6 +8,8 @@ import java.net.URI
 /**
  * Clears cookies for one school service only. Never calls removeAllCookies/deleteAllData, so
  * logging out of the campus card cannot affect the timetable session (and vice versa).
+ * Timetable login also clears auth.sztu.edu.cn so a cancelled attempt cannot auto-redirect the
+ * next login card straight into an already authenticated portal.
  */
 object WebCookieCleaner {
 
@@ -19,6 +21,10 @@ object WebCookieCleaner {
                     kind.baseUrl + "/",
                     kind.baseUrl + "/jsxsd/",
                     kind.cookieUrl,
+                    "https://auth.sztu.edu.cn/",
+                    "https://auth.sztu.edu.cn/idp/",
+                    "https://auth.sztu.edu.cn/idp/authcenter/",
+                    "https://auth.sztu.edu.cn/idp/authcenter/ActionAuthChain",
                 )
                 SessionKind.CAMPUS_CARD -> listOf(
                     kind.baseUrl + "/",
@@ -31,26 +37,30 @@ object WebCookieCleaner {
                 CookieCodec.parseHeader(manager.getCookie(url)).keys
             }.toSet()
             if (names.isEmpty()) return
-            val paths = linkedSetOf("/")
-            urls.forEach { url ->
-                val path = runCatching { URI(url).path.orEmpty() }.getOrDefault("").ifBlank { "/" }
+            val scopes = urls.map { url ->
+                val uri = URI(url)
+                val origin = "${uri.scheme}://${uri.host}"
+                val path = uri.path.orEmpty().ifBlank { "/" }
+                val paths = linkedSetOf("/")
                 var current = path.trimEnd('/')
-                if (current.isEmpty()) return@forEach
-                paths.add(current)
-                paths.add("$current/")
-                while (true) {
-                    val slash = current.lastIndexOf('/')
-                    if (slash < 0) break
-                    current = current.substring(0, slash)
-                    if (current.isEmpty()) break
+                if (current.isNotEmpty()) {
                     paths.add(current)
                     paths.add("$current/")
+                    while (true) {
+                        val slash = current.lastIndexOf('/')
+                        if (slash < 0) break
+                        current = current.substring(0, slash)
+                        if (current.isEmpty()) break
+                        paths.add(current)
+                        paths.add("$current/")
+                    }
                 }
-            }
-            urls.forEach { url ->
+                origin to paths
+            }.distinct()
+            scopes.forEach { (origin, paths) ->
                 names.forEach { name ->
                     paths.forEach { cookiePath ->
-                        val target = kind.baseUrl + (if (cookiePath == "/") "/" else cookiePath.trimEnd('/') + "/")
+                        val target = origin + (if (cookiePath == "/") "/" else cookiePath.trimEnd('/') + "/")
                         manager.setCookie(target, "$name=; Max-Age=0; path=$cookiePath")
                     }
                 }

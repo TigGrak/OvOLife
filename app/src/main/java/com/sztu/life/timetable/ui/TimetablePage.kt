@@ -78,12 +78,20 @@ private fun TimetableHost(
     var refreshTick by remember { mutableIntStateOf(0) }
     var fallbackMessage by remember { mutableStateOf("") }
     var fallbackDialogVisible by remember { mutableStateOf(false) }
+    var loginBusy by remember { mutableStateOf(false) }
 
     var showLogin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (showLogin) {
-        LoginCard(com.sztu.life.session.SessionKind.TIMETABLE) { success ->
+        LoginCard(
+            kind = com.sztu.life.session.SessionKind.TIMETABLE,
+            onBusyChange = { loginBusy = it },
+        ) { success ->
             showLogin = false
-            if (success) refreshTick++
+            loginBusy = false
+            if (success) {
+                refreshing = true
+                refreshTick++
+            }
         }
     }
     val manualLauncher = rememberLauncherForActivityResult(
@@ -97,6 +105,7 @@ private fun TimetableHost(
         manualLauncher.launch(Intent(context, WebImportActivity::class.java))
     }
     fun startRefresh() {
+        if (showLogin || loginBusy) return
         if (!services.sessions.has(SessionKind.TIMETABLE)) {
             startLogin()
         } else if (!refreshing) {
@@ -157,7 +166,7 @@ private fun TimetableHost(
                 colors = colors,
                 onImport = { startLogin() },
                 onRefresh = { startRefresh() },
-                refreshing = refreshing,
+                refreshing = refreshing || loginBusy,
                 contentBottomPadding = contentBottomPadding,
             )
         }
