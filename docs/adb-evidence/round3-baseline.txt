@@ -1,9 +1,0 @@
-=== Round 3 baseline 2026-12-15T12:59:47.0445728+08:00 serial=emulator-5554
-List of devices attached
-emulator-5554          device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64 device:emu64xa transport_id:7
-
-API=37 ABI=x86_64
-Filesystem      Size Used Avail Use% Mounted on
-/dev/block/dm-6  10G 1.7G  7.8G  19% /data/user/0
-git=f21518b72cc4eecae41b2ccc3939f350b3ca14f0
-Baseline: unit=98/0 connected=26/0

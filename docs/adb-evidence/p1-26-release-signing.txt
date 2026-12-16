@@ -1,9 +1,0 @@
-=== final release 2026-12-14T22:50:35.1616530+08:00 D:\project\sztu-life\OvOLife\app\build\outputs\apk\release\OvOLife_v0.11.5_203-release-unsigned.apk
-WARNING: A restricted method in java.lang.System has been called
-WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/C:/Users/TigGrak/AppData/Local/Android/Sdk/build-tools/37.0.0/lib/apksigner.jar)
-WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
-WARNING: Restricted methods will be blocked in a future release unless native access is enabled
-
-DOES NOT VERIFY
-ERROR: Missing META-INF/MANIFEST.MF
-package: name='com.ovolife' versionCode='203' versionName='0.11.5' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'

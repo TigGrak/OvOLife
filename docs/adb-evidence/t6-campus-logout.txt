@@ -1,9 +1,0 @@
-=== 2026-12-14 serial=emulator-5554 api=37
---- campus UI after logout
-还没有登录校园卡
-登录后可查看余额与校园码。
-登录校园卡
-campus_session_key_present=false
-timetable_session_key_present=true (encrypted, value not logged)
---- remaining school WebView cookie metadata
-sztu_cookie_count=0

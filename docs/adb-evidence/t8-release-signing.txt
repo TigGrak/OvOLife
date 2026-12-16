@@ -1,6 +1,0 @@
-=== final release check (2026-12-14)
-assembleRelease: BUILD SUCCESSFUL (offline) — t8-release.log
-APK: app/build/outputs/apk/release/OvOLife_v0.11.5_203-release-unsigned.apk
-apksigner verify --print-certs: DOES NOT VERIFY / Missing META-INF/MANIFEST.MF
-aapt2 dump badging: package com.ovolife versionCode 203 versionName 0.11.5
-D3 remains deferred: production keystore + CI secret must be supplied before release; no debug signing fallback.

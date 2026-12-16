@@ -1,4 +1,0 @@
-=== 2026-12-14T22:50:49.0888386+08:00 serial=emulator-5554 api=37
-
-    topResumedActivity=ActivityRecord{179896823 u0 com.ovolife/com.sztu.life.login.WebLoginActivity t837}
-

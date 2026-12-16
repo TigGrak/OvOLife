@@ -1,6 +1,0 @@
-=== 2026-12-14T23:56:18.4396080+08:00 serial=emulator-5554 api=37
-after logout, campus login entry opened the visible login page:
-{"value":{"path":"/sso//login","hasLoginForm":true,"hasCaptcha":true,"hasSno":true},"exception":false}
-topResumedActivity=ActivityRecord{58065614 u0 com.ovolife/com.sztu.life.login.WebLoginActivity t1009}
-
-After re-login with the real account: campus_session=true, timetable_session=true; UI shows the campus FailedCard (HTTP QR is client-rendered) with visible fallback; values not logged.

@@ -17,10 +17,6 @@
 
 OvOLife 提供课表、校园卡、课程提醒与桌面小组件，支持 Miuix 与 Material 3 Expressive 两套界面风格。
 
-> **当前发布状态**：唯一主线为 `OvOLife/`（applicationId `com.ovolife`）；根工程 `shared/`、`androidApp/` 为 0.9.x 历史线，`ksu-app/` 已归档并改为 `com.ovolife.archive`（D1/D2）。主页仅保留课表/校园卡/设置三页，原 Home/Permission 页面已删除（D7）。正式签名与 CI Secret 延期到发布前（D3），当前 release 产物为 unsigned。
->
-> 本版本使用可见 WebView 登录 + OkHttp 会话数据层，旧版隐藏 WebView 后台登录已移除；仅保存会话 Cookie，不默认保存密码（D6）。
-
 ## 功能
 
 - 课表：15 节次、周次切换、今日高亮与实时时间线、教务系统导入
@@ -48,14 +44,7 @@ gradlew.bat :app:assembleDebug
 sdk.dir=/path/to/Android/Sdk
 ```
 
-发布包输出：`app/build/outputs/apk/release/OvOLife_v<version>_<code>-release.apk`。正式发布必须在本地 `signing.properties` 或 CI 环境变量提供 keystore（详见 `docs/signing.md`），否则 release 产物为 unsigned，不会回退到 debug 签名。按 D3，正式 keystore 与 CI Secret 延期到发布前配置。
-
-## 权限与分发
-
-- 分发方式为 GitHub Releases，不上架 Google Play（D4）。
-- 声明权限：`INTERNET`、`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`、`REQUEST_INSTALL_PACKAGES`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`。
-- 不申请 `MANAGE_EXTERNAL_STORAGE`、`RECORD_AUDIO`；合并后的 `ACCESS_NETWORK_STATE`/`WAKE_LOCK` 来自 WorkManager 传递依赖，用于后台提醒/同步调度。
-- 电池优化白名单仅在设置页由用户主动点击后通过系统 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 申请，并显示当前状态。
+发布包输出：`app/build/outputs/apk/release/OvOLife_v<version>_<code>-release.apk`。
 
 ## 目录结构
 
@@ -69,7 +58,11 @@ gradle/                            Wrapper 与版本目录
 
 ## 隐私
 
-应用不上传任何个人数据。登录由可见 WebView 完成，登录后的会话 Cookie 使用 Android Keystore + AES-GCM 加密后保存在本机，教务与校园卡按服务隔离；新版本不再保存账号密码。课表与校园卡数据仅在本机处理。仓库不包含账号、密钥或签名文件。诊断日志只包含本进程 logcat 并做 Cookie/token/URL 查询串脱敏。详见 `docs/PRIVACY.md` 与 `docs/signing.md`。
+应用不上传任何个人数据。登录由可见 WebView 完成，登录后的会话 Cookie 使用 Android Keystore + AES-GCM 加密后保存在本机，教务与校园卡按服务隔离；新版本不再保存账号密码。课表与校园卡数据仅在本机处理。诊断日志只包含本进程 logcat 并做 Cookie/token/URL 查询串脱敏。详见 [docs/PRIVACY.md](docs/PRIVACY.md)。
+
+## 免责声明
+
+本软件为第三方非官方工具，与深圳技术大学及学校任何部门无隶属、授权或合作关系。本软件按“现状”提供，不附带任何明示或默示担保。使用本软件产生的任何直接或间接后果，包括但不限于数据丢失、账号或登录异常、课表/考试/校园卡信息错误或延迟、课程提醒未按时送达及其他现实损失，由使用者自行承担；开发者不承担任何责任。请在使用前自行核实信息并遵守学校相关规定。
 
 ## 许可证
 

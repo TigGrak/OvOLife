@@ -1,8 +1,0 @@
-=== 2026-12-14T22:33:34.9404216+08:00 serial=emulator-5554 api=37
---- after first campus row tap ---
-    topResumedActivity=ActivityRecord{262204384 u0 com.ovolife/com.sztu.life.login.WebLoginActivity t618}
-  ResumedActivity: ActivityRecord{262204384 u0 com.ovolife/com.sztu.life.login.WebLoginActivity t618}
---- back presses=1 ---
-    topResumedActivity=ActivityRecord{203875878 u0 com.ovolife/.app.ui.MainActivity t618}
---- after second campus row tap ---
-    topResumedActivity=ActivityRecord{235851313 u0 com.ovolife/com.sztu.life.login.WebLoginActivity t618}

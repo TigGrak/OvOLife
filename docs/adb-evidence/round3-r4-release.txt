@@ -1,5 +1,0 @@
-=== Round 3 R4 final release build
-assembleRelease: BUILD SUCCESSFUL (offline)
-APK: app/build/outputs/apk/release/OvOLife_v0.11.5_203-release-unsigned.apk
-apksigner verify --print-certs: DOES NOT VERIFY / Missing META-INF/MANIFEST.MF
-D3 remains deferred (unsigned release); no signing config was changed.

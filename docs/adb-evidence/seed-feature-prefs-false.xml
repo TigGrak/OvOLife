@@ -1,9 +1,0 @@
-<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map>
-    <boolean name="show_weekends" value="true" />
-    <int name="auto_refresh_days" value="0" />
-    <string name="semester_start"></string>
-    <boolean name="notifications_enabled" value="false" />
-    <int name="reminder_minutes" value="15" />
-    <int name="widget_auto_revert_seconds" value="3" />
-</map>

@@ -1,9 +1,0 @@
-Time capsule visibility check (sanitized)
-Emulator-5554, debug build, seeded timetable firstMonday=2026-12-14.
-
-- Current week (Week 1) UI hierarchy contained the current-time capsule text.
-- After swiping to Week 2, the header showed "Week 2" and the current-time capsule
-  text was absent while hour axis labels remained.
-
-Fix: WeekGrid only draws the current-time capsule when today is in that page's dates;
-the current-time line remains limited to the today column.

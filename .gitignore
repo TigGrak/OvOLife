@@ -25,3 +25,10 @@ Thumbs.db
 # Local toolchains and caches
 .tools/
 .gradle-home*/
+
+# Local-only working docs/evidence (only the public privacy notice is tracked)
+docs/*
+!docs/PRIVACY.md
+
+# Local agent artifacts
+.run/

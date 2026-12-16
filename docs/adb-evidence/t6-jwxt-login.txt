@@ -1,9 +1,0 @@
-=== 2026-12-14 emulator-5554 API 37 (env vars present and non-empty; values not recorded)
-Method: visible WebLoginActivity only; credentials/captcha/cookies/student identifiers are not written to this file.
-Real JWXT login: SUCCESS (visible auth page -> JWXT session).
-Observed HTTP redirect: https://jwxt.sztu.edu.cn/ -> 302 to http://jwxt.sztu.edu.cn/Logon.do; fixed by same-host HTTPS upgrade (SztuUrls.upgradeToHttps + WebView interception).
-Observed cookies: the portal returns two same-named JSESSIONID cookies; duplicate pairs are now preserved (CookieCodec.parsePairs) instead of being collapsed by name.
-Real import: term=2026-2027-1, firstMonday=2026-08-31, courses=31 (31 total incl. 8 exams), exams=8.
-Refresh after import: revision 1 -> 2, courses=31, exams=8 preserved; UI timetable displays week 16 and real courses.
-Fixtures: sanitized copies are in app/src/test/resources/fixtures/jwxt_timetable_real_sanitized.html and jwxt_exams_real_sanitized.html; regression tests RealJwxtFixtureTest.
-Sanitization: student account identifiers removed, course/teacher names replaced with 课程NN/教师NN, hidden class/notice metadata removed, scripts/forms removed. No captcha, password, cookie or student name retained.
