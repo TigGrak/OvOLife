@@ -56,7 +56,11 @@ object SztuUrls {
     fun isJwxtReadyUrl(url: String): Boolean {
         val path = servicePath(url, JWXT_BASE) ?: return false
         return path == "/jsxsd/xskb/xskb_list.do" ||
+            // The portal still uses the .htmlx home page after SSO login; the old import flow
+            // matched this path before the native HTTP refactor narrowed the ready-page list.
             path == "/jsxsd/framework/xsMain.jsp" || path == "/jsxsd/framework/xsMain_new.jsp"
+            || path == "/jsxsd/framework/xsMain.htmlx" ||
+            path == "/jsxsd/framework/xsMain_new.htmlx"
     }
 
     fun isCampusReadyUrl(url: String): Boolean =

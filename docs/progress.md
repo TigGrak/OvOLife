@@ -105,3 +105,7 @@ debug 25,169,192 → 18,560,580 B，release unsigned 2,577,395 → 2,579,339 B�
 
 真机排查到 WebView 里存在 .auth.sztu.edu.cn domain-scoped SSO Cookie，之前的清理只过期 host-only Cookie，无法删除它们，导致登录卡片重开时仍自动进入已认证系统。WebCookieCleaner 现在对每个目标主机同时过期 host-only 与 Domain=.<host> Cookie，并保留原有站点隔离；真机清域后登录卡片恢复正常显示登录表单。提交测试凭据后点空白处，卡片最小化，顶栏显示主题 spinner 且不能再次点击；Material 顶栏 spinner 颜色也对齐为 onSurfaceVariant。
 
+
+### 2026-12-16 课表登录后未刷新
+
+定位到登录后跳转页仍是 `xsMain.htmlx`：c70da14 前的 AutoImportRunner/HeadlessTimetableFetcher 都按 `xsMain.htmlx` 判定登录成功；后续审计把 `SztuUrls.isJwxtReadyUrl` 收窄为精确 `.jsp` 路径，遗漏 `.htmlx`，导致 LoginCard/WebLoginActivity 不触发 finishWithSession，自然也不会调用课表刷新。已将 `xsMain.htmlx` 和 `xsMain_new.htmlx` 加入 ready 路径并补单测。

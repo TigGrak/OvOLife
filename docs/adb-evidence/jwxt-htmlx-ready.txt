@@ -1,0 +1,20 @@
+JWXT post-login ready URL regression (sanitized)
+
+Pre-c70da14 behavior:
+- AutoImportRunner and HeadlessTimetableFetcher matched url.contains("xsMain.htmlx")
+  after login, then loaded https://jwxt.sztu.edu.cn/jsxsd/xskb/xskb_list.do.
+
+Regression:
+- c70da14 introduced SztuUrls.isJwxtReadyUrl with contains("xsMain"); a later audit
+  commit (29848a9) narrowed it to exact .jsp paths and xskb_list.do, dropping the
+  .htmlx home page used by the portal.
+- LoginCard/WebLoginActivity therefore did not finish or capture the new session at
+  xsMain.htmlx, so the post-login timetable refresh could not start.
+
+Fix:
+- SztuUrls.isJwxtReadyUrl accepts /jsxsd/framework/xsMain.htmlx and
+  /jsxsd/framework/xsMain_new.htmlx in addition to the existing paths.
+- SessionCookieJarTest asserts both .htmlx variants.
+
+No real account credentials were submitted for this check. Existing unit, lint,
+debug/release and connected-test gates are recorded in docs/verification.md.

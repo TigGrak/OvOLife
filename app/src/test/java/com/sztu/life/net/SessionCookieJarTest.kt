@@ -121,6 +121,8 @@ class SessionCookieJarTest {
     @Test
     fun readyRequiresSpecificServiceAndPath() {
         assertTrue(SztuUrls.isJwxtReadyUrl("https://jwxt.sztu.edu.cn/jsxsd/framework/xsMain.jsp?x=1"))
+        assertTrue(SztuUrls.isJwxtReadyUrl("https://jwxt.sztu.edu.cn/jsxsd/framework/xsMain.htmlx"))
+        assertTrue(SztuUrls.isJwxtReadyUrl("https://jwxt.sztu.edu.cn/jsxsd/framework/xsMain_new.htmlx"))
         assertTrue(SztuUrls.isCampusReadyUrl(SztuUrls.CAMPUS_QR))
         assertFalse(SztuUrls.isCampusReadyUrl(SztuUrls.CAMPUS_BASE + "/login?next=/user/showQRcode"))
         assertFalse(SztuUrls.isJwxtReadyUrl(SztuUrls.CAMPUS_BASE + "/jsxsd/framework/xsMain.jsp"))
