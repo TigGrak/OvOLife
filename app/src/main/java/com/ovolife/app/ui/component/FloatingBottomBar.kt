@@ -52,9 +52,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
 import com.ovolife.app.ui.component.liquid.InnerShadow
 import com.ovolife.app.ui.component.liquid.innerShadow
 import com.ovolife.app.ui.component.liquid.lens
@@ -340,7 +340,12 @@ fun FloatingBottomBar(
                             onDrawSurface = { drawRect(containerColor) },
                         )
                     } else {
-                        Modifier.background(containerColor, pillShape)
+                        Modifier.graphicsLayer {
+                            val scale = lerp(1f, 1f + 16.dp.toPx() / size.width.coerceAtLeast(1f),
+                                dampedDragAnimation.pressProgress)
+                            scaleX = scale
+                            scaleY = scale
+                        }.background(containerColor, pillShape)
                     }
                 )
                 .then(if (isBlurEnabled) interactiveHighlight.modifier else Modifier)
@@ -443,6 +448,10 @@ fun FloatingBottomBar(
                         .graphicsLayer {
                             val progressOffset = dampedDragAnimation.value * tabWidthPx
                             translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
+                        }
+                        .graphicsLayer {
+                            scaleX = dampedDragAnimation.scaleX
+                            scaleY = dampedDragAnimation.scaleY
                         }
                         .then(dampedDragAnimation.modifier)
                         .clip(pillShape)

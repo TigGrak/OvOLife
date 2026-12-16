@@ -2,7 +2,7 @@ package com.ovolife.app.ui.component.miuix.animation
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.MutatorMutex
+import kotlinx.coroutines.Job
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -52,12 +52,14 @@ class DampedDragAnimation(
     private val scaleYAnimation =
         Animatable(initialScale, 0.001f)
 
-    private val mutatorMutex = MutatorMutex()
+    private var releaseJob: Job? = null
+    private var movement: Job? = null
+    private var requestedValue = initialValue
 
     private val velocityTracker = VelocityTracker()
 
     val value: Float get() = valueAnimation.value
-    val targetValue: Float get() = valueAnimation.targetValue
+    val targetValue: Float get() = requestedValue
     val pressProgress: Float get() = pressProgressAnimation.value
     val scaleX: Float get() = scaleXAnimation.value
     val scaleY: Float get() = scaleYAnimation.value
@@ -90,7 +92,8 @@ class DampedDragAnimation(
         }
     }
 
-    fun press() {
+    private fun press() {
+        releaseJob?.cancel()
         velocityTracker.resetTracking()
         animationScope.launch {
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
@@ -99,8 +102,9 @@ class DampedDragAnimation(
         }
     }
 
-    fun release() {
-        animationScope.launch {
+    private fun release() {
+        releaseJob?.cancel()
+        releaseJob = animationScope.launch {
             awaitFrame()
             if (value != targetValue) {
                 val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f
@@ -115,24 +119,25 @@ class DampedDragAnimation(
     }
 
     fun updateValue(value: Float) {
-        val targetValue = value.coerceIn(valueRange)
-        animationScope.launch {
-            launch { valueAnimation.animateTo(targetValue, valueAnimationSpec) { updateVelocity() } }
+        // Accumulate pointer deltas synchronously, even when several arrive in one frame.
+        requestedValue = value.coerceIn(valueRange)
+        val target = requestedValue
+        movement?.cancel()
+        movement = animationScope.launch {
+            valueAnimation.animateTo(target, valueAnimationSpec) { updateVelocity() }
         }
     }
 
     fun animateToValue(value: Float) {
-        animationScope.launch {
-            mutatorMutex.mutate {
-                press()
-                val targetValue = value.coerceIn(valueRange)
-                launch { valueAnimation.animateTo(targetValue, valueAnimationSpec) }
-                if (velocity != 0f) {
-                    launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
-                }
-                release()
-            }
+        requestedValue = value.coerceIn(valueRange)
+        val target = requestedValue
+        movement?.cancel()
+        press()
+        movement = animationScope.launch {
+            launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
+            valueAnimation.animateTo(target, valueAnimationSpec)
         }
+        release()
     }
 
     private fun updateVelocity() {
