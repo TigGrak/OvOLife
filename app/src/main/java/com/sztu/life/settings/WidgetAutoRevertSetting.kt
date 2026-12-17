@@ -13,13 +13,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ovolife.app.R
 import com.ovolife.app.templateApp
+import com.ovolife.app.ui.util.LocalPageBackdrop
 import com.ovolife.app.ui.component.material.SegmentedColumn
 import com.ovolife.app.ui.component.material.SegmentedDropdownItem
 import com.sztu.life.widget.TodayTimetableWidgetProvider
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 
 private val REVERT_OPTIONS = listOf(0, 3, 5, 8, 10)
 
@@ -38,17 +37,10 @@ fun WidgetAutoRevertCardMiuix() {
             .padding(top = 12.dp)
             .fillMaxWidth(),
     ) {
-        OverlayDropdownPreference(
+        GlassDropdownPreference(
+            backdrop = LocalPageBackdrop.current,
             title = stringResource(R.string.widget_auto_revert_title),
             summary = stringResource(R.string.widget_auto_revert_summary),
-            startAction = {
-                Icon(
-                    Icons.Rounded.Autorenew,
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-            },
             items = revertLabels,
             selectedIndex = indexOfSeconds(features.widgetAutoRevertSeconds),
             onSelectedIndexChange = { index ->

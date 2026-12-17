@@ -1,10 +1,6 @@
 package com.sztu.life.campuscard
 
-import android.graphics.BitmapFactory
-import android.util.Base64
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,9 +8,10 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,23 +47,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -75,8 +64,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
-import com.ovolife.app.ui.util.BlurredBar
-import com.ovolife.app.ui.util.rememberBlurBackdrop
+import com.ovolife.app.ui.util.overScrollTopAppBar
+import com.ovolife.app.ui.util.rememberGlassBackdrop
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
@@ -89,12 +78,14 @@ import androidx.compose.ui.res.stringResource
 import com.ovolife.app.R
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
+import com.sztu.life.ui.KitTopBarRefreshButton
 import com.sztu.life.ui.PageColors
 import com.sztu.life.ui.rememberPageColors
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 
 @Composable
 fun CampusCardPager(
@@ -150,8 +141,15 @@ private fun CampusCardMiuix(
     val colors = rememberPageColors()
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
-    val backdrop = rememberBlurBackdrop(enableBlur)
-    val barColor = if (backdrop != null) Color.Transparent else colors.pageBackground
+    val backdrop = rememberGlassBackdrop(enableBlur)
+    val ready = state is CampusCardState.Ready
+    LaunchedEffect(ready, scrollBehavior.state) {
+        if (!ready) {
+            scrollBehavior.state.heightOffset = 0f
+            scrollBehavior.state.contentOffset = 0f
+            scrollBehavior.state.overscrollOffset = 0f
+        }
+    }
 
     MiuixScaffold(
         modifier = Modifier.fillMaxSize(),
@@ -160,21 +158,19 @@ private fun CampusCardMiuix(
             .add(WindowInsets.displayCutout)
             .only(WindowInsetsSides.Horizontal),
         topBar = {
-            BlurredBar(backdrop) {
-                TopAppBar(
-                    title = stringResource(R.string.tab_campus),
-                    color = barColor,
-                    scrollBehavior = scrollBehavior,
-                    actions = {
-                        CampusTopActions(state, controller, loginBusy)
-                    },
-                )
-            }
+            GlassTopAppBar(
+                title = stringResource(R.string.tab_campus),
+                backdrop = backdrop,
+                progressiveBlur = true,
+                scrollBehavior = scrollBehavior,
+                actions = {
+                    CampusTopActions(state, controller, loginBusy)
+                },
+            )
         },
     ) { innerPadding ->
         Box(
-            modifier = (if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier,
         ) {
             CampusCardBody(
                 state = state,
@@ -185,6 +181,7 @@ private fun CampusCardMiuix(
                 modifier = Modifier,
                 contentBottomPadding = contentBottomPadding + 16.dp,
                 contentTopPadding = innerPadding.calculateTopPadding(),
+                miuixScrollBehavior = scrollBehavior,
             )
         }
     }
@@ -252,6 +249,7 @@ private fun CampusCardBody(
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
+    miuixScrollBehavior: ScrollBehavior? = null,
 ) {
     val colors = rememberPageColors()
     val context = LocalContext.current
@@ -295,16 +293,16 @@ private fun CampusCardBody(
             )
             CampusCardState.Loading -> LoggedOutCard(
                 colors = colors,
-                onLogin = { },
+                onLogin = null,
                 modifier = Modifier.fillMaxSize(),
                 title = stringResource(R.string.campus_loading_title),
-                subtitle = stringResource(R.string.campus_loading_subtitle),
             )
 
             is CampusCardState.Ready -> {
-                if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
+                if (miuixScrollBehavior != null) {
                     ReadyCardMiuix(
                         data = state.data,
+                        scrollBehavior = miuixScrollBehavior,
                         colors = colors,
                         onRefresh = { controller.refresh() },
                         onLogout = { showLogoutConfirm = true },
@@ -325,8 +323,7 @@ private fun CampusCardBody(
                 }
             }
 
-            is CampusCardState.Failed -> FailedCard(
-                message = state.message,
+            CampusCardState.Failed -> FailedCard(
                 colors = colors,
                 onRetry = { openLogin() },
                 onOpenWeb = { openWeb() },
@@ -357,13 +354,11 @@ private fun CampusCardBody(
 @Composable
 private fun LoggedOutCard(
     colors: PageColors,
-    onLogin: () -> Unit,
+    onLogin: (() -> Unit)?,
     modifier: Modifier = Modifier,
     title: String? = null,
-    subtitle: String? = null,
 ) {
     val resolvedTitle = title ?: stringResource(R.string.campus_logged_out_title)
-    val resolvedSubtitle = subtitle ?: stringResource(R.string.campus_logged_out_subtitle)
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
@@ -380,11 +375,13 @@ private fun LoggedOutCard(
             }
             Spacer(Modifier.height(14.dp))
             Text(resolvedTitle, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
-            Spacer(Modifier.height(6.dp))
-            Text(resolvedSubtitle, fontSize = 13.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(10.dp))
-            TextButton(onClick = onLogin) {
-                Text(stringResource(R.string.campus_login_action), color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            if (onLogin != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.campus_logged_out_subtitle), fontSize = 13.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(10.dp))
+                TextButton(onClick = onLogin) {
+                    Text(stringResource(R.string.campus_login_action), color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
     }
@@ -400,13 +397,6 @@ private fun ReadyCard(
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
 ) {
-    val (qrBackground, qrForeground) = campusQrColors(colors)
-    val qr = rememberCampusQrImage(
-        payload = data.qrPayload,
-        base64 = data.qrImageBase64,
-        foreground = qrForeground,
-        background = qrBackground,
-    )
     Column(
         modifier = modifier
             .then(
@@ -457,27 +447,11 @@ private fun ReadyCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .widthIn(max = 360.dp)
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val qrBitmap = qr
-                    if (qrBitmap != null) {
-                        Image(
-                            bitmap = qrBitmap,
-                            contentDescription = stringResource(R.string.campus_code_content_description),
-                            modifier = Modifier.fillMaxSize().padding(10.dp),
-                            contentScale = ContentScale.Fit,
-                        )
-                    } else {
-                        Text(stringResource(R.string.campus_code_unavailable), fontSize = 12.sp, color = qrForeground)
-                    }
-                }
+                CampusQrCode(
+                    data = data,
+                    colors = colors,
+                    unavailable = stringResource(R.string.campus_code_unavailable),
+                )
             }
         }
     }
@@ -485,7 +459,6 @@ private fun ReadyCard(
 
 @Composable
 private fun FailedCard(
-    message: String,
     colors: PageColors,
     onRetry: () -> Unit,
     onOpenWeb: () -> Unit,
@@ -499,7 +472,7 @@ private fun FailedCard(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.campus_load_failed), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
             Spacer(Modifier.height(6.dp))
-            Text(message, fontSize = 13.sp, color = colors.error, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.campus_load_failed_summary), fontSize = 13.sp, color = colors.error, textAlign = TextAlign.Center)
             Spacer(Modifier.height(10.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -516,32 +489,46 @@ private fun FailedCard(
         }
     }
 }
-private fun decodeBase64(value: String): ImageBitmap? {
-    if (value.isBlank()) return null
-    return runCatching {
-        val bytes = Base64.decode(value, Base64.DEFAULT)
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-    }.getOrNull()
+@Composable
+internal fun CampusCardScrollColumn(
+    scrollBehavior: ScrollBehavior,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val contentScroll = rememberScrollState()
+    val barState = scrollBehavior.state
+    LaunchedEffect(contentScroll, barState) {
+        // A drag can reach exactly zero without leaving any positive delta for the bar.
+        // Don't reset for short content that stayed at zero while the user collapsed the bar.
+        var leftTop = false
+        snapshotFlow { contentScroll.value to contentScroll.isScrollInProgress }
+            .collect { (offset, scrolling) ->
+                if (offset > 0) {
+                    leftTop = true
+                } else if (leftTop && !scrolling) {
+                    leftTop = false
+                    barState.heightOffset = 0f
+                    barState.contentOffset = 0f
+                }
+            }
+    }
+    Column(
+        modifier = modifier
+            .scrollEndHaptic()
+            .overScrollTopAppBar(scrollBehavior)
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .verticalScroll(state = contentScroll, overscrollEffect = null)
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content,
+    )
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 @Composable
 private fun ReadyCardMiuix(
     data: CampusCardData,
+    scrollBehavior: ScrollBehavior,
     colors: PageColors,
     onRefresh: () -> Unit,
     onLogout: () -> Unit,
@@ -549,26 +536,11 @@ private fun ReadyCardMiuix(
     contentBottomPadding: Dp = 16.dp,
     contentTopPadding: Dp = 0.dp,
 ) {
-    val (qrBackground, qrForeground) = campusQrColors(colors)
-    val qr = rememberCampusQrImage(
-        payload = data.qrPayload,
-        base64 = data.qrImageBase64,
-        foreground = qrForeground,
-        background = qrBackground,
-    )
     val colorScheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
-    Column(
-        modifier = modifier
-            .then(
-                if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
-                    Modifier.scrollEndHaptic().overScrollVertical()
-                } else {
-                    Modifier
-                },
-            )
-            .verticalScroll(rememberScrollState())
-            .padding(top = contentTopPadding + 12.dp, bottom = contentBottomPadding + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    CampusCardScrollColumn(
+        scrollBehavior = scrollBehavior,
+        modifier = modifier,
+        contentPadding = PaddingValues(top = contentTopPadding + 12.dp, bottom = contentBottomPadding + 24.dp),
     ) {
         top.yukonga.miuix.kmp.basic.Card(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -606,28 +578,11 @@ private fun ReadyCardMiuix(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .widthIn(max = 360.dp)
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .padding(10.dp)
-                        .then(if (data.refreshing) Modifier.blur(14.dp) else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val qrBitmap = qr
-                    if (qrBitmap != null) {
-                        Image(
-                            bitmap = qrBitmap,
-                            contentDescription = stringResource(R.string.campus_code_content_description),
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit,
-                        )
-                    } else {
-                        Text(stringResource(R.string.campus_code_none), fontSize = 12.sp, color = qrForeground)
-                    }
-                }
+                CampusQrCode(
+                    data = data,
+                    colors = colors,
+                    unavailable = stringResource(R.string.campus_code_none),
+                )
             }
         }
     }
@@ -646,14 +601,8 @@ private fun CampusTopActions(
     controller: CampusCardController,
     loginBusy: Boolean,
 ) {
-    val colors = rememberPageColors()
     val ready = state as? CampusCardState.Ready
     val isMiuix = LocalUiMode.current == UiMode.Miuix
-    val iconColor = if (isMiuix) {
-        top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackground
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
     var showLogoutConfirm by remember { mutableStateOf(false) }
 
     AnimatedVisibility(
@@ -661,40 +610,20 @@ private fun CampusTopActions(
         enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.85f),
         exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.85f),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.animation.AnimatedContent(
-                targetState = ready?.data?.refreshing == true || loginBusy,
-                modifier = Modifier.size(48.dp),
-                contentAlignment = Alignment.Center,
-                transitionSpec = {
-                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)) +
-                        androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(150), initialScale = 0.8f)) togetherWith
-                        (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) +
-                            androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(120), targetScale = 0.8f)) using
-                        androidx.compose.animation.SizeTransform(clip = false)
-                },
-                label = "campus-refresh",
-            ) { loading ->
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    if (loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = iconColor,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        com.sztu.life.ui.KitTopBarIconButton(
-                            icon = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(R.string.action_refresh),
-                            onClick = { controller.refresh() },
-                        )
-                    }
-                }
-            }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(if (isMiuix) 8.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KitTopBarRefreshButton(
+                refreshing = ready?.data?.refreshing == true || loginBusy,
+                contentDescription = stringResource(R.string.action_refresh),
+                onRefresh = { controller.refresh() },
+            )
             com.sztu.life.ui.KitTopBarIconButton(
                 icon = Icons.Rounded.Logout,
                 contentDescription = stringResource(R.string.campus_logout_confirm),
                 onClick = { showLogoutConfirm = true },
+                glass = true,
             )
         }
     }
@@ -716,56 +645,3 @@ private fun CampusTopActions(
         )
     }
 }
-
-
-
-
-
-@Composable
-internal fun rememberQrImage(base64: String) = produceState<ImageBitmap?>(initialValue = null, base64) {
-    value = withContext(Dispatchers.Default) { decodeBase64(base64) }
-}
-
-private fun campusQrColors(colors: PageColors): Pair<Color, Color> {
-    // The QR sits directly on the card surface; only the foreground follows the theme.
-    return Color.Transparent to colors.onBackground
-}
-
-@Composable
-private fun rememberCampusQrImage(
-    payload: String?,
-    base64: String,
-    foreground: Color,
-    background: Color,
-): ImageBitmap? {
-    if (!payload.isNullOrBlank()) {
-        val content = payload
-        val qr by produceState<ImageBitmap?>(initialValue = null, content, foreground, background) {
-            value = withContext(Dispatchers.Default) {
-                runCatching {
-                    CampusCardQrCode.encodeBitmap(
-                        content = content,
-                        foreground = foreground.toArgb(),
-                        background = background.toArgb(),
-                    ).asImageBitmap()
-                }.getOrNull()
-            }
-        }
-        return qr
-    }
-    val qr by rememberQrImage(base64)
-    return qr
-}
-
-
-
-
-
-
-
-
-
-
-
-
-

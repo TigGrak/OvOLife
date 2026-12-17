@@ -7,14 +7,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.ovolife.app.TemplateApplication
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
 import com.ovolife.app.ui.navigation3.LocalNavigator
 import com.ovolife.app.ui.theme.ColorMode
+import com.ovolife.app.ui.theme.paletteStyleOrDefault
 import com.ovolife.app.ui.viewmodel.SettingsViewModel
+
+internal val supportedColorSpecs = listOf(
+    ColorSpec.SpecVersion.SPEC_2021,
+    ColorSpec.SpecVersion.SPEC_2025,
+)
 
 @Composable
 fun ColorPaletteScreen() {
@@ -23,11 +28,8 @@ fun ColorPaletteScreen() {
     val activity = LocalActivity.current
     val viewModel = viewModel<SettingsViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val currentPaletteStyle = try {
-        PaletteStyle.valueOf(uiState.colorStyle)
-    } catch (_: Exception) {
-        PaletteStyle.TonalSpot
-    }
+    val uiMode = LocalUiMode.current
+    val currentPaletteStyle = paletteStyleOrDefault(uiState.colorStyle, allowCmf = uiMode == UiMode.Miuix)
     val currentColorSpec = try {
         ColorSpec.SpecVersion.valueOf(uiState.colorSpec)
     } catch (_: Exception) {
@@ -43,6 +45,7 @@ fun ColorPaletteScreen() {
         onBack = dropUnlessResumed { navigator.pop() },
         onSetThemeMode = viewModel::setThemeMode,
         onSetMiuixMonet = viewModel::setMiuixMonet,
+        onSetMiuixPureBlack = viewModel::setMiuixPureBlack,
         onSetKeyColor = viewModel::setKeyColor,
         onSetColorMode = viewModel::setColorMode,
         onSetColorStyle = viewModel::setColorStyle,
@@ -60,7 +63,7 @@ fun ColorPaletteScreen() {
         onSetPagerInterceptionMode = viewModel::setPagerInterceptionMode,
     )
 
-    when (LocalUiMode.current) {
+    when (uiMode) {
         UiMode.Miuix -> ColorPaletteScreenMiuix(state, actions)
         UiMode.Material -> ColorPaletteScreenMaterial(state, actions)
     }

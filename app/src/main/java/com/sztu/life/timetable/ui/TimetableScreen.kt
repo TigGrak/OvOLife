@@ -5,7 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,17 +28,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,11 +57,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,8 +71,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.ovolife.app.R
+import com.ovolife.app.ui.theme.LocalEnableBlur
 import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBar
-import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
 import com.sztu.life.timetable.data.FeaturePreferences
@@ -82,9 +82,17 @@ import com.sztu.life.timetable.model.Course
 import com.sztu.life.timetable.model.Timetable
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
+import com.sztu.life.ui.KitTopBarIconButton
+import com.sztu.life.ui.KitTopBarRefreshButton
 import com.sztu.life.ui.PageColors
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults as MiuixTopAppBarDefaults
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 private val courseColors = listOf(
     Color(0xFF3B82F6),
@@ -148,31 +156,30 @@ fun TimetableContent(
         }
     }
 
-    val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
-    val headerBackdrop = com.ovolife.app.ui.util.rememberBlurBackdrop(enableBlur)
-    val useHeaderBlur = headerBackdrop != null && LocalUiMode.current == UiMode.Miuix
     val isMaterial = LocalUiMode.current == UiMode.Material
+    val headerBackdrop = rememberTimetableBackdrop(
+        enabled = !isMaterial && !timetable.isEmpty && LocalEnableBlur.current && isRuntimeShaderSupported(),
+        pageBackground = colors.pageBackground,
+    )
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val weekdayHeight = if (isMaterial) 38.dp else 42.dp
-    val headerHeight = statusTop + 58.dp + 4.dp + weekdayHeight
+    val toolbarHeight = if (isMaterial) 58.dp else MiuixTopAppBarDefaults.CollapsedHeight
+    val headerHeight = statusTop + toolbarHeight + 4.dp + weekdayHeight
     val sharedGridScroll = rememberScrollState()
     var measuredHeaderPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val headerInset = if (measuredHeaderPx > 0) with(density) { measuredHeaderPx.toDp() } else headerHeight
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.pageBackground)
-
-    ) {
+    Box(modifier.fillMaxSize()) {
         if (timetable.isEmpty) {
             TimetableEmptyState(colors = colors, onImport = onImport, modifier = Modifier.fillMaxSize())
         } else {
             HorizontalPager(
                 state = weekPagerState,
-                modifier = Modifier.fillMaxSize()
-                    .then(if (useHeaderBlur) Modifier.layerBackdrop(headerBackdrop!!) else Modifier),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (headerBackdrop != null) Modifier.layerBackdrop(headerBackdrop) else Modifier)
+                    .background(colors.pageBackground),
                 beyondViewportPageCount = 1,
             ) { page ->
                 val pageWeek = page + 1
@@ -194,35 +201,15 @@ fun TimetableContent(
             }
         }
 
-        val overlayHeader: @Composable () -> Unit = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onGloballyPositioned { measuredHeaderPx = it.size.height }
-                    .then(
-                        if (useHeaderBlur) Modifier
-                        else Modifier.background(colors.pageBackground),
-                    ),
-            ) {
-                TimetableHeader(
-                    week = week,
-                    rangeLabel = WeekMath.rangeLabel(WeekMath.datesOfWeek(firstMonday, week)),
-                    colors = colors,
-                    isCurrentWeek = week == currentWeek,
-                    hasTimetable = !timetable.isEmpty,
-                    refreshing = refreshing,
-                    onWeekClick = { showWeekPicker = true },
-                    onRefresh = onRefresh,
-                    onJumpToCurrentWeek = {
-                        scope.launch { weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1)) }
-                    },
-                )
+        val dates = WeekMath.datesOfWeek(firstMonday, week)
+        val weekdayStrip: @Composable () -> Unit = {
+            Column {
                 Spacer(Modifier.height(4.dp))
                 if (timetable.isEmpty) {
                     Spacer(Modifier.height(weekdayHeight))
                 } else {
                     WeekdayHeader(
-                        dates = WeekMath.datesOfWeek(firstMonday, week),
+                        dates = dates,
                         today = today,
                         showWeekends = preferences.showWeekends,
                         selectedDay = selectedDay,
@@ -233,10 +220,49 @@ fun TimetableContent(
                 }
             }
         }
-        if (useHeaderBlur) {
-            com.ovolife.app.ui.util.BlurredBar(headerBackdrop) { overlayHeader() }
-        } else {
-            overlayHeader()
+        val onJumpToCurrentWeek: () -> Unit = {
+            scope.launch {
+                weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1))
+            }
+        }
+
+        // Measure just the pinned foreground, not its decorative blur overhang. The grid
+        // and the fixed weekday strip continue to share the same width and top offset.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { measuredHeaderPx = it.height }
+                .then(if (headerBackdrop == null) Modifier.background(colors.pageBackground) else Modifier),
+        ) {
+            if (isMaterial) {
+                MaterialTimetableHeader(
+                    week = week,
+                    rangeLabel = WeekMath.rangeLabel(dates),
+                    colors = colors,
+                    isCurrentWeek = week == currentWeek,
+                    hasTimetable = !timetable.isEmpty,
+                    refreshing = refreshing,
+                    onWeekClick = { showWeekPicker = true },
+                    onRefresh = onRefresh,
+                    onJumpToCurrentWeek = onJumpToCurrentWeek,
+                )
+                weekdayStrip()
+            } else {
+                MiuixTimetableHeader(
+                    week = week,
+                    rangeLabel = WeekMath.rangeLabel(dates),
+                    colors = colors,
+                    isCurrentWeek = week == currentWeek,
+                    hasTimetable = !timetable.isEmpty,
+                    refreshing = refreshing,
+                    scrolled = sharedGridScroll.canScrollBackward,
+                    backdrop = headerBackdrop,
+                    onWeekClick = { showWeekPicker = true },
+                    onRefresh = onRefresh,
+                    onJumpToCurrentWeek = onJumpToCurrentWeek,
+                    weekdayStrip = weekdayStrip,
+                )
+            }
         }
     }
 
@@ -274,114 +300,100 @@ fun TimetableContent(
 }
 
 @Composable
-private fun TimetableHeader(
+private fun MiuixTimetableHeader(
     week: Int,
     rangeLabel: String,
     colors: PageColors,
     isCurrentWeek: Boolean,
     hasTimetable: Boolean,
     refreshing: Boolean,
+    scrolled: Boolean,
+    backdrop: LayerBackdrop?,
     onWeekClick: () -> Unit,
     onRefresh: () -> Unit,
     onJumpToCurrentWeek: () -> Unit,
-) {    if (LocalUiMode.current == UiMode.Material) {
-        MaterialTimetableHeader(
-            week = week,
-            rangeLabel = rangeLabel,
-            colors = colors,
-            isCurrentWeek = isCurrentWeek,
-            hasTimetable = hasTimetable,
-            refreshing = refreshing,
-            onWeekClick = onWeekClick,
-            onRefresh = onRefresh,
-            onJumpToCurrentWeek = onJumpToCurrentWeek,
-        )
-        return
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .height(58.dp)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(enabled = hasTimetable, onClick = onWeekClick)
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = if (hasTimetable) {
-                        stringResource(R.string.timetable_week_number, week)
-                    } else {
-                        stringResource(R.string.tab_timetable)
-                    },
-                    fontSize = 21.sp,
-                    lineHeight = 25.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onBackground,
-                )
-            }
-            if (hasTimetable) {
-                Text(
-                    text = rangeLabel,
-                    fontSize = 11.sp,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-            }
-        }
-        AnimatedVisibility(
-            visible = !isCurrentWeek,
-            enter = fadeIn() + scaleIn(initialScale = 0.7f),
-            exit = fadeOut() + scaleOut(targetScale = 0.7f),
-        ) {
-            com.sztu.life.ui.KitTopBarIconButton(
-                icon = Icons.Rounded.MyLocation,
-                contentDescription = stringResource(R.string.timetable_jump_current_week),
-                onClick = onJumpToCurrentWeek,
-            )
-        }
-        if (hasTimetable) {
-            val isMiuix = LocalUiMode.current == UiMode.Miuix
-            val refreshColor = if (isMiuix) {
-                top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackground
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            androidx.compose.animation.AnimatedContent(
-                targetState = refreshing,
-                modifier = Modifier.size(48.dp),
-                contentAlignment = Alignment.Center,
-                transitionSpec = {
-                    (fadeIn(androidx.compose.animation.core.tween(150)) +
-                        scaleIn(androidx.compose.animation.core.tween(150), initialScale = 0.8f)) togetherWith
-                        (fadeOut(androidx.compose.animation.core.tween(120)) +
-                            scaleOut(androidx.compose.animation.core.tween(120), targetScale = 0.8f)) using
-                        androidx.compose.animation.SizeTransform(clip = false)
-                },
-                label = "timetable-refresh",
-            ) { loading ->
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    if (loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = refreshColor,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        com.sztu.life.ui.KitTopBarIconButton(
-                            icon = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(R.string.timetable_refresh_action),
-                            onClick = onRefresh,
+    weekdayStrip: @Composable () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val actionWidth = if (isCurrentWeek) 64.dp else 116.dp
+        val selectorWidth = (maxWidth - actionWidth).coerceIn(0.dp, 176.dp)
+        GlassTopAppBar(
+            title = if (hasTimetable) "" else stringResource(R.string.tab_timetable),
+            expandable = false,
+            isContentScrolled = hasTimetable && (scrolled || backdrop == null),
+            backdrop = backdrop,
+            progressiveBlur = true,
+            // GlassTopAppBar handles the status bar itself. Use the same horizontal
+            // viewport for its bottom slot and the timetable below.
+            defaultWindowInsetsPadding = false,
+            navigationIcon = {
+                if (hasTimetable) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = selectorWidth)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(role = Role.Button, onClick = onWeekClick)
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            MiuixText(
+                                text = stringResource(R.string.timetable_week_number, week),
+                                fontSize = 19.sp,
+                                lineHeight = 23.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        MiuixText(
+                            text = rangeLabel,
+                            fontSize = 12.sp,
+                            lineHeight = 15.sp,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-            }
-        }
+            },
+            actions = {
+                if (hasTimetable) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AnimatedVisibility(
+                            visible = !isCurrentWeek,
+                            enter = fadeIn() + scaleIn(initialScale = 0.7f),
+                            exit = fadeOut() + scaleOut(targetScale = 0.7f),
+                        ) {
+                            KitTopBarIconButton(
+                                icon = Icons.Rounded.MyLocation,
+                                contentDescription = stringResource(R.string.timetable_jump_current_week),
+                                onClick = onJumpToCurrentWeek,
+                                roundFeedback = true,
+                                glass = true,
+                            )
+                        }
+                        KitTopBarRefreshButton(
+                            refreshing = refreshing,
+                            contentDescription = stringResource(R.string.timetable_refresh_action),
+                            onRefresh = onRefresh,
+                            roundFeedback = true,
+                        )
+                    }
+                }
+            },
+            bottomContent = weekdayStrip,
+        )
     }
 }
 
@@ -432,6 +444,12 @@ private fun WeekGrid(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    // The child grid owns vertical flings; attaching here keeps the week pager
+                    // (including its precomposed neighbours) out of this haptic path.
+                    .then(
+                        if (!isMaterial && days.any(coursesByDay::containsKey)) Modifier.scrollEndHaptic()
+                        else Modifier,
+                    )
                     .verticalScroll(gridScroll),
             ) {
                 BoxWithConstraints(
@@ -966,6 +984,7 @@ private fun MaterialTimetableHeader(
                     icon = Icons.Rounded.MyLocation,
                     contentDescription = stringResource(R.string.timetable_jump_current_week),
                     onClick = onJumpToCurrentWeek,
+                    roundFeedback = true,
                 )
             }
             if (hasTimetable) {
@@ -982,6 +1001,7 @@ private fun MaterialTimetableHeader(
                         icon = Icons.Rounded.Refresh,
                         contentDescription = stringResource(R.string.timetable_refresh_action),
                         onClick = onRefresh,
+                        roundFeedback = true,
                     )
                 }
             }

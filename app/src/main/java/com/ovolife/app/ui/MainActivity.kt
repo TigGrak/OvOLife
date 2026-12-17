@@ -26,9 +26,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults.flingBehavior
-import androidx.compose.foundation.pager.PagerDefaults.pageNestedScrollConnection
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -86,6 +83,9 @@ import com.ovolife.app.ui.component.bottombar.SideRail
 import com.ovolife.app.ui.component.bottombar.rememberMainPagerState
 import com.ovolife.app.ui.component.bottombar.useNavigationRail
 import com.ovolife.app.ui.navigation3.LocalNavigator
+import com.ovolife.app.ui.navigation3.MainPagerGestureMode
+import com.ovolife.app.ui.navigation3.MainTabPager
+import com.ovolife.app.ui.navigation3.TIMETABLE_TAB
 import com.ovolife.app.ui.navigation3.Navigator
 import com.ovolife.app.ui.navigation3.Route
 import com.ovolife.app.ui.navigation3.rememberNavigator
@@ -101,7 +101,9 @@ import com.ovolife.app.ui.theme.LocalColorMode
 import com.ovolife.app.ui.theme.LocalEnableBlur
 import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBar
 import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBarBlur
-import com.ovolife.app.ui.util.rememberBlurBackdrop
+import com.ovolife.app.ui.util.LocalPageBackdrop
+import com.ovolife.app.ui.util.rememberGlassBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.ovolife.app.ui.util.rememberContentReady
 import com.ovolife.app.ui.viewmodel.MainActivityViewModel
 import com.ovolife.app.ui.viewmodel.MainPagerConfig
@@ -113,10 +115,6 @@ import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
-import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
-import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
-import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
-import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 
 private const val UPDATE_DIALOG_EXIT_MILLIS = 320L
 
@@ -250,10 +248,16 @@ class MainActivity : ComponentActivity() {
                         ) { innerPadding ->
                             Box(modifier = Modifier.padding(innerPadding)) { navDisplay() }
                         }
-                        UiMode.Miuix -> Scaffold(
-                            contentWindowInsets = outerInsets,
-                        ) { innerPadding ->
-                            Box(modifier = Modifier.padding(innerPadding)) { navDisplay() }
+                        UiMode.Miuix -> {
+                            val pageBackdrop = rememberGlassBackdrop(uiState.enableBlur)
+                            Scaffold(contentWindowInsets = outerInsets) { innerPadding ->
+                                CompositionLocalProvider(LocalPageBackdrop provides pageBackdrop) {
+                                    Box(
+                                        modifier = Modifier.padding(innerPadding)
+                                            .then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+                                    ) { navDisplay() }
+                                }
+                            }
                         }
                     }
                 }
@@ -277,7 +281,7 @@ val LocalMainPagerState = staticCompositionLocalOf<MainPagerState> { error("Loca
 @Composable
 fun MainScreen(
     initialPage: Int = 0,
-    pagerInterceptionMode: Int = PagerInterceptionMode.CrossAxisInterceptor.ordinal,
+    pagerInterceptionMode: Int = MainPagerGestureMode.CrossAxis.storedValue,
     onPageChanged: (Int) -> Unit = {},
     pendingPage: MutableStateFlow<Int> = MutableStateFlow(-1),
 ) {
@@ -507,19 +511,16 @@ fun MainScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val pagerMode = PagerInterceptionMode.entries.getOrElse(pagerInterceptionMode) { PagerInterceptionMode.Native }
-    val interceptPagerGestures = pagerMode == PagerInterceptionMode.CrossAxisInterceptor
+    val pagerMode = MainPagerGestureMode.fromStored(pagerInterceptionMode)
     val uiMode = LocalUiMode.current
     val surfaceColor = when (uiMode) {
         UiMode.Material -> MaterialTheme.colorScheme.surface // Blur is not used in Material, this is just a placeholder
         UiMode.Miuix -> MiuixTheme.colorScheme.surface
     }
-    val blurBackdrop = rememberBlurBackdrop(enableBlur)
-
-    val backdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    val blurBackdrop = rememberGlassBackdrop(
+        uiMode == UiMode.Miuix && enableBlur && !useNavigationRail && !enableFloatingBottomBar,
+    )
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
 
     val settledPage = mainPagerState.pagerState.settledPage
     LaunchedEffect(settledPage) {
@@ -550,30 +551,21 @@ fun MainScreen(
         val contentReady = rememberContentReady()
         val pagerContent = @Composable { bottomInnerPadding: Dp ->
             Box(modifier = if (blurBackdrop != null) Modifier.layerBackdrop(blurBackdrop) else Modifier) {
-                HorizontalPager(
+                MainTabPager(
                     modifier = Modifier
-                        .then(if (enableFloatingBottomBar && enableFloatingBottomBarBlur) Modifier.layerBackdrop(backdrop) else Modifier),
+                        .then(
+                            if (uiMode == UiMode.Miuix && enableFloatingBottomBar &&
+                                enableFloatingBottomBarBlur && isRuntimeShaderSupported()
+                            ) Modifier.layerBackdrop(backdrop) else Modifier
+                        ),
                     state = mainPagerState.pagerState,
+                    mode = pagerMode,
                     beyondViewportPageCount = if (contentReady) 1 else 0,
-                    overscrollEffect = null,
-                    userScrollEnabled = mainPagerState.pagerState.currentPage != 0,
-                    pageNestedScrollConnection = if (mainPagerState.pagerState.currentPage == 0) {
-                        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {}
-                    } else {
-                        pageNestedScrollConnection(
-                            state = mainPagerState.pagerState,
-                            orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
-                        )
-                    },
-                    flingBehavior = flingBehavior(
-                        state = mainPagerState.pagerState,
-                        snapAnimationSpec = PagerNavigationSpringSpec,
-                    ),
                 ) { page ->
                     val isCurrentPage = page == settledPage
                     if (isCurrentPage || contentReady) {
                         when (page) {
-                            0 -> TimetablePager(templateApp.services, timetableLoginTrigger, bottomInnerPadding)
+                            TIMETABLE_TAB -> TimetablePager(templateApp.services, timetableLoginTrigger, bottomInnerPadding)
                             1 -> CampusCardPager(
                                 controller = featureServices.campusCard,
                                 loginTrigger = campusLoginTrigger,

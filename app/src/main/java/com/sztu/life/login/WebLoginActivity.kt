@@ -105,9 +105,10 @@ class WebLoginActivity : ComponentActivity() {
             ) {
                 super.onReceivedError(view, request, error)
                 if (request.isForMainFrame) {
+                    android.util.Log.w("WebLogin", "Page error code: ${error.errorCode}")
                     Toast.makeText(
                         this@WebLoginActivity,
-                        getString(R.string.web_login_connection_failed, error.description),
+                        getString(R.string.web_login_connection_failed),
                         Toast.LENGTH_LONG,
                     ).show()
                 }

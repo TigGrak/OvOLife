@@ -15,13 +15,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ovolife.app.R
+import com.ovolife.app.ui.component.dialog.MiuixPopupCard
 import com.ovolife.app.ui.component.filter.FilterNumber
 import top.yukonga.miuix.kmp.basic.BasicComponentColors
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 @Composable
@@ -75,7 +76,7 @@ private fun EditDialog(
 ) {
     val filter = remember(dialogTextFieldValue) { FilterNumber(dialogTextFieldValue) }
 
-    OverlayDialog(
+    MiuixPopupCard(
         show = show,
         title = title,
         onDismissRequest = {
@@ -95,17 +96,17 @@ private fun EditDialog(
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                TextButton(
-                    text = stringResource(android.R.string.cancel),
+                GlassDialogButton(
                     onClick = {
                         onDismissRequest()
                         filter.setInputValue(dialogTextFieldValue.toString())
                     },
-                    modifier = Modifier.weight(1f)
-                )
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(android.R.string.cancel))
+                }
                 Spacer(Modifier.width(20.dp))
-                TextButton(
-                    text = stringResource(R.string.confirm),
+                GlassDialogButton(
                     onClick = {
                         onDismissRequest()
                         with(filter.getInputValue().text) {
@@ -119,8 +120,10 @@ private fun EditDialog(
                         }
                     },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary()
-                )
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    Text(stringResource(R.string.confirm))
+                }
             }
         }
     )

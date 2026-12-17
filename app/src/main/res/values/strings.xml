@@ -1,5 +1,10 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="settings_theme_group_interface">Interface</string>
+    <string name="settings_theme_group_navigation">Navigation</string>
+    <string name="settings_bottom_bar_style_default">Default</string>
+    <string name="settings_theme_pure_black">Pure black background</string>
+    <string name="settings_theme_pure_black_summary">Use a pure black background in dark mode</string>
     <string name="app_name" translatable="false">OvOLife</string>
     <string name="about_source_link">View source on %1$s</string>
     <string name="home">Home</string>
@@ -10,21 +15,21 @@
     <string name="about">About</string>
     <string name="send_log">Send logs</string>
     <string name="settings_check_update">Check for updates</string>
-    <string name="settings_check_update_summary">Automatically check for updates when opening the app.</string>
+    <string name="settings_check_update_summary">Choose which updates to check on startup</string>
     <string name="settings_check_prerelease">Include pre-releases</string>
-    <string name="settings_check_prerelease_summary">Also detect GitHub pre-release versions.</string>
-    <string name="new_version_available">New version %1$s is available, click to upgrade!</string>
+    <string name="settings_check_prerelease_summary">Check for test versions as well as stable releases</string>
+    <string name="new_version_available">New version: %1$s</string>
     <string name="update_changelog">Changelog</string>
     <string name="update">Update</string>
     <string name="settings_enable_predictive_back">Predictive back gesture</string>
-    <string name="settings_enable_predictive_back_summary">Enable predictive back gesture support.</string>
+    <string name="settings_enable_predictive_back_summary">Preview the previous page while swiping back</string>
     <string name="save_log">Save logs</string>
     <string name="log_saved">Logs saved</string>
     <string name="processing">Processing…</string>
     <string name="markdown_load_failed">Unable to display this content. Close and reopen to try again.</string>
     <string name="markdown_commit_suggestion">Commit</string>
     <string name="settings_theme">Theme</string>
-    <string name="settings_theme_summary">Choose the app theme mode.</string>
+    <string name="settings_theme_summary">Choose light, dark, and accent colors</string>
     <string name="settings_theme_mode_system">Follow system</string>
     <string name="settings_theme_mode_light">Light</string>
     <string name="settings_theme_mode_dark">Dark</string>
@@ -32,9 +37,9 @@
     <string name="settings_key_color">Key color</string>
     <string name="settings_key_color_default">Default</string>
     <string name="settings_ui_mode">UI Style</string>
-    <string name="settings_ui_mode_summary">Choose the interface style.</string>
+    <string name="settings_ui_mode_summary">Choose Miuix or Material</string>
     <string name="settings_page_scale">Page Scale</string>
-    <string name="settings_page_scale_summary">Adjust the global display scale.</string>
+    <string name="settings_page_scale_summary">Adjust the size of text and controls</string>
     <string name="settings_color_spec">Color Spec</string>
     <string name="settings_color_style">Color Style</string>
     <string name="color_blue">Blue</string>
@@ -53,17 +58,16 @@
     <string name="color_blue_grey">Blue Grey</string>
     <string name="color_sakura">Sakura</string>
     <string name="settings_enable_blur">Blur</string>
-    <string name="settings_enable_blur_summary">Enable blur effect for top and bottom bars.</string>
+    <string name="settings_enable_blur_summary">Blur the background behind the bars</string>
     <string name="settings_floating_bottom_bar">Floating bottom bar</string>
-    <string name="settings_floating_bottom_bar_summary">Use Apple style floating bottom bar.</string>
+    <string name="settings_floating_bottom_bar_summary">Show navigation above the bottom edge</string>
     <string name="settings_enable_glass">Liquid glass</string>
-    <string name="settings_enable_glass_summary">Enable liquid glass effect for floating bottom bar.</string>
+    <string name="settings_enable_glass_summary">Give the floating bar a translucent glass effect</string>
     <string name='settings_enable_swipe_dismiss'>Swipe back gesture</string>
-    <string name='settings_enable_swipe_dismiss_summary'>Swipe from the edge to return to the previous page.</string>
+    <string name="settings_enable_swipe_dismiss_summary">Swipe sideways to go back within the app without changing the system Back gesture</string>
     <string name='settings_pager_gesture_mode'>Pager gesture mode</string>
     <string name='settings_pager_gesture_native'>Default</string>
     <string name='settings_pager_gesture_cross_axis'>Cross-axis</string>
-    <string name='settings_pager_gesture_ios_like'>iOS-like</string>
     <string name='nav_rail_expand'>Expand navigation rail</string>
     <string name='nav_rail_collapse'>Collapse navigation rail</string>
     <string name="tab_timetable">Timetable</string>
@@ -99,7 +103,7 @@
     <string name="update_up_to_date">You are on the latest version</string>
     <string name="update_check_failed">Failed to check for updates</string>
     <string name="update_new_version_title">New version available</string>
-    <string name="update_new_version_summary">A new version is available.</string>
+    <string name="update_new_version_summary">A new version is available</string>
     <string name="update_channel_never">Never</string>
     <string name="update_channel_stable">Stable only</string>
     <string name="update_channel_prerelease">Include pre-releases</string>
@@ -115,7 +119,7 @@
     <string name="update_download_failed">Download failed</string>
     <string name="update_notification_title">OvOLife update</string>
     <string name="update_notification_download_complete">OvOLife download complete</string>
-    <string name="update_notification_install_prompt">Tap to install the update</string>
+    <string name="update_notification_install_prompt">Install update</string>
     <string name="update_notification_download_failed">OvOLife download failed</string>
     <string name="update_notification_channel_name">App updates</string>
     <string name="update_notification_channel_description">Progress and result notifications while downloading app updates</string>
@@ -128,7 +132,7 @@
     <string name="timetable_changes_teacher">Teachers changed: %1$s</string>
     <string name="timetable_changes_exams_added">Exams added: %1$s</string>
     <string name="timetable_changes_exams_removed">Exams removed: %1$s</string>
-    <string name="settings_session_active">Signed in (session valid)</string>
+    <string name="settings_session_active">Signed in</string>
     <string name="account_timetable_label">Academic system</string>
     <string name="account_campus_card_label">Campus Card</string>
     <string name="account_timetable_summary">Used to import the semester timetable</string>
@@ -141,11 +145,14 @@
     <string name="settings_auto_refresh_days">%1$d days</string>
     <string name="settings_auto_refresh_never">Never</string>
     <string name="settings_class_reminders">Class reminders</string>
-    <string name="settings_class_reminders_summary">Send a local notification before class</string>
+    <string name="settings_class_reminders_summary">Get a notification before class</string>
     <string name="settings_reminder_lead_time">Reminder lead time</string>
-    <string name="settings_reminder_lead_time_summary">How long before class to send the notification</string>
+    <string name="settings_reminder_lead_time_summary">Choose when to be reminded before class</string>
     <string name="settings_reminder_minutes">%1$d min</string>
     <string name="settings_semester_start">Semester start date</string>
+    <string name="settings_semester_date_year">Year</string>
+    <string name="settings_semester_date_month">Month</string>
+    <string name="settings_semester_date_day">Day</string>
     <string name="settings_semester_start_unset">Not set (inferred from timetable)</string>
     <string name="settings_clear_timetable">Clear timetable</string>
     <string name="settings_clear_timetable_summary">Delete the timetable, saved academic login, and reminders</string>
@@ -156,11 +163,10 @@
     <string name="widget_auto_revert_never">Never</string>
     <string name="widget_auto_revert_seconds">%1$d s</string>
     <string name="settings_background_autostart">Background running and autostart</string>
-    <string name="settings_background_autostart_summary">Allow autostart so notifications are not blocked by the system</string>
+    <string name="settings_background_autostart_summary">Allow reminders to work after restarting your phone</string>
     <string name="settings_ignore_battery_optimization">Ignore battery optimization</string>
     <string name="settings_ignore_battery_optimization_summary">Prevent background refresh and notifications from being limited by power saving</string>
     <string name="campus_loading_title">Loading campus card</string>
-    <string name="campus_loading_subtitle">Please wait…</string>
     <string name="campus_logout_title">Sign out of campus card</string>
     <string name="campus_logout_summary">You will need to enter your student ID and verification code again</string>
     <string name="campus_logout_summary_optional">You may need to enter your student ID and verification code again</string>
@@ -201,10 +207,9 @@
     <string name="widget_footer_remaining">%1$d classes left</string>
     <string name="web_import_https_only">Only HTTPS pages on the school domain are allowed</string>
     <string name="web_navigation_external_blocked">Blocked navigation away from the school domain</string>
-    <string name="web_import_render_process_gone">WebView renderer exited. Please reopen.</string>
-    <string name="web_import_webview_create_failed">Unable to create the web view: %1$s</string>
-    <string name="web_import_unknown_error">Unknown error</string>
-    <string name="web_import_read_page_failed">Unable to read page content</string>
+    <string name="web_import_render_process_gone">The timetable page closed unexpectedly. Reopen it to try again.</string>
+    <string name="web_import_webview_create_failed">Could not open the timetable page. Please try again.</string>
+    <string name="web_import_read_page_failed">Could not read the timetable page</string>
     <string name="web_import_failed">Import failed. Make sure the timetable page is open.</string>
     <string name="web_import_success">Imported %1$d courses</string>
     <string name="web_import_title">Academic system</string>
@@ -212,9 +217,9 @@
     <string name="web_import_url_label">Academic system URL</string>
     <string name="web_import_go">Go</string>
     <string name="web_login_create_failed">Unable to create the login page</string>
-    <string name="web_login_connection_failed">Unable to connect to the academic system: %1$s</string>
-    <string name="web_login_render_process_gone">WebView renderer exited. Please try again.</string>
-    <string name="web_login_no_session">Signed in, but no session was found. Please try again.</string>
+    <string name="web_login_connection_failed">Could not connect to the academic system. Check your connection and try again.</string>
+    <string name="web_login_render_process_gone">The sign-in page closed unexpectedly. Please try again.</string>
+    <string name="web_login_no_session">Could not finish signing in. Please try again.</string>
     <string-array name="weekday_short">
         <item>Mon</item>
         <item>Tue</item>
@@ -237,12 +242,13 @@
     <string name="password_hide">Hide password</string>
     <string name="action_cancel">Cancel</string>
     <string name="timetable_preview_weeks">%1$d weeks</string>
-    <string name="settings_ignore_battery_optimization_active">Currently on the battery-optimization allowlist</string>
+    <string name="settings_ignore_battery_optimization_active">Battery restrictions are off for this app</string>
     <string name="settings_exact_alarm_title">Exact alarm permission</string>
-    <string name="settings_exact_alarm_granted">Granted; class reminders can run on time</string>
-    <string name="settings_exact_alarm_denied">Not granted; reminders may be delayed. Tap to allow.</string>
+    <string name="settings_exact_alarm_granted">Class reminders and the timetable widget can run on time</string>
+    <string name="settings_exact_alarm_denied">Class reminders and timetable widget updates may be delayed</string>
+    <string name="settings_exact_alarm_settings_unavailable">Could not open Alarms and reminders. Find it under Special app access in Android Settings.</string>
     <string name="campus_open_web_action">Open in web page</string>
-    <string name="settings_semester_start_hint">Remote calendar unavailable or unmatched: this manual value is kept.</string>
+    <string name="settings_semester_start_hint">Used when the school calendar is unavailable or does not match the current term</string>
     <string name="login_form_title_timetable">Sign in to the academic system</string>
     <string name="login_form_title_campus">Sign in to the campus card</string>
     <string name="login_form_loading">Loading sign-in page…</string>
@@ -256,9 +262,21 @@
     <string name="login_form_manual_login">Use web sign-in</string>
     <string name="login_form_page_unavailable">The sign-in page could not be loaded. Retry or use web sign-in.</string>
     <string name="login_form_captcha_unavailable">The verification code image could not be read. Use web sign-in.</string>
-    <string name="login_form_form_unavailable">This sign-in page is not supported. Use web sign-in.</string>
-    <string name="login_form_inject_failed">Automatic sign-in failed. Use web sign-in.</string>
+    <string name="login_form_form_unavailable">Automatic sign-in is unavailable. Use web sign-in instead.</string>
+    <string name="login_form_inject_failed">Could not sign in automatically. Use web sign-in instead.</string>
     <string name="login_form_web_verification">Complete the verification in the web page. Press Back to cancel.</string>
+    <string name="timetable_refresh_failed_summary">You can still import your timetable from the academic website</string>
+    <string name="campus_load_failed_summary">Try again or use the campus card website</string>
+    <string name="update_package_unreadable">The update package is damaged or unreadable</string>
+    <string name="update_package_wrong_app">This update package is for a different app</string>
+    <string name="update_package_not_newer">This update is not newer than the installed version</string>
+    <string name="update_package_signature_missing">The update signature could not be verified</string>
+    <string name="update_package_signature_mismatch">The update signature does not match the installed app</string>
+    <string name="widget_loading_today">Loading today’s classes…</string>
+    <string name="widget_course_finished">Ended</string>
+    <string name="widget_toggle_day">Switch between today and tomorrow</string>
+    <string name="widget_open_campus_code">Open campus code</string>
+    <string name="widget_no_classes">No classes</string>
 </resources>
 
 

@@ -2,14 +2,19 @@ package com.ovolife.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowInsetsControllerCompat
 import com.materialkolor.dynamiccolor.ColorSpec
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
@@ -22,8 +27,33 @@ fun MiuixTemplateTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val systemDarkTheme = isSystemInDarkTheme()
-    val darkTheme = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && systemDarkTheme)
+    val darkTheme = appSettings.colorMode.usesDarkColors(isSystemInDarkTheme())
+    val controller = rememberMiuixThemeController(appSettings, darkTheme)
+
+    MiuixTheme(controller = controller) {
+        LaunchedEffect(darkTheme) {
+            val window = (context as? Activity)?.window ?: return@LaunchedEffect
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+        // Keep the content at the same composition position even when the palette changes.
+        // Otherwise the switch loses its animation, focus and scroll state on every tap.
+        val colors = MiuixTheme.colorScheme
+        val pureBlack = appSettings.miuixPureBlack && appSettings.colorMode.isMonet && darkTheme
+        MiuixTheme(colors = if (pureBlack) colors.withPureBlackBackground() else colors) {
+            CompositionLocalProvider(
+                LocalContentColor provides MiuixTheme.colorScheme.onBackground,
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun rememberMiuixThemeController(appSettings: AppSettings, darkTheme: Boolean): ThemeController {
+    val context = LocalContext.current
     val colorStyle = appSettings.paletteStyle
     val colorSpec = appSettings.colorSpec
 
@@ -39,36 +69,32 @@ fun MiuixTemplateTheme(
         ThemeColorSpec.Spec2021
     }
 
-    val controller = ThemeController(
-        when (appSettings.colorMode) {
-            ColorMode.SYSTEM -> ColorSchemeMode.System
-            ColorMode.LIGHT -> ColorSchemeMode.Light
-            ColorMode.DARK -> ColorSchemeMode.Dark
-            ColorMode.MONET_SYSTEM -> ColorSchemeMode.MonetSystem
-            ColorMode.MONET_LIGHT -> ColorSchemeMode.MonetLight
-            ColorMode.MONET_DARK -> ColorSchemeMode.MonetDark
-        },
-        keyColor = if (appSettings.keyColor == 0) null else Color(appSettings.keyColor),
-        isDark = darkTheme,
-        paletteStyle = miuixPaletteStyle,
-        colorSpec = miuixColorSpec,
-    )
-
-    MiuixTheme(
-        controller = controller,
-        content = {
-            LaunchedEffect(darkTheme) {
-                val window = (context as? Activity)?.window ?: return@LaunchedEffect
-                WindowInsetsControllerCompat(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !darkTheme
-                    isAppearanceLightNavigationBars = !darkTheme
-                }
-            }
-            CompositionLocalProvider(
-                LocalContentColor provides MiuixTheme.colorScheme.onBackground,
-            ) {
-                content()
+    val seed = when {
+        appSettings.keyColor != 0 -> Color(appSettings.keyColor)
+        appSettings.colorMode.isMonet -> {
+            val configuration = LocalConfiguration.current
+            remember(context, configuration, darkTheme) {
+                (if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
             }
         }
-    )
+        else -> null
+    }
+    return remember(appSettings.colorMode, darkTheme, seed, miuixPaletteStyle, miuixColorSpec) {
+        ThemeController(
+            when (appSettings.colorMode) {
+                ColorMode.SYSTEM -> ColorSchemeMode.System
+                ColorMode.LIGHT -> ColorSchemeMode.Light
+                ColorMode.DARK -> ColorSchemeMode.Dark
+                ColorMode.MONET_SYSTEM -> ColorSchemeMode.MonetSystem
+                ColorMode.MONET_LIGHT -> ColorSchemeMode.MonetLight
+                ColorMode.MONET_DARK -> ColorSchemeMode.MonetDark
+            },
+            keyColor = seed,
+            isDark = darkTheme,
+            paletteStyle = miuixPaletteStyle,
+            colorSpec = miuixColorSpec,
+        )
+    }
 }
+
+internal fun Colors.withPureBlackBackground(): Colors = copy(background = Color.Black, surface = Color.Black)

@@ -53,6 +53,31 @@ class PublishedTranslationsTest(private val locale: String) {
         }
     }
 
+    @Test
+    fun settingsSupportingTextOmitsFullStopsAtTheEnd() {
+        val copy = translated.filterKeys {
+            (it.startsWith("settings_") && it.endsWith("_summary")) ||
+                it in setOf(
+                    "settings_exact_alarm_granted",
+                    "settings_exact_alarm_denied",
+                    "settings_semester_start_hint",
+                    "settings_ignore_battery_optimization_active",
+                    "widget_auto_revert_summary",
+                )
+        }
+        copy.forEach { (name, value) ->
+            assertFalse("$locale/$name has a trailing full stop", value.trimEnd().endsWith('.') || value.trimEnd().endsWith('。'))
+        }
+    }
+
+    @Test
+    fun exactAlarmStatusDoesNotDescribeTheClickGesture() {
+        val tap = Regex("tap to|click to|点击|點擊|點按|輕觸|轻触", RegexOption.IGNORE_CASE)
+        for (name in listOf("settings_exact_alarm_granted", "settings_exact_alarm_denied")) {
+            assertFalse("$locale/$name describes how to click the row", tap.containsMatchIn(translated.getValue(name)))
+        }
+    }
+
     private fun readStrings(directory: String, includeNonTranslatable: Boolean = false): Map<String, String> {
         val factory = DocumentBuilderFactory.newInstance().apply {
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)

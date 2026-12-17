@@ -9,10 +9,10 @@ import org.junit.Test
 class SettingsDefaultsTest {
     private val prefs = InstrumentationRegistry.getInstrumentation().targetContext
         .getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val keys = listOf("enable_blur", "enable_predictive_back")
+    private val keys = listOf("enable_blur", "enable_predictive_back", "enable_floating_bottom_bar")
 
     @Test
-    fun unsetPreferencesEnableBlurAndPredictiveBackWithoutWritingOverrides() = withRestoredSettings {
+    fun unsetPreferencesUseGlassNavigationAndEnableBlurAndPredictiveBack() = withRestoredSettings {
         val editor = prefs.edit()
         keys.forEach(editor::remove)
         assertTrue(editor.commit())
@@ -20,18 +20,21 @@ class SettingsDefaultsTest {
         val repository = SettingsRepositoryImpl()
         assertTrue(repository.enableBlur)
         assertTrue(repository.enablePredictiveBack)
+        assertFalse(repository.enableFloatingBottomBar)
         keys.forEach { assertFalse("Reading defaults must not persist them", prefs.contains(it)) }
     }
 
     @Test
-    fun savedDisabledValuesAreRespectedByNewRepositoryInstances() = withRestoredSettings {
+    fun savedValuesAreRespectedByNewRepositoryInstances() = withRestoredSettings {
         val repository = SettingsRepositoryImpl()
         repository.enableBlur = false
         repository.enablePredictiveBack = false
+        repository.enableFloatingBottomBar = true
 
         val restored = SettingsRepositoryImpl()
         assertFalse(restored.enableBlur)
         assertFalse(restored.enablePredictiveBack)
+        assertTrue(restored.enableFloatingBottomBar)
         keys.forEach { assertTrue(prefs.contains(it)) }
     }
 

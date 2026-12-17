@@ -3,29 +3,32 @@ package com.ovolife.app.ui.util
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import androidx.annotation.StringRes
+import com.ovolife.app.R
 import java.io.File
 import java.security.MessageDigest
 
 /** Verifies a downloaded update before handing it to the system installer. */
 object ApkVerifier {
 
-    /** Returns null when the APK is acceptable, otherwise a human-readable error. */
-    fun verify(context: Context, apkFile: File, requireNewer: Boolean = true): String? {
-        if (!apkFile.exists() || apkFile.length() == 0L) return "安装包不存在或为空"
+    /** Returns null when the APK is acceptable, otherwise a localized error identifier. */
+    @StringRes
+    fun verify(context: Context, apkFile: File, requireNewer: Boolean = true): Int? {
+        if (!apkFile.exists() || apkFile.length() == 0L) return R.string.update_package_missing
         val flags = PackageManager.GET_SIGNING_CERTIFICATES
         val archive = context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, flags)
-            ?: return "无法解析安装包"
-        if (archive.packageName != context.packageName) return "安装包包名不匹配"
+            ?: return R.string.update_package_unreadable
+        if (archive.packageName != context.packageName) return R.string.update_package_wrong_app
         val current = runCatching {
             context.packageManager.getPackageInfo(context.packageName, flags)
-        }.getOrNull() ?: return "无法读取当前应用信息"
+        }.getOrNull() ?: return R.string.update_package_verification_failed
         if (requireNewer && archive.longVersionCode <= current.longVersionCode) {
-            return "安装包版本不高于当前版本"
+            return R.string.update_package_not_newer
         }
         val archiveCerts = certificateDigests(archive)
         val currentCerts = certificateDigests(current)
-        if (archiveCerts.isEmpty() || currentCerts.isEmpty()) return "安装包缺少签名信息"
-        if (archiveCerts != currentCerts) return "安装包签名与当前应用不一致"
+        if (archiveCerts.isEmpty() || currentCerts.isEmpty()) return R.string.update_package_signature_missing
+        if (archiveCerts != currentCerts) return R.string.update_package_signature_mismatch
         return null
     }
 

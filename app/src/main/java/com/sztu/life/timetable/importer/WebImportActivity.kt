@@ -128,11 +128,9 @@ class WebImportActivity : ComponentActivity() {
                             webView = this
                             }
                         }.getOrElse { error ->
+                            android.util.Log.w("TimetableImport", "Page unavailable: ${error.javaClass.simpleName}")
                             android.widget.TextView(context).apply {
-                                text = this@WebImportActivity.getString(
-                                    R.string.web_import_webview_create_failed,
-                                    error.message ?: this@WebImportActivity.getString(R.string.web_import_unknown_error),
-                                )
+                                text = this@WebImportActivity.getString(R.string.web_import_webview_create_failed)
                                 setPadding(32, 32, 32, 32)
                             }
                         }

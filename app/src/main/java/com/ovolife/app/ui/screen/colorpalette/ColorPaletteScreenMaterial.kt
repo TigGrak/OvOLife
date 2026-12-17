@@ -93,8 +93,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.rememberDynamicColorScheme
+import com.materialkolor.material3.rememberDynamicColorScheme
 import com.ovolife.app.R
+import com.ovolife.app.ui.navigation3.MainPagerGestureMode
+import com.ovolife.app.ui.theme.supportedPaletteStyles
 import com.ovolife.app.ui.component.bottombar.useNavigationRail
 import com.ovolife.app.ui.component.material.SegmentedColumn
 import com.ovolife.app.ui.component.material.SegmentedDropdownItem
@@ -244,7 +246,7 @@ fun ColorPaletteScreenMaterial(
                     modifier = Modifier.padding(top = 4.dp),
                     content = listOf(
                         {
-                            val styles = PaletteStyle.entries
+                            val styles = supportedPaletteStyles
                             SegmentedDropdownItem(
                                 icon = Icons.Rounded.Style,
                                 title = stringResource(R.string.settings_color_style),
@@ -256,7 +258,7 @@ fun ColorPaletteScreenMaterial(
                             )
                         },
                         {
-                            val specs = ColorSpec.SpecVersion.entries
+                            val specs = supportedColorSpecs
                             SegmentedDropdownItem(
                                 icon = Icons.Rounded.DesignServices,
                                 title = stringResource(R.string.settings_color_spec),
@@ -300,16 +302,13 @@ fun ColorPaletteScreenMaterial(
                             )
                         },
                         {
+                            val gestureMode = MainPagerGestureMode.fromStored(uiState.pagerInterceptionMode)
                             SegmentedDropdownItem(
                                 icon = Icons.Rounded.ViewCarousel,
                                 title = stringResource(R.string.settings_pager_gesture_mode),
-                                items = listOf(
-                                    stringResource(R.string.settings_pager_gesture_native),
-                                    stringResource(R.string.settings_pager_gesture_cross_axis),
-                                    stringResource(R.string.settings_pager_gesture_ios_like),
-                                ),
-                                selectedIndex = uiState.pagerInterceptionMode,
-                                onItemSelected = actions.onSetPagerInterceptionMode,
+                                items = MainPagerGestureMode.entries.map { stringResource(it.label) },
+                                selectedIndex = gestureMode.ordinal,
+                                onItemSelected = { actions.onSetPagerInterceptionMode(MainPagerGestureMode.entries[it].storedValue) },
                             )
                         },
                     ),

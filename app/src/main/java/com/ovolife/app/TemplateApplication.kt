@@ -50,7 +50,7 @@ class TemplateApplication : Application(), ViewModelStoreOwner {
         settings.miuixMonet = false
         settings.enableBlur = true
         settings.enablePredictiveBack = true
-        settings.enableFloatingBottomBar = true
+        settings.enableFloatingBottomBar = false
         settings.enableFloatingBottomBarBlur = false
         settings.updateChannel = 2
         meta.edit().putBoolean("first_run_defaults", true).apply()

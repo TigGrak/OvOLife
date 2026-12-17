@@ -28,7 +28,7 @@ sealed interface CampusCardState {
     data object LoggedOut : CampusCardState
     data object Loading : CampusCardState
     data class Ready(val data: CampusCardData) : CampusCardState
-    data class Failed(val message: String) : CampusCardState
+    data object Failed : CampusCardState
 }
 
 /** Holds campus-card state and refreshes it through native HTTP using the saved session cookie. */
@@ -83,10 +83,11 @@ class CampusCardController(
                 _state.value = CampusCardState.LoggedOut
             } catch (error: Exception) {
                 ensureActive()
+                android.util.Log.w("CampusCard", "Refresh failed: ${error.javaClass.simpleName}")
                 _state.value = if (current is CampusCardState.Ready) {
                     current.copy(data = current.data.copy(refreshing = false))
                 } else {
-                    CampusCardState.Failed(error.message ?: "校园卡加载失败")
+                    CampusCardState.Failed
                 }
             }
         }

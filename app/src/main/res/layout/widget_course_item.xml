@@ -42,7 +42,7 @@
         android:id="@+id/course_badge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="已结束"
+        android:text="@string/widget_course_finished"
         android:textSize="9sp"
         android:visibility="gone" />
 

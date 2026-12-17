@@ -1,15 +1,20 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="settings_theme_group_interface">介面</string>
+    <string name="settings_theme_group_navigation">導覽</string>
+    <string name="settings_bottom_bar_style_default">預設</string>
+    <string name="settings_theme_pure_black">純黑背景</string>
+    <string name="settings_theme_pure_black_summary">深色模式下使用純黑背景</string>
     <string name="about_source_link">在%1$s 上檢視原始碼</string>
     <string name="home">首頁</string>
     <string name="settings">設定</string>
     <string name="about">關於</string>
     <string name="send_log">傳送日誌</string>
     <string name="settings_check_update">檢查更新</string>
-    <string name="settings_check_update_summary">開啟本應用程式時，自動檢查更新</string>
+    <string name="settings_check_update_summary">選擇啟動時檢查哪些更新</string>
     <string name="settings_check_prerelease">接收預發布版本</string>
-    <string name="settings_check_prerelease_summary">同時檢測 GitHub Pre-release 版本</string>
-    <string name="new_version_available">版本 %1$s 現已開放下載，點選開始更新。</string>
+    <string name="settings_check_prerelease_summary">同時檢查正式版和預覽版</string>
+    <string name="new_version_available">發現新版本：%1$s</string>
     <string name="update_changelog">更新說明</string>
     <string name="update">更新</string>
     <string name="save_log">儲存日誌</string>
@@ -24,16 +29,16 @@
     <string name="settings_theme_mode_system">跟隨系統</string>
     <string name="settings_theme_mode_light">淺色</string>
     <string name="settings_theme_mode_dark">深色</string>
-    <string name="settings_theme_summary">選擇應用的主題模式。</string>
+    <string name="settings_theme_summary">設定淺色、深色模式和強調色</string>
     <string name="settings_enable_predictive_back">預測式返回手勢</string>
-    <string name="settings_enable_predictive_back_summary">啟用預測式返回手勢支援。</string>
+    <string name="settings_enable_predictive_back_summary">側滑返回時預覽上一頁</string>
     <string name="settings_monet">啟用 Monet 配色</string>
     <string name="settings_key_color">主題色</string>
     <string name="settings_key_color_default">預設</string>
     <string name="settings_ui_mode">介面風格</string>
-    <string name="settings_ui_mode_summary">選擇應用程式的介面風格。</string>
+    <string name="settings_ui_mode_summary">在 Miuix 和 Material 之間切換</string>
     <string name="settings_page_scale">介面縮放</string>
-    <string name="settings_page_scale_summary">調整全域顯示比例。</string>
+    <string name="settings_page_scale_summary">調整文字和控制項大小</string>
     <string name="settings_color_spec">色彩規範</string>
     <string name="settings_color_style">色彩風格</string>
     <string name="color_blue">藍色</string>
@@ -52,19 +57,18 @@
     <string name="color_blue_grey">藍灰色</string>
     <string name="color_sakura">櫻花色</string>
     <string name="settings_enable_blur">模糊</string>
-    <string name="settings_enable_blur_summary">啟用頂部列與底部列的模糊效果。</string>
+    <string name="settings_enable_blur_summary">模糊頂部和底部導覽列背後的內容</string>
     <string name="settings_floating_bottom_bar">懸浮底部列</string>
-    <string name="settings_floating_bottom_bar_summary">使用 Apple 風格的懸浮底部列。</string>
+    <string name="settings_floating_bottom_bar_summary">讓導覽列懸浮在螢幕底部</string>
     <string name="settings_enable_glass">液態玻璃</string>
-    <string name="settings_enable_glass_summary">為懸浮底部列啟用液態玻璃效果。</string>
+    <string name="settings_enable_glass_summary">為懸浮底欄加入半透明玻璃效果</string>
     <string name="nav_rail_expand">展開側邊導覽列</string>
     <string name="nav_rail_collapse">收合側邊導覽列</string>
     <string name='settings_enable_swipe_dismiss'>橫移返回手勢</string>
-    <string name='settings_enable_swipe_dismiss_summary'>從螢幕邊緣橫移返回上一頁</string>
+    <string name="settings_enable_swipe_dismiss_summary">橫滑返回上一頁，不影響系統返回手勢</string>
     <string name='settings_pager_gesture_mode'>頁面切換手勢</string>
     <string name='settings_pager_gesture_native'>預設</string>
     <string name='settings_pager_gesture_cross_axis'>跨軸攔截</string>
-    <string name='settings_pager_gesture_ios_like'>iOS 風格</string>
     <string name="tab_timetable">課表</string>
     <string name="tab_campus">校園卡</string>
     <string name="tab_settings">設定</string>
@@ -98,7 +102,7 @@
     <string name="update_up_to_date">已是最新版本</string>
     <string name="update_check_failed">檢查更新失敗</string>
     <string name="update_new_version_title">發現新版本</string>
-    <string name="update_new_version_summary">有新的版本可用</string>
+    <string name="update_new_version_summary">有新版本可用</string>
     <string name="update_channel_never">不更新</string>
     <string name="update_channel_stable">僅正式版</string>
     <string name="update_channel_prerelease">包括預覽版</string>
@@ -114,7 +118,7 @@
     <string name="update_download_failed">下載失敗</string>
     <string name="update_notification_title">OvOLife 更新</string>
     <string name="update_notification_download_complete">OvOLife 下載完成</string>
-    <string name="update_notification_install_prompt">點擊安裝更新</string>
+    <string name="update_notification_install_prompt">安裝更新</string>
     <string name="update_notification_download_failed">OvOLife 下載失敗</string>
     <string name="update_notification_channel_name">應用程式更新</string>
     <string name="update_notification_channel_description">下載應用程式更新時的進度與結果通知</string>
@@ -127,7 +131,7 @@
     <string name="timetable_changes_teacher">教師變更：%1$s</string>
     <string name="timetable_changes_exams_added">新增考試：%1$s</string>
     <string name="timetable_changes_exams_removed">移除考試：%1$s</string>
-    <string name="settings_session_active">已登入（工作階段有效）</string>
+    <string name="settings_session_active">已登入</string>
     <string name="account_timetable_label">教務系統</string>
     <string name="account_campus_card_label">校園卡</string>
     <string name="account_timetable_summary">用於匯入學期課表</string>
@@ -140,11 +144,14 @@
     <string name="settings_auto_refresh_days">%1$d 天</string>
     <string name="settings_auto_refresh_never">不自動重新整理</string>
     <string name="settings_class_reminders">課程提醒</string>
-    <string name="settings_class_reminders_summary">上課前傳送本機通知</string>
+    <string name="settings_class_reminders_summary">上課前收到提醒</string>
     <string name="settings_reminder_lead_time">提前提醒</string>
-    <string name="settings_reminder_lead_time_summary">上課前多久傳送通知</string>
+    <string name="settings_reminder_lead_time_summary">設定上課前多久提醒</string>
     <string name="settings_reminder_minutes">%1$d 分鐘</string>
     <string name="settings_semester_start">學期起始日</string>
+    <string name="settings_semester_date_year">年</string>
+    <string name="settings_semester_date_month">月</string>
+    <string name="settings_semester_date_day">日</string>
     <string name="settings_semester_start_unset">未設定（依課表推算）</string>
     <string name="settings_clear_timetable">清除課表</string>
     <string name="settings_clear_timetable_summary">刪除課表、已儲存的教務登入和提醒</string>
@@ -155,11 +162,10 @@
     <string name="widget_auto_revert_never">不自動返回</string>
     <string name="widget_auto_revert_seconds">%1$d 秒</string>
     <string name="settings_background_autostart">背景執行與自動啟動</string>
-    <string name="settings_background_autostart_summary">允許自動啟動，避免通知被系統攔截</string>
+    <string name="settings_background_autostart_summary">重新啟動手機後也能收到提醒</string>
     <string name="settings_ignore_battery_optimization">忽略電池最佳化</string>
     <string name="settings_ignore_battery_optimization_summary">避免背景重新整理和通知受省電策略限制</string>
     <string name="campus_loading_title">正在載入校園卡</string>
-    <string name="campus_loading_subtitle">請稍候…</string>
     <string name="campus_logout_title">登出校園卡</string>
     <string name="campus_logout_summary">登出後需要重新輸入學號和驗證碼</string>
     <string name="campus_logout_summary_optional">登出後可能需要重新輸入學號和驗證碼</string>
@@ -200,10 +206,9 @@
     <string name="widget_footer_remaining">還剩 %1$d 節</string>
     <string name="web_import_https_only">只允許開啟學校網域的 HTTPS 頁面</string>
     <string name="web_navigation_external_blocked">已阻止離開學校網域的跳轉</string>
-    <string name="web_import_render_process_gone">WebView 算繪程序已結束，請重新開啟</string>
-    <string name="web_import_webview_create_failed">無法建立網頁檢視：%1$s</string>
-    <string name="web_import_unknown_error">未知錯誤</string>
-    <string name="web_import_read_page_failed">無法讀取頁面內容</string>
+    <string name="web_import_render_process_gone">課表網頁意外關閉，請重新開啟。</string>
+    <string name="web_import_webview_create_failed">無法開啟課表網頁，請重試。</string>
+    <string name="web_import_read_page_failed">無法讀取課表網頁</string>
     <string name="web_import_failed">匯入失敗，請確認已開啟課表頁</string>
     <string name="web_import_success">已匯入 %1$d 門課程</string>
     <string name="web_import_title">教務系統</string>
@@ -211,9 +216,9 @@
     <string name="web_import_url_label">教務系統網址</string>
     <string name="web_import_go">前往</string>
     <string name="web_login_create_failed">無法建立登入頁面</string>
-    <string name="web_login_connection_failed">無法連線教務系統：%1$s</string>
-    <string name="web_login_render_process_gone">WebView 算繪程序已結束，請重試</string>
-    <string name="web_login_no_session">登入成功但沒有取得工作階段，請重試</string>
+    <string name="web_login_connection_failed">無法連線至教務系統，請檢查網路後重試。</string>
+    <string name="web_login_render_process_gone">登入網頁意外關閉，請重試。</string>
+    <string name="web_login_no_session">未能完成登入，請重試。</string>
     <string-array name="weekday_short">
         <item>一</item>
         <item>二</item>
@@ -236,12 +241,13 @@
     <string name="password_hide">隱藏密碼</string>
     <string name="action_cancel">取消</string>
     <string name="timetable_preview_weeks">%1$d 週</string>
-    <string name="settings_ignore_battery_optimization_active">已加入電池最佳化白名單</string>
+    <string name="settings_ignore_battery_optimization_active">已允許應用程式在背景執行</string>
     <string name="settings_exact_alarm_title">精確鬧鐘權限</string>
-    <string name="settings_exact_alarm_granted">已授權，課程提醒可準時觸發</string>
-    <string name="settings_exact_alarm_denied">未授權，提醒可能延遲，點擊去授權</string>
+    <string name="settings_exact_alarm_granted">課程提醒和課表小工具可準時觸發</string>
+    <string name="settings_exact_alarm_denied">課程提醒和課表小工具更新可能延遲</string>
+    <string name="settings_exact_alarm_settings_unavailable">無法開啟鬧鐘和提醒設定。請在系統設定的特殊應用程式權限中查找。</string>
     <string name="campus_open_web_action">在網頁中查看</string>
-    <string name="settings_semester_start_hint">遠端校歷無法使用或未匹配目前學期時，保留此設定。</string>
+    <string name="settings_semester_start_hint">校曆無法使用或與本學期不符時，使用此日期</string>
     <string name="login_form_title_timetable">登入教務系統</string>
     <string name="login_form_title_campus">登入校園卡</string>
     <string name="login_form_loading">正在載入登入頁…</string>
@@ -255,9 +261,21 @@
     <string name="login_form_manual_login">使用網頁登入</string>
     <string name="login_form_page_unavailable">無法載入登入頁，請重試或使用網頁登入。</string>
     <string name="login_form_captcha_unavailable">無法讀取驗證碼圖片，請使用網頁登入。</string>
-    <string name="login_form_form_unavailable">目前登入頁結構不支援自動填入，請使用網頁登入。</string>
+    <string name="login_form_form_unavailable">暫時無法自動登入，請使用網頁登入。</string>
     <string name="login_form_inject_failed">自動登入失敗，請使用網頁登入。</string>
     <string name="login_form_web_verification">請在網頁中完成驗證；按返回鍵取消。</string>
+    <string name="timetable_refresh_failed_summary">仍可從教務網站手動匯入課表</string>
+    <string name="campus_load_failed_summary">可重試或從校園卡網頁查看</string>
+    <string name="update_package_unreadable">更新安裝檔已損毀或無法讀取</string>
+    <string name="update_package_wrong_app">此安裝檔不適用於 OvOLife</string>
+    <string name="update_package_not_newer">此更新不比已安裝的版本新</string>
+    <string name="update_package_signature_missing">無法驗證更新簽章</string>
+    <string name="update_package_signature_mismatch">更新簽章與已安裝的應用程式不符</string>
+    <string name="widget_loading_today">正在載入今日課程…</string>
+    <string name="widget_course_finished">已結束</string>
+    <string name="widget_toggle_day">在今天和明天之間切換</string>
+    <string name="widget_open_campus_code">開啟校園碼</string>
+    <string name="widget_no_classes">沒有課程</string>
 </resources>
 
 

@@ -57,13 +57,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.text.KeyboardOptions
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import com.ovolife.app.ui.component.dialog.MiuixPopupCard
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 
 /**
- * Dialog container following the UI skills: Miuix `OverlayDialog` in Miuix mode, Material 3
+ * A KernelSU-style glass card in Miuix mode, Material 3
  * surface dialog in Material mode. Buttons live in the content slot for both hosts.
  */
 @Composable
@@ -75,7 +76,7 @@ fun AppDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     when (LocalUiMode.current) {
-        UiMode.Miuix -> OverlayDialog(
+        UiMode.Miuix -> MiuixPopupCard(
             show = show,
             title = title,
             summary = summary,
@@ -272,7 +273,7 @@ fun AppTextField(
     }
 }
 
-/** Dialog action row; uses Miuix `TextButton` or Material 3 `TextButton` per current mode. */
+/** Dialog action row, styled to match its Miuix or Material container. */
 @Composable
 fun AppDialogActions(
     confirmText: String,
@@ -286,22 +287,21 @@ fun AppDialogActions(
     when (LocalUiMode.current) {
         UiMode.Miuix -> Row(
             modifier = Modifier.fillMaxWidth().padding(top = topPadding),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp),
         ) {
             if (onDismiss != null) {
-                MiuixTextButton(
-                    text = resolvedDismissText,
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                )
+                GlassDialogButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                    MiuixText(resolvedDismissText)
+                }
             }
-            MiuixTextButton(
-                text = confirmText,
+            GlassDialogButton(
                 onClick = onConfirm,
                 enabled = confirmEnabled,
                 modifier = Modifier.weight(1f),
-                colors = MiuixButtonDefaults.textButtonColorsPrimary(),
-            )
+                role = GlassDialogButtonRole.Primary,
+            ) {
+                MiuixText(confirmText)
+            }
         }
 
         UiMode.Material -> Row(

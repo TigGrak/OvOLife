@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +40,6 @@ import com.ovolife.app.R
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
 import com.ovolife.app.ui.util.BlurredBar
-import com.ovolife.app.ui.util.rememberBlurBackdrop
 import com.sztu.life.SztuServices
 import com.sztu.life.login.LoginCard
 import com.sztu.life.session.SessionKind
@@ -52,7 +52,10 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRenderEffectSupported
 
 @Composable
 fun TimetablePager(
@@ -76,7 +79,6 @@ private fun TimetableHost(
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableIntStateOf(0) }
-    var fallbackMessage by remember { mutableStateOf("") }
     var fallbackDialogVisible by remember { mutableStateOf(false) }
     var loginBusy by remember { mutableStateOf(false) }
 
@@ -138,8 +140,7 @@ private fun TimetableHost(
             }
             TimetableRefreshResult.Superseded -> Unit
             TimetableRefreshResult.SessionExpired -> startLogin()
-            is TimetableRefreshResult.Failure -> {
-                fallbackMessage = result.message
+            TimetableRefreshResult.Failure -> {
                 fallbackDialogVisible = true
             }
         }
@@ -159,23 +160,21 @@ private fun TimetableHost(
             contentBottomPadding = contentBottomPadding,
         )
     } else {
-        Box(modifier = Modifier.fillMaxSize().background(colors.pageBackground)) {
-            TimetableContent(
-                timetable = timetable,
-                preferences = preferences,
-                colors = colors,
-                onImport = { startLogin() },
-                onRefresh = { startRefresh() },
-                refreshing = refreshing || loginBusy,
-                contentBottomPadding = contentBottomPadding,
-            )
-        }
+        TimetableContent(
+            timetable = timetable,
+            preferences = preferences,
+            colors = colors,
+            onImport = { startLogin() },
+            onRefresh = { startRefresh() },
+            refreshing = refreshing || loginBusy,
+            contentBottomPadding = contentBottomPadding,
+        )
     }
 
     AppDialog(
         show = fallbackDialogVisible,
         title = stringResource(R.string.timetable_refresh_failed),
-        summary = fallbackMessage,
+        summary = stringResource(R.string.timetable_refresh_failed_summary),
         onDismissRequest = { fallbackDialogVisible = false },
     ) {
         AppDialogActions(
@@ -197,7 +196,7 @@ private fun EmptyTimetablePage(
         UiMode.Miuix -> {
             val scrollBehavior = MiuixScrollBehavior()
             val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
-            val backdrop = rememberBlurBackdrop(enableBlur)
+            val backdrop = rememberTimetableBackdrop(enableBlur, colors.pageBackground)
             val barColor = if (backdrop != null) Color.Transparent else colors.pageBackground
             MiuixScaffold(
                 modifier = Modifier.fillMaxSize(),
@@ -216,7 +215,12 @@ private fun EmptyTimetablePage(
                     }
                 },
             ) { innerPadding ->
-                Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                        .background(colors.pageBackground),
+                ) {
                     com.sztu.life.timetable.ui.TimetableEmptyState(
                         colors = colors,
                         onImport = onImport,
@@ -262,4 +266,12 @@ private fun EmptyTimetablePage(
             }
         }
     }
+}
+
+@Composable
+internal fun rememberTimetableBackdrop(enabled: Boolean, pageBackground: Color): LayerBackdrop? {
+    if (!enabled || !isRenderEffectSupported()) return null
+    // The opaque background is drawn inside the capture. Invalidate that capture on palette
+    // changes without giving the timetable itself a new key (which would reset its pager/scroll).
+    return key(pageBackground) { rememberLayerBackdrop() }
 }

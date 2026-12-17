@@ -45,11 +45,27 @@ enum class ColorMode(val value: Int) {
     }
 }
 
+internal fun ColorMode.usesDarkColors(systemDark: Boolean): Boolean =
+    isDark || (isSystem && systemDark)
+
+internal fun themeModeForFollowSystem(followSystem: Boolean, darkColors: Boolean): ColorMode =
+    if (followSystem) ColorMode.SYSTEM else if (darkColors) ColorMode.DARK else ColorMode.LIGHT
+
+// Miuix rc06 handles CMF and selects the 2026 spec internally. Keep the Material
+// picker and fallback behavior unchanged when switching from a Miuix CMF palette.
+internal val miuixPaletteStyles: List<PaletteStyle> = PaletteStyle.KnownStyles
+internal val supportedPaletteStyles = miuixPaletteStyles.filterNot { it is PaletteStyle.Cmf }
+
+internal fun paletteStyleOrDefault(name: String?, allowCmf: Boolean = false): PaletteStyle =
+    (if (allowCmf) miuixPaletteStyles else supportedPaletteStyles).firstOrNull { it.name == name }
+        ?: PaletteStyle.TonalSpot
+
 data class AppSettings(
     val colorMode: ColorMode,
     val keyColor: Int,
     val paletteStyle: PaletteStyle,
     val colorSpec: ColorSpec.SpecVersion,
+    val miuixPureBlack: Boolean = false,
 )
 
 object ThemeController {
@@ -74,12 +90,10 @@ object ThemeController {
 
         val colorMode = ColorMode.fromValue(colorModeValue)
         val keyColor = prefs.getInt("key_color", 0)
-        val paletteStyleStr = prefs.getString("color_style", PaletteStyle.TonalSpot.name)
-        val paletteStyle = try {
-            PaletteStyle.valueOf(paletteStyleStr!!)
-        } catch (_: Exception) {
-            PaletteStyle.TonalSpot
-        }
+        val paletteStyle = paletteStyleOrDefault(
+            prefs.getString("color_style", null),
+            allowCmf = uiMode == "miuix",
+        )
         val colorSpecStr = prefs.getString("color_spec", ColorSpec.SpecVersion.Default.name)
         val colorSpec = try {
             ColorSpec.SpecVersion.valueOf(colorSpecStr!!)
@@ -87,7 +101,13 @@ object ThemeController {
             ColorSpec.SpecVersion.Default
         }
 
-        return AppSettings(colorMode, keyColor, paletteStyle, colorSpec)
+        return AppSettings(
+            colorMode = colorMode,
+            keyColor = keyColor,
+            paletteStyle = paletteStyle,
+            colorSpec = colorSpec,
+            miuixPureBlack = prefs.getBoolean("miuix_pure_black", false),
+        )
     }
 }
 

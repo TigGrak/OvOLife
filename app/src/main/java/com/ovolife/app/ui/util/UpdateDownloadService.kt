@@ -81,13 +81,13 @@ class UpdateDownloadService : Service() {
                     }
                 }
                 UpdateDownloadValidation.validateLength(total, written)?.let {
-                    error(getString(R.string.update_download_incomplete))
+                    throw DownloadFailure(R.string.update_download_incomplete)
                 }
                 val actual = digest.digest().joinToString("") { "%02x".format(it) }
                 UpdateDownloadValidation.validateSha256(expectedSha, actual)?.let {
-                    error(getString(R.string.update_package_verification_failed))
+                    throw DownloadFailure(R.string.update_package_verification_failed)
                 }
-                ApkVerifier.verify(this, temp, requireNewer = true)?.let { error(it) }
+                ApkVerifier.verify(this, temp, requireNewer = true)?.let { throw DownloadFailure(it) }
                 if (target.exists()) target.delete()
                 if (!temp.renameTo(target)) {
                     temp.copyTo(target, overwrite = true)
@@ -99,7 +99,9 @@ class UpdateDownloadService : Service() {
             }
         } catch (error: Exception) {
             temp.delete()
-            showFailed(error.message ?: getString(R.string.update_download_failed))
+            val message = (error as? DownloadFailure)?.messageRes ?: R.string.update_download_failed
+            android.util.Log.w("UpdateDownload", "Download failed: ${error.javaClass.simpleName}")
+            showFailed(getString(message))
         } finally {
             downloading = false
             runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
@@ -152,6 +154,8 @@ class UpdateDownloadService : Service() {
                 .build(),
         )
     }
+
+    private class DownloadFailure(@androidx.annotation.StringRes val messageRes: Int) : Exception()
 
     private fun showFailed(message: String) {
         val manager = getSystemService(NotificationManager::class.java) ?: return

@@ -58,6 +58,8 @@ class MainActivityViewModel(
     private companion object {
         val observedKeys = setOf(
             "color_mode",
+            "miuix_monet",
+            "miuix_pure_black",
             "key_color",
             "color_style",
             "color_spec",

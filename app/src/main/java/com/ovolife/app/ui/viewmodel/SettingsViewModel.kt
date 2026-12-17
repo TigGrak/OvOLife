@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import com.ovolife.app.data.repository.SettingsRepository
 import com.ovolife.app.data.repository.SettingsRepositoryImpl
 import com.ovolife.app.ui.screen.settings.SettingsUiState
+import com.ovolife.app.ui.navigation3.MainPagerGestureMode
 import com.ovolife.app.ui.theme.ColorMode
 
 class SettingsViewModel(
@@ -30,10 +31,11 @@ class SettingsViewModel(
             val updateChannel = repo.updateChannel
             val themeMode = repo.themeMode
             val miuixMonet = repo.miuixMonet
+            val miuixPureBlack = repo.miuixPureBlack
             val keyColor = repo.keyColor
             val enablePredictiveBack = repo.enablePredictiveBack
             val enableSwipeDismiss = repo.enableSwipeDismiss
-            val pagerInterceptionMode = repo.pagerInterceptionMode
+            val pagerInterceptionMode = MainPagerGestureMode.fromStored(repo.pagerInterceptionMode).storedValue
             val enableBlur = repo.enableBlur
             val enableFloatingBottomBar = repo.enableFloatingBottomBar
             val enableFloatingBottomBarBlur = repo.enableFloatingBottomBarBlur
@@ -50,6 +52,7 @@ class SettingsViewModel(
                     updateChannel = updateChannel,
                     themeMode = themeMode,
                     miuixMonet = miuixMonet,
+                    miuixPureBlack = miuixPureBlack,
                     keyColor = keyColor,
                     enablePredictiveBack = enablePredictiveBack,
                     enableSwipeDismiss = enableSwipeDismiss,
@@ -150,6 +153,11 @@ class SettingsViewModel(
         _uiState.update { it.copy(miuixMonet = enabled, themeMode = newThemeMode) }
     }
 
+    fun setMiuixPureBlack(enabled: Boolean) {
+        repo.miuixPureBlack = enabled
+        _uiState.update { it.copy(miuixPureBlack = enabled) }
+    }
+
     fun setKeyColor(color: Int) {
         repo.keyColor = color
         _uiState.update { it.copy(keyColor = color) }
@@ -176,7 +184,7 @@ class SettingsViewModel(
     }
 
     fun setPagerInterceptionMode(mode: Int) {
-        val effectiveMode = mode.coerceIn(0, 2)
+        val effectiveMode = MainPagerGestureMode.fromStored(mode).storedValue
         repo.pagerInterceptionMode = effectiveMode
         _uiState.update { it.copy(pagerInterceptionMode = effectiveMode) }
     }

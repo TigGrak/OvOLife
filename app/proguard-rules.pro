@@ -4,15 +4,15 @@
 }
 -keep class com.ovolife.app.ui.component.markdown.MarkdownScrollInterface { *; }
 
-# kotlinx.serialization generated serializers and their companion fields.
--keepattributes *Annotation*, InnerClasses
--keepclassmembers class **$$serializer {
-    *;
-}
--keepclasseswithmembers class ** {
-    kotlinx.serialization.KSerializer serializer(...);
-}
+# kotlinx.serialization ships R8 rules for reflective serializer lookup. OvOLife's
+# persisted timetable and remote calendar use generated serializers explicitly, so
+# do not pin all model members or serializers from every dependency.
 
-# WebView callbacks and manifest components are kept by AGP; avoid stripping model fields
-# used by kotlinx.serialization reflection in release builds.
--keep class com.sztu.life.timetable.model.** { *; }
+# Release builds do not include the Compose profiler. Discard compiler-generated
+# trace hooks across app and dependencies; composition, animations, frame stats and
+# startup/baseline profiles still run normally. Debug retains tracing.
+-assumenosideeffects public class androidx.compose.runtime.ComposerKt {
+    public static boolean isTraceInProgress() return false;
+    public static void traceEventStart(...);
+    public static void traceEventEnd();
+}

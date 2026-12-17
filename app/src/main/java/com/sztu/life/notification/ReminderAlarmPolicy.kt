@@ -1,6 +1,7 @@
 package com.sztu.life.notification
 
 import android.app.AlarmManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -56,7 +57,21 @@ object ReminderAlarmPolicy {
             context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() ?: false
         }
 
-    fun requestIntent(context: Context): Intent =
-        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-            .setData(Uri.parse("package:${context.packageName}"))
+    internal fun openExactAlarmSettings(context: Context, launch: (Intent) -> Unit): Boolean {
+        val appPage = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+            .setData(Uri.fromParts("package", context.packageName, null))
+        val listPage = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+        // Some OEM Settings builds register only the package-less special-access list.
+        for (intent in listOf(appPage, listPage)) {
+            try {
+                launch(intent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // Try the next supported Settings route.
+            } catch (_: SecurityException) {
+                // Some OEMs gate the direct route but expose the list.
+            }
+        }
+        return false
+    }
 }

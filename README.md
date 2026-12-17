@@ -28,7 +28,7 @@ OvOLife 提供课表、校园卡、课程提醒与桌面小组件，支持 Miuix
 
 ## 构建
 
-环境要求：JDK 21+（当前使用 Java 25 / Android Studio JBR，Gradle toolchain 21）；Android SDK 37、Gradle Wrapper。
+环境要求：JDK 21+（当前使用 Java 25 / Android Studio JBR，Gradle toolchain 21）；Android SDK 37.2、Gradle Wrapper。
 
 ```bash
 # Windows

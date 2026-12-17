@@ -1,22 +1,21 @@
 package com.ovolife.app.ui.component.bottombar
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,14 +26,18 @@ import com.ovolife.app.ui.component.FloatingBottomBar
 import com.ovolife.app.ui.component.FloatingBottomBarItem
 import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBar
 import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBarBlur
-import com.ovolife.app.ui.util.BlurredBar
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AppSettings
+import top.yukonga.miuix.kmp.icon.symbol.Schedule
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -53,43 +56,32 @@ fun BottomBarMiuix(
             icon = destination.icon,
         )
     }
+    // Match the KSU tap guard so gaps in the glass bar don't activate the page underneath.
+    val guardedModifier = modifier.pointerInput(Unit) { detectTapGestures {} }
     if (!enableFloatingBottomBar) {
-        BlurredBar(blurBackdrop) {
-            NavigationBar(
-                modifier = modifier,
-                color = if (blurBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                content = {
-                    items.forEachIndexed { index, item ->
-                        NavigationBarItem(
-                            modifier = Modifier.weight(1f),
-                            icon = item.icon,
-                            label = item.label,
-                            selected = mainState.selectedPage == index,
-                            onClick = {
-                                mainState.animateToPage(index)
-                            }
-                        )
-                    }
-                }
-            )
-        }
+        GlassNavigationBar(
+            items = items.map { GlassNavigationItem(icon = it.icon, label = it.label) },
+            selectedIndex = mainState.selectedPage,
+            onSelect = mainState::animateToPage,
+            backdrop = blurBackdrop,
+            modifier = guardedModifier.padding(horizontal = 24.dp).widthIn(max = 400.dp),
+        )
     } else {
+        val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val bottomPadding = if (navigationInset > 0.dp) navigationInset + 8.dp else 28.dp
+        val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+        val sidePadding = ((windowWidth - 252.dp) / 2).coerceIn(0.dp, 28.dp)
         FloatingBottomBar(
-            modifier = modifier
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                )
-                .padding(bottom = 12.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
-            selectedIndex = { mainState.selectedPage },
+            modifier = guardedModifier.padding(start = sidePadding, end = sidePadding, bottom = bottomPadding),
+            selectedIndex = mainState.selectedPage,
             onSelected = { mainState.animateToPage(it) },
             backdrop = backdrop,
             tabsCount = items.size,
-            isBlurEnabled = enableFloatingBottomBarBlur,
+            isBlurEnabled = enableFloatingBottomBarBlur && isRuntimeShaderSupported(),
         ) {
             items.forEachIndexed { index, item ->
                 FloatingBottomBarItem(
+                    selected = mainState.selectedPage == index,
                     onClick = {
                         mainState.animateToPage(index)
                     },
@@ -119,8 +111,8 @@ enum class BottomBarDestination(
     @get:StringRes val label: Int,
     val icon: ImageVector,
 ) {
-    Timetable(R.string.tab_timetable, Icons.Rounded.CalendarMonth),
+    Timetable(R.string.tab_timetable, MiuixIcons.Symbol.Schedule.toImageVector()),
     CampusCard(R.string.tab_campus, Icons.Rounded.CreditCard),
-    Setting(R.string.tab_settings, Icons.Rounded.Settings)
+    Setting(R.string.tab_settings, MiuixIcons.Symbol.AppSettings.toImageVector())
 }
 

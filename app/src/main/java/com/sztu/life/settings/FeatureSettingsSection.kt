@@ -3,6 +3,7 @@ package com.sztu.life.settings
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -12,14 +13,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -30,32 +24,23 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.School
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.toLocalDateTime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ovolife.app.R
 import com.ovolife.app.templateApp
+import com.ovolife.app.ui.util.LocalPageBackdrop
 import com.sztu.life.SztuServices
 import com.ovolife.app.ui.component.material.SegmentedColumn
 import com.ovolife.app.ui.component.material.SegmentedDropdownItem
@@ -66,25 +51,18 @@ import com.sztu.life.notification.ReminderAlarmPolicy
 import com.sztu.life.notification.ReminderScheduler
 import com.sztu.life.session.SessionKind
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.TextButton
+import androidx.compose.material3.Icon
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val REFRESH_DAYS = listOf(1, 3, 7, 14, 30)
 private val REMINDER_MINUTES = listOf(5, 10, 15, 30)
 
-/**
- * Shared notification toggle for both Miuix and Material: the preference only becomes true after
- * POST_NOTIFICATIONS is actually granted (Android 13+).
- */
 private data class ExactAlarmPermissionUiState(
     val needsPermission: Boolean,
-    val request: () -> Unit,
+    val openSettings: () -> Unit,
 )
 
 @Composable
@@ -103,8 +81,8 @@ private fun rememberExactAlarmPermissionState(): ExactAlarmPermissionUiState {
     }
     val needsPermission = ReminderAlarmPolicy.requiresExactAlarmPermission(Build.VERSION.SDK_INT) && !canExact
     return ExactAlarmPermissionUiState(needsPermission) {
-        if (needsPermission) {
-            runCatching { launcher.launch(ReminderAlarmPolicy.requestIntent(context)) }
+        if (!ReminderAlarmPolicy.openExactAlarmSettings(context) { launcher.launch(it) }) {
+            Toast.makeText(context, R.string.settings_exact_alarm_settings_unavailable, Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -121,7 +99,7 @@ private fun rememberNotificationsToggle(): (Boolean) -> Unit {
         if (granted && pendingEnable) {
             services.featurePreferences.update { it.copy(notificationsEnabled = true) }
             ReminderScheduler.reschedule(context)
-            exactAlarm.request()
+            if (exactAlarm.needsPermission) exactAlarm.openSettings()
         }
         pendingEnable = false
     }
@@ -141,7 +119,7 @@ private fun rememberNotificationsToggle(): (Boolean) -> Unit {
             } else {
                 services.featurePreferences.update { it.copy(notificationsEnabled = true) }
                 ReminderScheduler.reschedule(context)
-                exactAlarm.request()
+                if (exactAlarm.needsPermission) exactAlarm.openSettings()
             }
         }
     }
@@ -181,8 +159,7 @@ fun FeatureSettingsCardMiuix() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var clearConfirm by remember { mutableStateOf(false) }
-    var showSemesterDialog by remember { mutableStateOf(false) }
-    val colorScheme = MiuixTheme.colorScheme
+    var showSemesterDialog by rememberSaveable { mutableStateOf(false) }
     val toggleNotifications = rememberNotificationsToggle()
     val exactAlarm = rememberExactAlarmPermissionState()
     val refreshDayLabels = REFRESH_DAYS.map { stringResource(R.string.settings_auto_refresh_days, it) } +
@@ -197,28 +174,13 @@ fun FeatureSettingsCardMiuix() {
         SwitchPreference(
             title = stringResource(R.string.settings_show_weekends),
             summary = stringResource(R.string.settings_show_weekends_summary),
-            startAction = {
-                Icon(
-                    Icons.Rounded.CalendarMonth,
-                    contentDescription = null,
-                    tint = colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-            },
             checked = features.showWeekends,
             onCheckedChange = { value -> services.featurePreferences.update { it.copy(showWeekends = value) } },
         )
-        OverlayDropdownPreference(
+        GlassDropdownPreference(
+            backdrop = LocalPageBackdrop.current,
             title = stringResource(R.string.settings_auto_refresh),
             summary = stringResource(R.string.settings_auto_refresh_summary),
-            startAction = {
-                Icon(
-                    Icons.Rounded.Refresh,
-                    contentDescription = null,
-                    tint = colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-            },
             items = refreshDayLabels,
             selectedIndex = REFRESH_DAYS.indexOf(features.autoRefreshDays)
                 .let { if (it < 0) REFRESH_DAYS.size else it },
@@ -231,14 +193,6 @@ fun FeatureSettingsCardMiuix() {
         SwitchPreference(
             title = stringResource(R.string.settings_class_reminders),
             summary = stringResource(R.string.settings_class_reminders_summary),
-            startAction = {
-                Icon(
-                    Icons.Rounded.NotificationsActive,
-                    contentDescription = null,
-                    tint = colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-            },
             checked = features.notificationsEnabled,
             onCheckedChange = { value -> toggleNotifications(value) },
         )
@@ -247,17 +201,10 @@ fun FeatureSettingsCardMiuix() {
             enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(220)),
             exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150)),
         ) {
-            OverlayDropdownPreference(
+            GlassDropdownPreference(
+                backdrop = LocalPageBackdrop.current,
                 title = stringResource(R.string.settings_reminder_lead_time),
                 summary = stringResource(R.string.settings_reminder_lead_time_summary),
-                startAction = {
-                    Icon(
-                        Icons.Rounded.NotificationsActive,
-                        contentDescription = null,
-                        tint = colorScheme.onBackground,
-                        modifier = Modifier.padding(end = 6.dp),
-                    )
-                },
                 items = reminderMinuteLabels,
                 selectedIndex = REMINDER_MINUTES.indexOf(features.reminderMinutes).coerceAtLeast(0),
                 onSelectedIndexChange = { index ->
@@ -266,11 +213,8 @@ fun FeatureSettingsCardMiuix() {
                 },
             )
         }
-        AnimatedVisibility(
-            visible = features.notificationsEnabled,
-            enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(220)),
-            exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150)),
-        ) {
+        // The timetable widget uses exact alarms even with class reminders disabled.
+        if (ReminderAlarmPolicy.requiresExactAlarmPermission(Build.VERSION.SDK_INT)) {
             ArrowPreference(
                 title = stringResource(R.string.settings_exact_alarm_title),
                 summary = stringResource(
@@ -280,28 +224,12 @@ fun FeatureSettingsCardMiuix() {
                         R.string.settings_exact_alarm_granted
                     },
                 ),
-                startAction = {
-                    Icon(
-                        Icons.Rounded.NotificationsActive,
-                        contentDescription = null,
-                        tint = colorScheme.onBackground,
-                        modifier = Modifier.padding(end = 6.dp),
-                    )
-                },
-                onClick = { exactAlarm.request() },
+                onClick = exactAlarm.openSettings,
             )
         }
         ArrowPreference(
             title = accountLabel(AccountKind.TIMETABLE),
             summary = sessionSummary(services, AccountKind.TIMETABLE, SessionKind.TIMETABLE),
-            startAction = {
-                Icon(
-                    Icons.Rounded.School,
-                    contentDescription = null,
-                    tint = colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-            },
             onClick = {
                 templateApp.services.timetableLoginTrigger.value++
                 scope.launch { mainPagerState.animateToPage(0) }
@@ -310,14 +238,6 @@ fun FeatureSettingsCardMiuix() {
         ArrowPreference(
             title = accountLabel(AccountKind.CAMPUS_CARD),
             summary = sessionSummary(services, AccountKind.CAMPUS_CARD, SessionKind.CAMPUS_CARD),
-            startAction = {
-                Icon(
-                    Icons.Rounded.CreditCard,
-                    contentDescription = null,
-                    tint = colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-            },
             onClick = { templateApp.services.campusLoginTrigger.value++
                 scope.launch { mainPagerState.animateToPage(1) } },
         )
@@ -325,43 +245,25 @@ fun FeatureSettingsCardMiuix() {
             title = stringResource(R.string.settings_semester_start),
             summary = features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
                 "\n" + stringResource(R.string.settings_semester_start_hint),
-            startAction = {
-                Icon(
-                    Icons.Rounded.CalendarMonth,
-                    contentDescription = null,
-                    tint = colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-            },
             onClick = { showSemesterDialog = true },
         )
         ArrowPreference(
             title = stringResource(R.string.settings_clear_timetable),
             summary = stringResource(R.string.settings_clear_timetable_summary),
-            startAction = {
-                Icon(
-                    Icons.Rounded.Delete,
-                    contentDescription = null,
-                    tint = colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-            },
             onClick = { clearConfirm = true },
         )
     }
 
-    if (showSemesterDialog) {
-        SemesterStartDialog(
-            current = features.semesterStart,
-            dark = colorScheme.background.luminance() < 0.5f,
-            onDismiss = { showSemesterDialog = false },
-            onSave = { value ->
-                services.featurePreferences.update { it.copy(semesterStart = value) }
-                ReminderScheduler.reschedule(context)
-                showSemesterDialog = false
-            },
-        )
-    }
+    SemesterStartDialog(
+        show = showSemesterDialog,
+        current = features.semesterStart,
+        onDismiss = { showSemesterDialog = false },
+        onSave = { value ->
+            services.featurePreferences.update { it.copy(semesterStart = value) }
+            ReminderScheduler.reschedule(context)
+            showSemesterDialog = false
+        },
+    )
 
     if (clearConfirm) {
         ConfirmDialog(
@@ -384,7 +286,7 @@ fun FeatureSettingsColumnMaterial() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var clearConfirm by remember { mutableStateOf(false) }
-    var showSemesterDialog by remember { mutableStateOf(false) }
+    var showSemesterDialog by rememberSaveable { mutableStateOf(false) }
     val toggleNotifications = rememberNotificationsToggle()
     val exactAlarm = rememberExactAlarmPermissionState()
     val refreshDayLabels = REFRESH_DAYS.map { stringResource(R.string.settings_auto_refresh_days, it) } +
@@ -446,29 +348,23 @@ fun FeatureSettingsColumnMaterial() {
                 )
                 }
             }
-            add {
-                AnimatedVisibility(
-                    visible = features.notificationsEnabled,
-                    enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(220)),
-                    exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150)),
-                ) {
-                    SegmentedListItem(
-                        onClick = { exactAlarm.request() },
-                        headlineContent = { Text(stringResource(R.string.settings_exact_alarm_title)) },
-                        supportingContent = {
-                            Text(
-                                stringResource(
-                                    if (exactAlarm.needsPermission) {
-                                        R.string.settings_exact_alarm_denied
-                                    } else {
-                                        R.string.settings_exact_alarm_granted
-                                    },
-                                ),
-                            )
-                        },
-                        leadingContent = { Icon(Icons.Rounded.NotificationsActive, null) },
-                    )
-                }
+            if (ReminderAlarmPolicy.requiresExactAlarmPermission(Build.VERSION.SDK_INT)) add {
+                SegmentedListItem(
+                    onClick = exactAlarm.openSettings,
+                    headlineContent = { Text(stringResource(R.string.settings_exact_alarm_title)) },
+                    supportingContent = {
+                        Text(
+                            stringResource(
+                                if (exactAlarm.needsPermission) {
+                                    R.string.settings_exact_alarm_denied
+                                } else {
+                                    R.string.settings_exact_alarm_granted
+                                },
+                            ),
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Rounded.NotificationsActive, null) },
+                )
             }
             add {
                 SegmentedListItem(
@@ -480,7 +376,7 @@ fun FeatureSettingsColumnMaterial() {
                     supportingContent = {
                         Text(sessionSummary(services, AccountKind.TIMETABLE, SessionKind.TIMETABLE))
                     },
-                    leadingContent = { androidx.compose.material3.Icon(Icons.Rounded.School, null) },
+                    leadingContent = { Icon(Icons.Rounded.School, null) },
                 )
             }
             add {
@@ -491,7 +387,7 @@ fun FeatureSettingsColumnMaterial() {
                     supportingContent = {
                         Text(sessionSummary(services, AccountKind.CAMPUS_CARD, SessionKind.CAMPUS_CARD))
                     },
-                    leadingContent = { androidx.compose.material3.Icon(Icons.Rounded.CreditCard, null) },
+                    leadingContent = { Icon(Icons.Rounded.CreditCard, null) },
                 )
             }
             add {
@@ -504,7 +400,7 @@ fun FeatureSettingsColumnMaterial() {
                                 "\n" + stringResource(R.string.settings_semester_start_hint),
                         )
                     },
-                    leadingContent = { androidx.compose.material3.Icon(Icons.Rounded.CalendarMonth, null) },
+                    leadingContent = { Icon(Icons.Rounded.CalendarMonth, null) },
                 )
             }
             add {
@@ -512,24 +408,22 @@ fun FeatureSettingsColumnMaterial() {
                     onClick = { clearConfirm = true },
                     headlineContent = { Text(stringResource(R.string.settings_clear_timetable)) },
                     supportingContent = { Text(stringResource(R.string.settings_clear_timetable_summary)) },
-                    leadingContent = { androidx.compose.material3.Icon(Icons.Rounded.Delete, null) },
+                    leadingContent = { Icon(Icons.Rounded.Delete, null) },
                 )
             }
         },
     )
 
-    if (showSemesterDialog) {
-        SemesterStartDialog(
-            current = features.semesterStart,
-            dark = androidx.compose.material3.MaterialTheme.colorScheme.surface.luminance() < 0.5f,
-            onDismiss = { showSemesterDialog = false },
-            onSave = { value ->
-                services.featurePreferences.update { it.copy(semesterStart = value) }
-                ReminderScheduler.reschedule(context)
-                showSemesterDialog = false
-            },
-        )
-    }
+    SemesterStartDialog(
+        show = showSemesterDialog,
+        current = features.semesterStart,
+        onDismiss = { showSemesterDialog = false },
+        onSave = { value ->
+            services.featurePreferences.update { it.copy(semesterStart = value) }
+            ReminderScheduler.reschedule(context)
+            showSemesterDialog = false
+        },
+    )
 
     if (clearConfirm) {
         ConfirmDialog(
@@ -565,58 +459,3 @@ private fun ConfirmDialog(
         )
     }
 }
-
-@Composable
-private fun SemesterStartDialog(
-    current: String,
-    dark: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    val initial = com.sztu.life.timetable.domain.WeekMath.parseDate(current)
-        ?: com.sztu.life.timetable.domain.WeekMath.today()
-    val initialMillis = kotlinx.datetime.LocalDate(initial.year, initial.monthNumber, initial.dayOfMonth)
-        .atStartOfDayIn(kotlinx.datetime.TimeZone.UTC)
-        .toEpochMilliseconds()
-    val state = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-    androidx.compose.material3.MaterialTheme(
-        colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme(),
-    ) {
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            androidx.compose.material3.TextButton(
-                onClick = {
-                    val millis = state.selectedDateMillis
-                    if (millis != null) {
-                        val date = kotlinx.datetime.Instant.fromEpochMilliseconds(millis)
-                            .toLocalDateTime(kotlinx.datetime.TimeZone.UTC)
-                            .date
-                        onSave(date.toString())
-                    }
-                },
-            ) { androidx.compose.material3.Text(stringResource(R.string.dialog_save)) }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text(stringResource(R.string.dialog_cancel)) }
-        },
-    ) {
-        DatePicker(state = state)
-    }
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -25,8 +25,8 @@ internal class WidgetAppearance(private val context: Context) {
     private val light = SchemeTonalSpot(Hct.fromInt(seed), false, 0.0)
     private val dark = SchemeTonalSpot(Hct.fromInt(seed), true, 0.0)
 
-    private val title = colors.onSurface().let { it.getArgb(light) to it.getArgb(dark) }
-    private val secondary = colors.onSurfaceVariant().let { it.getArgb(light) to it.getArgb(dark) }
+    private val title = colors.onSurface.let { it.getArgb(light) to it.getArgb(dark) }
+    private val secondary = colors.onSurfaceVariant.let { it.getArgb(light) to it.getArgb(dark) }
 
     private fun variant(night: Boolean, day: Int, evening: Int): Int {
         val useDark = if (mode.isSystem) night else mode.isDark

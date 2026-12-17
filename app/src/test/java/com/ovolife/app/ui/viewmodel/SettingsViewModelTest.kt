@@ -59,17 +59,19 @@ class SettingsViewModelTest {
         val repository = MemorySettingsRepository()
         val viewModel = SettingsViewModel(repository)
         viewModel.setEnableSwipeDismiss(false)
-        viewModel.setPagerInterceptionMode(2)
+        viewModel.setPagerInterceptionMode(1)
+        assertFalse(viewModel.uiState.value.enableFloatingBottomBar)
+        viewModel.setEnableFloatingBottomBar(true)
         viewModel.setUiMode("material")
         assertFalse(viewModel.uiState.value.enableSwipeDismiss)
-        assertEquals(2, viewModel.uiState.value.pagerInterceptionMode)
+        assertEquals(1, viewModel.uiState.value.pagerInterceptionMode)
 
         val restored = SettingsViewModel(repository)
         assertFalse(restored.uiState.value.enableSwipeDismiss)
-        assertEquals(2, restored.uiState.value.pagerInterceptionMode)
+        assertEquals(1, restored.uiState.value.pagerInterceptionMode)
         restored.setUiMode("miuix")
         assertFalse(restored.uiState.value.enableSwipeDismiss)
-        assertEquals(2, restored.uiState.value.pagerInterceptionMode)
+        assertEquals(1, restored.uiState.value.pagerInterceptionMode)
         assertTrue(restored.uiState.value.enableFloatingBottomBar)
         assertTrue(restored.uiState.value.enableFloatingBottomBarBlur)
     }
@@ -86,15 +88,17 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun invalidPagerModesAreClampedBeforePersistence() {
-        val repository = MemorySettingsRepository()
+    fun legacyIosAndUnknownPagerModesUseNativeBehavior() {
+        val repository = MemorySettingsRepository().apply { pagerInterceptionMode = 2 }
         val viewModel = SettingsViewModel(repository)
-        viewModel.setPagerInterceptionMode(-1)
-        assertEquals(0, repository.pagerInterceptionMode)
         assertEquals(0, viewModel.uiState.value.pagerInterceptionMode)
-        viewModel.setPagerInterceptionMode(3)
-        assertEquals(2, repository.pagerInterceptionMode)
-        assertEquals(2, viewModel.uiState.value.pagerInterceptionMode)
+        for (oldMode in listOf(-1, 2, 3)) {
+            viewModel.setPagerInterceptionMode(1)
+            assertEquals(1, repository.pagerInterceptionMode)
+            viewModel.setPagerInterceptionMode(oldMode)
+            assertEquals(0, repository.pagerInterceptionMode)
+            assertEquals(0, viewModel.uiState.value.pagerInterceptionMode)
+        }
     }
 }
 
@@ -106,6 +110,7 @@ private class MemorySettingsRepository : SettingsRepository {
     override var checkPrerelease = false
     override var themeMode = defaults.themeMode
     override var miuixMonet = defaults.miuixMonet
+    override var miuixPureBlack = defaults.miuixPureBlack
     override var keyColor = defaults.keyColor
     override var colorStyle = defaults.colorStyle
     override var colorSpec = defaults.colorSpec

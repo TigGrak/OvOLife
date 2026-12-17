@@ -27,11 +27,11 @@ import kotlinx.coroutines.withContext
 import com.ovolife.app.BuildConfig
 import com.ovolife.app.R
 import com.ovolife.app.ui.component.dialog.LoadingDialogHandle
+import com.ovolife.app.ui.component.dialog.MiuixPopupCard
 import com.ovolife.app.ui.util.getBugreportFile
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
@@ -65,7 +65,7 @@ fun SendLogDialog(
             }
         }
     }
-    OverlayDialog(
+    MiuixPopupCard(
         show = show,
         onDismissRequest = onDismissRequest,
         insideMargin = DpSize(0.dp, 0.dp),
@@ -140,16 +140,15 @@ fun SendLogDialog(
                 },
                 insideMargin = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
             )
-            TextButton(
-                text = stringResource(id = android.R.string.cancel),
-                onClick = {
-                    onDismissRequest()
-                },
+            GlassDialogButton(
+                onClick = onDismissRequest,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp, bottom = 24.dp)
-                    .padding(horizontal = 24.dp)
-            )
+                    .padding(horizontal = 24.dp),
+            ) {
+                Text(stringResource(android.R.string.cancel))
+            }
         }
     )
 }

@@ -6,20 +6,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ovolife.app.R
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import com.ovolife.app.ui.component.dialog.MiuixPopupCard
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+
+private val ScaleDigitsOnly = InputTransformation {
+    if (!asCharSequence().all(Char::isDigit)) revertAllChanges()
+}
 
 @Composable
 fun ScaleDialog(
@@ -28,19 +35,19 @@ fun ScaleDialog(
     volumeState: () -> Float,
     onVolumeChange: (Float) -> Unit,
 ) {
-    OverlayDialog(
+    MiuixPopupCard(
         show = show,
         title = stringResource(R.string.settings_page_scale),
         summary = "80% - 110%",
         onDismissRequest = onDismissRequest,
         content = {
-            var text by remember(show) {
-                mutableStateOf((volumeState() * 100).toInt().toString())
-            }
-            TextField(
+            val input = remember(show) { TextFieldState((volumeState() * 100).toInt().toString()) }
+            GlassTextField(
                 modifier = Modifier.padding(bottom = 16.dp),
-                value = text,
-                maxLines = 1,
+                state = input,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                inputTransformation = ScaleDigitsOnly,
                 trailingIcon = {
                     Text(
                         text = "%",
@@ -48,35 +55,27 @@ fun ScaleDialog(
                         color = colorScheme.onSurfaceVariantActions,
                     )
                 },
-                onValueChange = { newValue ->
-                    if (newValue.isEmpty()) {
-                        text = ""
-                    } else {
-                        val valid = newValue.all { it.isDigit() }
-                        if (valid) {
-                            text = newValue
-                        }
-                    }
-                },
             )
             Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(
-                    text = stringResource(android.R.string.cancel),
+                GlassDialogButton(
                     onClick = onDismissRequest,
                     modifier = Modifier.weight(1f),
-                )
+                ) {
+                    Text(stringResource(android.R.string.cancel), style = textStyles.button)
+                }
                 Spacer(Modifier.width(20.dp))
-                TextButton(
-                    text = stringResource(android.R.string.ok),
+                GlassDialogButton(
                     onClick = {
-                        val parsed = text.toIntOrNull()
+                        val parsed = input.text.toString().toIntOrNull()
                         val clamped = parsed?.coerceIn(80, 110) ?: (volumeState() * 100).toInt()
                         onVolumeChange(clamped / 100f)
                         onDismissRequest()
                     },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    Text(stringResource(android.R.string.ok), style = textStyles.button)
+                }
             }
         }
     )

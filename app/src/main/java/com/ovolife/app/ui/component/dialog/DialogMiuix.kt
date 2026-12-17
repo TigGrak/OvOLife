@@ -22,17 +22,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ovolife.app.R
 import com.ovolife.app.ui.component.markdown.MarkdownContent
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.LocalDismissState
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun LoadingDialogMiuix(showDialog: MutableState<Boolean>) {
-    WindowDialog(
+    MiuixPopupCard(
         show = showDialog.value,
         content = {
             Box(
@@ -64,18 +62,21 @@ fun ConfirmDialogMiuix(
     dismiss: () -> Unit,
     showDialog: MutableState<Boolean>
 ) {
-    WindowDialog(
+    val finish: (() -> Unit) -> Unit = { action ->
+        // The glass card remains mounted during its exit animation.
+        if (showDialog.value) {
+            showDialog.value = false
+            action()
+        }
+    }
+    MiuixPopupCard(
         show = showDialog.value,
         modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
         title = visuals.title,
-        onDismissRequest = {
-            dismiss()
-            showDialog.value = false
-        },
+        onDismissRequest = { finish(dismiss) },
         content = {
             Layout(
                 content = {
-                    val dismissState = LocalDismissState.current
                     visuals.content?.let { content ->
                         when {
                             visuals.isMarkdown -> MarkdownContent(content = content, isMarkdown = true)
@@ -87,24 +88,20 @@ fun ConfirmDialogMiuix(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.padding(top = 12.dp)
                     ) {
-                        TextButton(
-                            text = visuals.dismiss ?: stringResource(id = android.R.string.cancel),
-                            onClick = {
-                                dismiss()
-                                dismissState?.invoke()
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(20.dp))
-                        TextButton(
-                            text = visuals.confirm ?: stringResource(id = android.R.string.ok),
-                            onClick = {
-                                confirm()
-                                dismissState?.invoke()
-                            },
+                        GlassDialogButton(
+                            onClick = { finish(dismiss) },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.textButtonColorsPrimary()
-                        )
+                        ) {
+                            Text(visuals.dismiss ?: stringResource(android.R.string.cancel))
+                        }
+                        Spacer(Modifier.width(20.dp))
+                        GlassDialogButton(
+                            onClick = { finish(confirm) },
+                            modifier = Modifier.weight(1f),
+                            role = GlassDialogButtonRole.Primary,
+                        ) {
+                            Text(visuals.confirm ?: stringResource(android.R.string.ok))
+                        }
                     }
                 }
             ) { measurables, constraints ->

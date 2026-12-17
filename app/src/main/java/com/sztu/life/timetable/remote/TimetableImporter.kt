@@ -18,7 +18,7 @@ sealed interface TimetableRefreshResult {
     data class Success(val timetable: Timetable) : TimetableRefreshResult
     data object Superseded : TimetableRefreshResult
     data object SessionExpired : TimetableRefreshResult
-    data class Failure(val message: String) : TimetableRefreshResult
+    data object Failure : TimetableRefreshResult
 }
 
 /**
@@ -51,7 +51,8 @@ class TimetableImporter(
         } catch (e: SessionExpiredException) {
             TimetableRefreshResult.SessionExpired
         } catch (e: Exception) {
-            TimetableRefreshResult.Failure(e.message ?: "刷新课表失败")
+            android.util.Log.w("TimetableRefresh", "Refresh failed: ${e.javaClass.simpleName}")
+            TimetableRefreshResult.Failure
         }
     }
 }

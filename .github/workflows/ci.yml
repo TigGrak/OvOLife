@@ -16,7 +16,7 @@ jobs:
           java-version: '25'
       - uses: android-actions/setup-android@v3
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
       - name: Unit tests, lint and debug build
         run: |
           chmod +x gradlew
