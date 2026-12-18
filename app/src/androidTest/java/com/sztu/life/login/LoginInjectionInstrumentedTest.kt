@@ -101,6 +101,47 @@ class LoginInjectionInstrumentedTest {
         assertEquals("host", result.optString("reason"))
     }
 
+    @Test
+    fun rememberedAcademicFormMustStillMatchAtTheTimeOfAnExplicitSubmit() {
+        val localPage = "https://auth.sztu.edu.cn/idp/authcenter/ActionAuthChain"
+        val view = loadPage(verifiedFixture(), localPage)
+        val detected = injectAndParse(view, SztuLoginPages.detectScript(SessionKind.TIMETABLE))
+        assertTrue(detected.optBoolean("rememberedForm"))
+        val notSubmitted = evaluateObject(view, "({clicks: window.__submitted || 0, filled: !!document.querySelector('#j_password').value})")
+        assertEquals(0, notSubmitted.getInt("clicks"))
+        assertEquals(false, notSubmitted.getBoolean("filled"))
+
+        val script = SztuLoginPages.injectScript(SessionKind.TIMETABLE, "fixture", "synthetic", "", requireVerifiedTimetableForm = true)
+        evaluate(view, "document.querySelector('form').action = 'https://untrusted.invalid/submit'")
+        val rejected = injectAndParse(view, script)
+        assertEquals("verified_form", rejected.getString("reason"))
+        assertEquals(false, evaluateObject(view, "({filled: !!document.querySelector('#j_password').value})").getBoolean("filled"))
+
+        evaluate(view, "document.querySelector('form').action = '/idp/authcenter/ActionAuthChain'")
+        assertTrue(injectAndParse(view, script).optBoolean("ok"))
+        assertEquals(1, evaluateObject(view, "({clicks: window.__submitted || 0})").getInt("clicks"))
+    }
+
+    @Test
+    fun sameHostButDifferentPageOrNonPostFormCannotUseRememberedCredentials() {
+        val view = loadPage(verifiedFixture(), "https://auth.sztu.edu.cn/idp/unrelated")
+        val script = SztuLoginPages.injectScript(SessionKind.TIMETABLE, "fixture", "synthetic", "", requireVerifiedTimetableForm = true)
+        assertEquals("verified_form", injectAndParse(view, script).getString("reason"))
+        val wrongMethod = loadPage(verifiedFixture().replace("method='post'", "method='get'"),
+            "https://auth.sztu.edu.cn/idp/authcenter/ActionAuthChain")
+        assertEquals(false, injectAndParse(wrongMethod, SztuLoginPages.detectScript(SessionKind.TIMETABLE)).optBoolean("rememberedForm"))
+        assertEquals("verified_form", injectAndParse(wrongMethod, script).getString("reason"))
+    }
+
+    private fun verifiedFixture(): String = """
+        <form method='post' action='/idp/authcenter/ActionAuthChain'
+              onsubmit='event.preventDefault(); window.__submitted = (window.__submitted || 0) + 1;'>
+            <input id='j_username'>
+            <input id='j_password' type='password'>
+            <button id='loginButton' type='submit'>Sign in</button>
+        </form>
+    """.trimIndent()
+
     private fun loadPage(html: String, baseUrl: String): WebView {
         val loaded = AtomicBoolean(false)
         var viewRef: WebView? = null

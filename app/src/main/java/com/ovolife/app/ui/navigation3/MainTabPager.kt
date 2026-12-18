@@ -5,7 +5,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerScope
-import androidx.compose.foundation.pager.PagerState
+import com.ovolife.app.ui.component.bottombar.MainPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -38,19 +38,21 @@ private val TimetableTabScrollConnection = object : NestedScrollConnection {}
 
 @Composable
 internal fun MainTabPager(
-    state: PagerState,
+    navigation: MainPagerState,
     mode: MainPagerGestureMode,
     beyondViewportPageCount: Int,
     modifier: Modifier = Modifier,
     onGestureIntercepted: (() -> Unit)? = null,
     pageContent: @Composable PagerScope.(Int) -> Unit,
 ) {
-    // settledPage alone is not enough: between release and the spring, it can already be
-    // Timetable with a non-zero offset. Detaching the custom recognizer then cancels its snap.
-    val timetableOwnsGestures by remember(state) {
+    val state = navigation.pagerState
+    // A tab tap uses a separate spring owned by MainPagerState. Give the week
+    // pager the whole next gesture, including DOWN during that spring. A swipe
+    // from another tab, however, still needs its recognizer until it settles.
+    val timetableOwnsGestures by remember(navigation) {
         derivedStateOf {
-            state.settledPage == TIMETABLE_TAB &&
-                !state.isScrollInProgress &&
+            if (navigation.isNavigating) navigation.selectedPage == TIMETABLE_TAB
+            else state.settledPage == TIMETABLE_TAB && !state.isScrollInProgress &&
                 abs(state.currentPageOffsetFraction) < 0.001f
         }
     }

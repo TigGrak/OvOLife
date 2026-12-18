@@ -2,6 +2,7 @@ package com.ovolife.app.ui.navigation3
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavKey
@@ -19,6 +20,13 @@ class Navigator(
 ) {
 
     private val resultBus = mutableMapOf<String, MutableSharedFlow<Any>>()
+    private val blockedDismissals = mutableStateMapOf<NavKey, Boolean>()
+
+    fun blockDismissal(key: NavKey, blocked: Boolean) {
+        if (blocked) blockedDismissals[key] = true else blockedDismissals.remove(key)
+    }
+
+    fun currentDismissalBlocked(): Boolean = blockedDismissals[current()] == true
 
     /**
      * Push a key onto the back stack.

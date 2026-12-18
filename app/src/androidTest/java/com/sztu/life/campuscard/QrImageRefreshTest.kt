@@ -112,6 +112,27 @@ class QrImageRefreshTest {
         assertNotEquals(Color.Blue, centerColor())
     }
 
+    @Test
+    fun expiredPayloadIsNotRenderedEvenIfTheDecoderStillHasTheOldArtwork() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val label = context.getString(com.ovolife.app.R.string.campus_code_content_description)
+        val current = mutableStateOf(CampusCardData("fixture", pngBase64(10, 10),
+            updatedAtElapsedMs = android.os.SystemClock.elapsedRealtime()))
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.ovolife.app.ui.LocalUiMode provides com.ovolife.app.ui.UiMode.Material,
+            ) { CampusQrCode(current.value, com.sztu.life.ui.rememberPageColors(), "Unavailable fixture") }
+        }
+        compose.onNodeWithContentDescription(label).assertExists()
+        compose.runOnIdle {
+            // Keep the exact same payload to make a reused decoded bitmap detectable.
+            current.value = current.value.copy(updatedAtElapsedMs =
+                android.os.SystemClock.elapsedRealtime() - CAMPUS_QR_VALID_MS)
+        }
+        compose.onNodeWithText("Unavailable fixture").assertExists()
+        compose.onNodeWithContentDescription(label).assertDoesNotExist()
+    }
+
     private data class Fixture(
         val artwork: androidx.compose.runtime.MutableState<CampusQrArtwork>,
         val refreshing: androidx.compose.runtime.MutableState<Boolean>,

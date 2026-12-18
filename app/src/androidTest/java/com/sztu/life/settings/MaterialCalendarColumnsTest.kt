@@ -1,6 +1,7 @@
 package com.sztu.life.settings
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.R as MaterialR
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.platform.LocalDensity
@@ -9,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
@@ -48,6 +50,28 @@ class MaterialCalendarColumnsTest {
 
         compose.onNode(editableText).assertDoesNotExist()
         assertCurrentWeekWidths()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNodeWithText(context.getString(R.string.dialog_save)).performClick()
+        compose.runOnIdle { assertEquals("2024-02-29", saved) }
+    }
+
+    @Test
+    fun dateModeSwitchFinishesWithinTwoTenthsOfASecondAndKeepsTheSelectedDate() {
+        var saved: String? = null
+        setCalendar(onSave = { saved = it }) { 360f }
+        compose.onNode(editableText).assertDoesNotExist()
+        compose.mainClock.autoAdvance = false
+        try {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            compose.onNodeWithContentDescription(context.getString(MaterialR.string.m3c_date_picker_switch_to_input_mode)).performClick()
+            compose.mainClock.advanceTimeBy(192)
+            compose.onNode(editableText).assertExists()
+            compose.onNodeWithContentDescription(context.getString(MaterialR.string.m3c_date_picker_switch_to_calendar_mode)).performClick()
+            compose.mainClock.advanceTimeBy(192)
+            compose.onNode(editableText).assertDoesNotExist()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.onNodeWithText(context.getString(R.string.dialog_save)).performClick()
         compose.runOnIdle { assertEquals("2024-02-29", saved) }

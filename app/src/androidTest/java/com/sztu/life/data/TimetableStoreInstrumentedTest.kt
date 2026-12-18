@@ -9,6 +9,8 @@ import com.sztu.life.timetable.model.Timetable
 import com.sztu.life.timetable.model.WeekRange
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,7 +60,7 @@ class TimetableStoreInstrumentedTest {
         store.save(Timetable(term = "2026-2027-1", courses = listOf(normal, exam)))
         store.save(Timetable(term = "2026-2027-1", courses = listOf(normal.copy(room = "C-202"))))
         val courses = store.timetable.value.courses
-        assertEquals("exam must survive a timetable-only import", 1, courses.count { it.note == "考试" })
+        assertEquals("exam must survive a timetable-only import", 1, courses.count(com.sztu.life.timetable.data.TimetableMerge::isExam))
         assertEquals("C-202", courses.first { it.id == "normal" }.room)
         store.close()
     }
@@ -131,11 +133,12 @@ class TimetableStoreInstrumentedTest {
         val weekday = com.sztu.life.timetable.domain.WeekMath.today().dayOfWeek.ordinal
         val course = Course("next", "demo", "", "", (weekday + 1) % 7 + 1, 1, 2, emptyList(), 0)
         val codes = context.getSharedPreferences("sztu_reminders", Context.MODE_PRIVATE)
+        codes.edit().clear().commit()
         try {
             store.save(Timetable(courses = listOf(course)))
-            assertEquals(2, codes.getStringSet("scheduled_codes", null)?.size)
+            assertTrue(codes.contains("wake") || codes.contains("maintenance_wake"))
             store.clear()
-            assertEquals(true, codes.getStringSet("scheduled_codes", null).isNullOrEmpty())
+            assertFalse(codes.contains("wake") || codes.contains("maintenance_wake"))
         } finally {
             store.clear()
             store.close()

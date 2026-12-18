@@ -2,6 +2,13 @@ package com.sztu.life.settings
 
 import android.text.format.DateFormat
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +54,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -61,8 +70,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.sztu.life.ui.AnimatedMaterialDialog
 import com.ovolife.app.R
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
@@ -133,11 +141,11 @@ internal fun SemesterStartDialog(
             )
         }
 
-        UiMode.Material -> if (show) {
+        UiMode.Material -> {
             val initial = remember(current) {
                 semesterDateWithinRange(WeekMath.parseDate(current) ?: WeekMath.today())
             }
-            MaterialSemesterStartDialog(initial, title, onDismiss, onSave)
+            MaterialSemesterStartDialog(initial, title, onDismiss, onSave, show)
         }
     }
 }
@@ -209,7 +217,7 @@ private fun MiuixSemesterDateWheels(date: LocalDate, onDateChange: (LocalDate) -
                     DateField.Month -> 1..12
                     DateField.Day -> 1..YearMonth.of(date.year, date.monthNumber).lengthOfMonth()
                 }
-                DateWheel(
+                ScheduleNumberWheel(
                     label = stringResource(field.label),
                     format = numbers::format,
                     value = value,
@@ -233,7 +241,7 @@ private fun MiuixSemesterDateWheels(date: LocalDate, onDateChange: (LocalDate) -
 }
 
 @Composable
-private fun DateWheel(
+internal fun ScheduleNumberWheel(
     label: String,
     format: (Int) -> String,
     value: Int,
@@ -280,7 +288,10 @@ private fun DateWheel(
 }
 
 @Composable
-private fun MaterialSemesterStartDialog(initial: LocalDate, title: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun MaterialSemesterStartDialog(
+    initial: LocalDate, title: String, onDismiss: () -> Unit, onSave: (String) -> Unit,
+    show: Boolean,
+) {
     val colors = DatePickerDefaults.colors()
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
@@ -301,31 +312,30 @@ private fun MaterialSemesterStartDialog(initial: LocalDate, title: String, onDis
     }
     val calendarCellSize = with(density) { cellPixels.toDp().coerceAtMost(48.dp) }
     val inputOnly = cellPixels < with(density) { 40.dp.roundToPx() } || safeHeight < 440.dp
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
-        yearRange = SemesterDateYearRange,
-    )
-    // The library saves the selected date and user's display mode. A compact layout
-    // only overrides the mode it presents, so expanding/rotating restores their choice.
-    val compactState = remember(state) {
-        object : DatePickerState by state {
-            override var displayMode: DisplayMode
-                get() = DisplayMode.Input
-                set(value) {}
+    AnimatedMaterialDialog(show, onDismiss) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = initial.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
+            yearRange = SemesterDateYearRange,
+        )
+        // The library saves the selected date and user's display mode. A compact layout
+        // only overrides the mode it presents, so expanding/rotating restores their choice.
+        val compactState = remember(state) {
+            object : DatePickerState by state {
+                override var displayMode: DisplayMode
+                    get() = DisplayMode.Input
+                    set(value) {}
 
-            override var selectedDateMillis: Long?
-                get() = state.selectedDateMillis
-                set(value) {
-                    state.selectedDateMillis = value
-                    value?.let { state.displayedMonthMillis = it }
-                }
+                override var selectedDateMillis: Long?
+                    get() = state.selectedDateMillis
+                    set(value) {
+                        state.selectedDateMillis = value
+                        value?.let { state.displayedMonthMillis = it }
+                    }
+            }
         }
-    }
-    val displayedState = if (inputOnly) compactState else state
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+        val displayedState = if (inputOnly) compactState else state
+        val focus = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
         Surface(
             modifier = Modifier.width(width).semantics { paneTitle = title },
             shape = DatePickerDefaults.shape,
@@ -334,21 +344,49 @@ private fun MaterialSemesterStartDialog(initial: LocalDate, title: String, onDis
         ) {
             Column {
                 Box(Modifier.weight(1f, fill = false)) {
-                    val scrollCalendar = !inputOnly && displayedState.displayMode == DisplayMode.Picker && safeHeight < 580.dp
-                    Box(if (scrollCalendar) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
-                        CompositionLocalProvider(
-                            LocalMinimumInteractiveComponentSize provides
-                                if (displayedState.displayMode == DisplayMode.Picker) calendarCellSize
-                                else LocalMinimumInteractiveComponentSize.current,
-                        ) {
-                            DatePicker(
-                                state = displayedState,
-                                modifier = Modifier.fillMaxWidth().then(
-                                    if (scrollCalendar) Modifier.heightIn(max = 540.dp) else Modifier,
-                                ),
-                                colors = colors,
-                                showModeToggle = !inputOnly,
+                    AnimatedContent(
+                        targetState = displayedState.displayMode,
+                        transitionSpec = {
+                            (fadeIn(tween(110)) togetherWith fadeOut(tween(75))).using(
+                                SizeTransform(clip = true) { _, _ -> tween(150, easing = FastOutSlowInEasing) },
                             )
+                        },
+                        label = "semester-date-mode",
+                    ) { mode ->
+                        // Each MD3 picker renders one fixed mode; only this outer transition resizes
+                        // the dialog, avoiding the library's simultaneous slide and spring resize.
+                        val modeState = remember(displayedState, mode, focus, keyboard) {
+                            object : DatePickerState by displayedState {
+                                override var displayMode: DisplayMode
+                                    get() = mode
+                                    set(value) {
+                                        if (value == DisplayMode.Picker) {
+                                            focus.clearFocus()
+                                            keyboard?.hide()
+                                        }
+                                        displayedState.displayMode = value
+                                    }
+                            }
+                        }
+                        val scrollCalendar = !inputOnly && mode == DisplayMode.Picker && safeHeight < 580.dp
+                        Box(if (scrollCalendar) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
+                            CompositionLocalProvider(
+                                LocalMinimumInteractiveComponentSize provides
+                                    if (mode == DisplayMode.Picker) calendarCellSize
+                                    else LocalMinimumInteractiveComponentSize.current,
+                            ) {
+                                DatePicker(
+                                    state = modeState,
+                                    modifier = Modifier.fillMaxWidth().then(
+                                        if (scrollCalendar) Modifier.heightIn(max = 540.dp) else Modifier,
+                                    ),
+                                    colors = colors,
+                                    showModeToggle = !inputOnly,
+                                    // Let a tap on the field open the IME; don't start a second resize
+                                    // or steal keyboard focus during the mode transition.
+                                    focusRequester = null,
+                                )
+                            }
                         }
                     }
                 }

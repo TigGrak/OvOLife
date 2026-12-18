@@ -54,6 +54,8 @@ import com.ovolife.app.ui.util.checkNewVersionResult
 import com.ovolife.app.ui.util.isNewerVersion
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.withLock
@@ -96,6 +98,15 @@ import com.ovolife.app.ui.screen.colorpalette.ColorPaletteScreen
 import com.ovolife.app.ui.screen.settings.SettingPager
 import com.sztu.life.campuscard.CampusCardPager
 import com.sztu.life.timetable.ui.TimetablePager
+import com.sztu.life.timetable.ui.ScheduleEditorPage
+import com.sztu.life.timetable.ui.LocalScheduleReviewHost
+import com.sztu.life.timetable.ui.ScheduleReviewHost
+import com.sztu.life.timetable.ui.ScheduleReviewOverlay
+import com.sztu.life.timetable.ui.ScheduleOccurrencesPage
+import com.ovolife.app.ui.component.dialog.DialogTransitions
+import com.ovolife.app.ui.component.dialog.LocalDialogTransitions
+import com.ovolife.app.ui.component.dialog.InterruptiblePopupHost
+import com.ovolife.app.ui.component.dialog.interruptCardExits
 import com.ovolife.app.ui.theme.TemplateTheme
 import com.ovolife.app.ui.theme.LocalColorMode
 import com.ovolife.app.ui.theme.LocalEnableBlur
@@ -116,6 +127,13 @@ import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 
+/** Shared by cold starts and SINGLE_TOP warm entries; refresh before revealing the old page. */
+internal fun widgetPageOnEntry(intent: Intent?, campusCard: com.sztu.life.campuscard.CampusCardController): Int {
+    val page = intent?.getIntExtra("page", -1) ?: -1
+    if (page == 1) campusCard.onCardVisible()
+    return page
+}
+
 private const val UPDATE_DIALOG_EXIT_MILLIS = 320L
 
 class MainActivity : ComponentActivity() {
@@ -125,6 +143,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.ovolife.app.templateApp.services.campusCard.onAppResumed()
         val preferences = com.ovolife.app.templateApp.services.featurePreferences
         if (preferences.values.value.notificationsEnabled &&
             getSystemService(android.app.NotificationManager::class.java)?.areNotificationsEnabled() != true
@@ -163,12 +182,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingPage.value = intent?.getIntExtra("page", -1) ?: -1
+        pendingPage.value = widgetPageOnEntry(intent, com.ovolife.app.templateApp.services.campusCard)
 
         setContent {
             val viewModel = viewModel<MainActivityViewModel>()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            val selectedMainPage by viewModel.selectedMainPage.collectAsStateWithLifecycle()
             val appSettings = uiState.appSettings
             val uiMode = uiState.uiMode
             val darkMode = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && isSystemInDarkTheme())
@@ -194,7 +212,10 @@ class MainActivity : ComponentActivity() {
                 Density(systemDensity.density * uiState.pageScale, systemDensity.fontScale)
             }
 
+            val scheduleReviews = remember { ScheduleReviewHost() }
             CompositionLocalProvider(
+                LocalScheduleReviewHost provides scheduleReviews,
+                LocalDialogTransitions provides remember { DialogTransitions() },
                 LocalNavigator provides navigator,
                 LocalDensity provides density,
                 LocalColorMode provides appSettings.colorMode.value,
@@ -215,7 +236,7 @@ class MainActivity : ComponentActivity() {
                     }
                     val mainScreenEntry = @Composable {
                         MainScreen(
-                            initialPage = selectedMainPage,
+                            initialPage = remember(viewModel) { viewModel.selectedMainPage.value },
                             pagerInterceptionMode = uiState.pagerInterceptionMode,
                             onPageChanged = viewModel::setSelectedMainPage,
                             pendingPage = pendingPage,
@@ -223,6 +244,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val navDisplay = @Composable {
+                        val scheduleSwipe = if (navigator.currentDismissalBlocked()) NavSwipeDirection.None else swipeDismiss
                         NavDisplay(
                             backStack = navigator.backStack,
                             effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
@@ -233,7 +255,14 @@ class MainActivity : ComponentActivity() {
                             entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen() }
+                            entry<Route.ScheduleEditor>(swipeDismiss = scheduleSwipe) { route ->
+                                ScheduleEditorPage(templateApp.services, route, uiState.enablePredictiveBack)
+                            }
+                            entry<Route.ScheduleOccurrences>(swipeDismiss = scheduleSwipe) { route ->
+                                ScheduleOccurrencesPage(templateApp.services, route, uiState.enablePredictiveBack)
+                            }
                         }
+                        ScheduleReviewOverlay(scheduleReviews)
                     }
 
                     // Page top bars already apply their own status-bar insets. Keep the outer
@@ -246,14 +275,14 @@ class MainActivity : ComponentActivity() {
                         UiMode.Material -> androidx.compose.material3.Scaffold(
                             contentWindowInsets = outerInsets,
                         ) { innerPadding ->
-                            Box(modifier = Modifier.padding(innerPadding)) { navDisplay() }
+                            Box(modifier = Modifier.padding(innerPadding).interruptCardExits()) { navDisplay() }
                         }
                         UiMode.Miuix -> {
                             val pageBackdrop = rememberGlassBackdrop(uiState.enableBlur)
-                            Scaffold(contentWindowInsets = outerInsets) { innerPadding ->
+                            Scaffold(contentWindowInsets = outerInsets, popupHost = { InterruptiblePopupHost() }) { innerPadding ->
                                 CompositionLocalProvider(LocalPageBackdrop provides pageBackdrop) {
                                     Box(
-                                        modifier = Modifier.padding(innerPadding)
+                                        modifier = Modifier.padding(innerPadding).interruptCardExits()
                                             .then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                                     ) { navDisplay() }
                                 }
@@ -268,7 +297,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val page = intent.getIntExtra("page", -1)
+        val page = widgetPageOnEntry(intent, com.ovolife.app.templateApp.services.campusCard)
         if (page in 0..2) pendingPage.value = page
         // Increment intentState to trigger LaunchedEffect re-execution
         intentState.value += 1
@@ -522,9 +551,14 @@ fun MainScreen(
     )
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
 
-    val settledPage = mainPagerState.pagerState.settledPage
-    LaunchedEffect(settledPage) {
-        onPageChanged(settledPage)
+    // Persist only completed selections. Feeding this value back as another
+    // animation races a new gesture and invalidates the entire activity.
+    val reportPage by rememberUpdatedState(onPageChanged)
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { reportPage(it) }
+    }
+    LaunchedEffect(mainPagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { mainPagerState.syncPage() }
     }
     LaunchedEffect(pending) {
         if (pending in 0 until MainPagerConfig.PAGE_COUNT) {
@@ -532,17 +566,6 @@ fun MainScreen(
             pendingPage.value = -1
         }
     }
-    LaunchedEffect(initialPage) {
-        if (pagerState.currentPage != initialPage) {
-            pagerState.animateScrollToPage(initialPage)
-        }
-    }
-
-    val currentPage = mainPagerState.pagerState.currentPage
-    LaunchedEffect(currentPage) {
-        mainPagerState.syncPage()
-    }
-
     MainScreenBackHandler(mainPagerState, navController)
 
     CompositionLocalProvider(
@@ -558,18 +581,19 @@ fun MainScreen(
                                 enableFloatingBottomBarBlur && isRuntimeShaderSupported()
                             ) Modifier.layerBackdrop(backdrop) else Modifier
                         ),
-                    state = mainPagerState.pagerState,
+                    navigation = mainPagerState,
                     mode = pagerMode,
-                    beyondViewportPageCount = if (contentReady) 1 else 0,
+                    // Three fixed tabs. Avoid building Settings or rebuilding
+                    // the week grid in the middle of a two-tab transition.
+                    beyondViewportPageCount = if (contentReady) MainPagerConfig.LAST_PAGE_INDEX else 0,
                 ) { page ->
-                    val isCurrentPage = page == settledPage
-                    if (isCurrentPage || contentReady) {
+                    if (contentReady || page == pagerState.settledPage) {
                         when (page) {
                             TIMETABLE_TAB -> TimetablePager(templateApp.services, timetableLoginTrigger, bottomInnerPadding)
                             1 -> CampusCardPager(
                                 controller = featureServices.campusCard,
                                 loginTrigger = campusLoginTrigger,
-                                active = mainPagerState.pagerState.currentPage == 1,
+                                active = pagerState.settledPage == 1,
                                 contentBottomPadding = bottomInnerPadding,
                             )
                             2 -> SettingPager(navController, bottomInnerPadding)

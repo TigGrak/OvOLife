@@ -23,7 +23,10 @@ data class Course(
     val endPeriod: Int,
     val weeks: List<WeekRange>,
     val colorIndex: Int,
+    // Legacy snapshot field only. Never shown as the user's remark.
     val note: String = "",
+    val sourceLabel: String = "",
+    val exam: Boolean = false,
 ) {
     fun activeIn(week: Int): Boolean = weeks.any { it.contains(week) }
 
@@ -42,6 +45,8 @@ data class Timetable(
     val courses: List<Course> = emptyList(),
     val revision: Int = 0,
     val updatedAt: Long = 0L,
+    val accountScope: String = "",
+    val allowLegacyOverrides: Boolean = false,
 ) {
     val isEmpty: Boolean get() = courses.isEmpty()
 }

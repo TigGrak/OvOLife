@@ -34,10 +34,10 @@ object LoginSessionCapture {
             }
         }
 
-    fun captureAndSave(context: Context, kind: SessionKind): Boolean {
+    fun captureAndSave(context: Context, kind: SessionKind, verifiedLoginName: String? = null): Boolean {
         val cookie = capture(kind, CookieManager.getInstance())
         if (cookie.isBlank()) return false
-        SecureSessionStore(context).save(kind, cookie)
+        SecureSessionStore(context).saveAuthenticated(kind, cookie, verifiedLoginName)
         return true
     }
 }

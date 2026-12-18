@@ -96,7 +96,6 @@ class TemplateApplication : Application(), ViewModelStoreOwner {
         for (name in listOf("settings", "sztu_feature_prefs")) {
             getSharedPreferences(name, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(widgetSettings)
         }
-        com.sztu.life.notification.ReminderScheduler.reschedule(this)
         com.sztu.life.sync.TimetableSyncScheduler.reschedule(
             this,
             services.featurePreferences.values.value.autoRefreshDays,

@@ -1,20 +1,26 @@
 package com.sztu.life.widget
 
 import com.sztu.life.timetable.data.FeaturePreferences
+import com.sztu.life.timetable.domain.PersonalSchedule
+import com.sztu.life.timetable.domain.ScheduleColors
+import com.sztu.life.timetable.domain.ScheduleItem
+import com.sztu.life.timetable.domain.ScheduleResolver
+import com.sztu.life.timetable.domain.ScheduleWindow
 import com.sztu.life.timetable.domain.WeekMath
-import com.sztu.life.timetable.model.Course
+import com.sztu.life.timetable.domain.formatMinute
 import com.sztu.life.timetable.model.Timetable
-import java.time.LocalTime
 import java.time.ZonedDateTime
 import kotlinx.datetime.LocalDate
 
 internal data class WidgetDay(
-    val courses: List<Course>,
+    val entries: List<WidgetEntry>,
     val completed: List<Boolean>,
     val nextRefresh: Long,
 ) {
     val remaining get() = completed.count { !it }
 }
+
+internal data class WidgetEntry(val name: String, val room: String, val start: String, val color: Int)
 
 internal object WidgetData {
     fun snapshot(
@@ -22,37 +28,36 @@ internal object WidgetData {
         prefs: FeaturePreferences,
         tomorrow: Boolean,
         now: ZonedDateTime,
+        local: PersonalSchedule = PersonalSchedule(),
     ): WidgetDay {
         val date = now.toLocalDate().plusDays(if (tomorrow) 1L else 0L)
-        val baseline = WeekMath.parseDate(prefs.semesterStart.ifBlank { timetable.firstMonday })
-        val week = WeekMath.weekNumber(baseline, LocalDate.parse(date.toString()))
+        val day = LocalDate.parse(date.toString())
+        val today = LocalDate.parse(now.toLocalDate().toString())
         val weekday = date.dayOfWeek.value
-        val courses = timetable.courses
-            .filter { (prefs.showWeekends || weekday <= 5) && it.weekday == weekday &&
-                (week < 1 || it.activeIn(week)) }
-            .sortedBy { WeekMath.rowOf(it.startPeriod) }
+        val window = ScheduleWindow.of(timetable, prefs.semesterStart, local, today)
+        val hasBaseline = ScheduleWindow.hasOfficialAnchor(timetable, prefs.semesterStart) ||
+            WeekMath.parseDate(local.standaloneFirstMonday) != null
+        val items = if (hasBaseline) {
+            ScheduleResolver.week(timetable, local, window, window.weekOf(day)).filter { it.date == day }
+        } else {
+            // Preserve the original widget's preview when no semester anchor is configured.
+            timetable.courses.filter { it.weekday == weekday }.map { course ->
+                ScheduleItem(course.name, day, ScheduleResolver.originalTime(course), course = course)
+            }
+        }.filter { it.eventId != null || it.isEdited || prefs.showWeekends || weekday <= 5 }.sortedBy { it.time.start }
+        val colors = ScheduleColors.forSchedule(timetable, local)
         var next = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
-        val completed = courses.map { course ->
-            val end = WeekMath.period(course.endPeriod)?.end ?: return@map false
-            val finish = date.atTime(LocalTime.parse(end)).atZone(now.zone)
+        val completed = items.map { item ->
+            val end = item.time.end
+            val finish = if (end == 1440) date.plusDays(1).atStartOfDay(now.zone)
+                else date.atTime(end / 60, end % 60).atZone(now.zone)
             if (finish > now && finish < next) next = finish
             finish <= now
         }
-        return WidgetDay(courses, completed, next.toInstant().toEpochMilli())
-    }
-
-    fun colorFor(course: Course): Int {
-        val palette = intArrayOf(
-            0xFF3B82F6.toInt(),
-            0xFF10B981.toInt(),
-            0xFF8B5CF6.toInt(),
-            0xFFF59E0B.toInt(),
-            0xFFEC4899.toInt(),
-            0xFF06B6D4.toInt(),
-            0xFF84CC16.toInt(),
-            0xFFF97316.toInt(),
-        )
-        return palette[kotlin.math.abs(course.name.hashCode() % palette.size)]
+        val entries = items.map { item ->
+            WidgetEntry(item.name, item.room, formatMinute(item.time.start), colors.getValue(ScheduleColors.key(item.name)))
+        }
+        return WidgetDay(entries, completed, next.toInstant().toEpochMilli())
     }
 }
 

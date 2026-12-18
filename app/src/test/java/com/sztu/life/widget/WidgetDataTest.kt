@@ -1,6 +1,14 @@
 package com.sztu.life.widget
 
 import com.sztu.life.timetable.data.FeaturePreferences
+import com.sztu.life.timetable.domain.CourseOverride
+import com.sztu.life.timetable.domain.PersonalEvent
+import com.sztu.life.timetable.domain.PersonalSchedule
+import com.sztu.life.timetable.domain.ScheduleResolver
+import com.sztu.life.timetable.domain.ScheduleTime
+import com.sztu.life.timetable.domain.ScheduleWindow
+import kotlinx.datetime.LocalDate
+import com.sztu.life.timetable.model.WeekRange
 import com.sztu.life.timetable.model.Course
 import com.sztu.life.timetable.model.Timetable
 import java.time.ZonedDateTime
@@ -24,6 +32,21 @@ class WidgetDataTest {
         assertEquals(listOf(true, false), after.completed)
         assertEquals(1, after.remaining)
         assertEquals(now.plusSeconds(1).plusMinutes(45).toInstant().toEpochMilli(), after.nextRefresh)
+    }
+
+    @Test
+    fun widgetRendersEffectiveCourseTimesAndPersonalEventsTogether() {
+        val synthetic = course.copy(weeks = listOf(WeekRange(1, 2)))
+        val source = Timetable("demo", "2026-12-14", listOf(synthetic))
+        val window = ScheduleWindow.of(source, "", PersonalSchedule(), LocalDate(2026, 12, 16))
+        val local = PersonalSchedule(
+            events = listOf(PersonalEvent("event", "B", "2026-12-16", ScheduleTime(630, 645))),
+            overrides = listOf(CourseOverride(ScheduleResolver.key(source, window, 1, synthetic), ScheduleTime(600, 630))),
+        )
+        val day = WidgetData.snapshot(source, FeaturePreferences(), false, now, local)
+        assertEquals(listOf("A", "B"), day.entries.map { it.name })
+        assertEquals(listOf("10:00", "10:30"), day.entries.map { it.start })
+        assertEquals(now.withHour(10).withMinute(30).withSecond(0).toInstant().toEpochMilli(), day.nextRefresh)
     }
 
     @Test

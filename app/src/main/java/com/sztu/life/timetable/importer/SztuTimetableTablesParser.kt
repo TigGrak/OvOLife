@@ -122,7 +122,7 @@ object SztuTimetableTablesParser {
                 endPeriod = end,
                 weeks = weeks,
                 colorIndex = digest % 8,
-                note = sourceLabel,
+                sourceLabel = sourceLabel,
             )
         }
     }

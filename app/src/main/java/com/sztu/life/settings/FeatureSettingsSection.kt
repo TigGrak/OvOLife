@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -50,12 +51,19 @@ import com.sztu.life.account.AccountKind
 import com.sztu.life.notification.ReminderAlarmPolicy
 import com.sztu.life.notification.ReminderScheduler
 import com.sztu.life.session.SessionKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import androidx.compose.material3.Icon
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+
+private suspend fun forgetTimetableLogin(services: SztuServices, context: android.content.Context) {
+    val cleared = withContext(Dispatchers.IO) { services.timetableCredential.clear() }
+    if (!cleared) Toast.makeText(context, R.string.login_forget_failed, Toast.LENGTH_SHORT).show()
+}
 
 private val REFRESH_DAYS = listOf(1, 3, 7, 14, 30)
 private val REMINDER_MINUTES = listOf(5, 10, 15, 30)
@@ -87,6 +95,15 @@ private fun rememberExactAlarmPermissionState(): ExactAlarmPermissionUiState {
     }
 }
 
+private fun openLiveUpdateSettings(context: android.content.Context) {
+    runCatching {
+        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+    }.onFailure {
+        Toast.makeText(context, R.string.reminder_live_settings_unavailable, Toast.LENGTH_SHORT).show()
+    }
+}
+
 @Composable
 private fun rememberNotificationsToggle(): (Boolean) -> Unit {
     val services = templateApp.services
@@ -98,7 +115,6 @@ private fun rememberNotificationsToggle(): (Boolean) -> Unit {
     ) { granted ->
         if (granted && pendingEnable) {
             services.featurePreferences.update { it.copy(notificationsEnabled = true) }
-            ReminderScheduler.reschedule(context)
             if (exactAlarm.needsPermission) exactAlarm.openSettings()
         }
         pendingEnable = false
@@ -106,7 +122,6 @@ private fun rememberNotificationsToggle(): (Boolean) -> Unit {
     return { value ->
         if (!value) {
             services.featurePreferences.update { it.copy(notificationsEnabled = false) }
-            ReminderScheduler.reschedule(context)
         } else {
             val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(
@@ -118,7 +133,6 @@ private fun rememberNotificationsToggle(): (Boolean) -> Unit {
                 launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 services.featurePreferences.update { it.copy(notificationsEnabled = true) }
-                ReminderScheduler.reschedule(context)
                 if (exactAlarm.needsPermission) exactAlarm.openSettings()
             }
         }
@@ -127,15 +141,33 @@ private fun rememberNotificationsToggle(): (Boolean) -> Unit {
 
 @Composable
 private fun sessionSummary(services: SztuServices, kind: AccountKind, session: SessionKind): String {
-    if (services.sessions.has(session)) return stringResource(R.string.settings_session_active)
-    services.accounts.username(kind)?.let { username ->
-        return stringResource(R.string.account_saved_summary, username)
+    val status by produceState<Pair<Boolean, String?>>(false to null, services, kind, session) {
+        services.sessions.observePresence(session).collect { active ->
+            val username = if (!active && kind == AccountKind.CAMPUS_CARD) {
+                withContext(Dispatchers.IO) { services.accounts.username(kind) }
+            } else null
+            value = active to username
+        }
     }
+    if (status.first) return stringResource(R.string.settings_session_active)
+    status.second?.let { return stringResource(R.string.account_saved_summary, it) }
     return stringResource(
         when (kind) {
             AccountKind.TIMETABLE -> R.string.account_timetable_summary
             AccountKind.CAMPUS_CARD -> R.string.account_campus_card_summary
         },
+    )
+}
+
+@Composable
+private fun timetableSessionSummary(services: SztuServices, autoRefreshEnabled: Boolean): String {
+    val loginRequired by services.timetableLoginRequired.collectAsState()
+    if (!loginRequired) {
+        return sessionSummary(services, AccountKind.TIMETABLE, SessionKind.TIMETABLE)
+    }
+    return stringResource(
+        if (autoRefreshEnabled) R.string.settings_timetable_auto_refresh_paused
+        else R.string.settings_timetable_relogin_needed,
     )
 }
 
@@ -156,6 +188,7 @@ fun FeatureSettingsCardMiuix() {
     val services = templateApp.services
     val mainPagerState = com.ovolife.app.ui.LocalMainPagerState.current
     val features by services.featurePreferences.values.collectAsState()
+    val rememberedTimetable by services.timetableCredential.remembered.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var clearConfirm by remember { mutableStateOf(false) }
@@ -209,8 +242,14 @@ fun FeatureSettingsCardMiuix() {
                 selectedIndex = REMINDER_MINUTES.indexOf(features.reminderMinutes).coerceAtLeast(0),
                 onSelectedIndexChange = { index ->
                     services.featurePreferences.update { it.copy(reminderMinutes = REMINDER_MINUTES[index]) }
-                    ReminderScheduler.reschedule(context)
                 },
+            )
+        }
+        if (features.notificationsEnabled && Build.VERSION.SDK_INT >= 36) {
+            ArrowPreference(
+                title = stringResource(R.string.reminder_live_settings),
+                summary = stringResource(R.string.reminder_live_settings_summary),
+                onClick = { openLiveUpdateSettings(context) },
             )
         }
         // The timetable widget uses exact alarms even with class reminders disabled.
@@ -229,12 +268,21 @@ fun FeatureSettingsCardMiuix() {
         }
         ArrowPreference(
             title = accountLabel(AccountKind.TIMETABLE),
-            summary = sessionSummary(services, AccountKind.TIMETABLE, SessionKind.TIMETABLE),
+            summary = timetableSessionSummary(services, features.autoRefreshDays > 0),
             onClick = {
                 templateApp.services.timetableLoginTrigger.value++
                 scope.launch { mainPagerState.animateToPage(0) }
             },
         )
+        if (rememberedTimetable) {
+            ArrowPreference(
+                title = stringResource(R.string.settings_forget_timetable_login),
+                summary = stringResource(R.string.settings_forget_timetable_login_summary),
+                onClick = {
+                    scope.launch { forgetTimetableLogin(services, context) }
+                },
+            )
+        }
         ArrowPreference(
             title = accountLabel(AccountKind.CAMPUS_CARD),
             summary = sessionSummary(services, AccountKind.CAMPUS_CARD, SessionKind.CAMPUS_CARD),
@@ -260,22 +308,20 @@ fun FeatureSettingsCardMiuix() {
         onDismiss = { showSemesterDialog = false },
         onSave = { value ->
             services.featurePreferences.update { it.copy(semesterStart = value) }
-            ReminderScheduler.reschedule(context)
             showSemesterDialog = false
         },
     )
 
-    if (clearConfirm) {
-        ConfirmDialog(
-            title = stringResource(R.string.settings_clear_timetable),
-            message = stringResource(R.string.settings_clear_timetable_confirm_message),
-            onDismiss = { clearConfirm = false },
-            onConfirm = {
-                services.clearTimetableData()
-                clearConfirm = false
-            },
-        )
-    }
+    ConfirmDialog(
+        show = clearConfirm,
+        title = stringResource(R.string.settings_clear_timetable),
+        message = stringResource(R.string.settings_clear_timetable_confirm_message),
+        onDismiss = { clearConfirm = false },
+        onConfirm = {
+            services.clearTimetableData()
+            clearConfirm = false
+        },
+    )
 }
 
 @Composable
@@ -283,6 +329,7 @@ fun FeatureSettingsColumnMaterial() {
     val services = templateApp.services
     val mainPagerState = com.ovolife.app.ui.LocalMainPagerState.current
     val features by services.featurePreferences.values.collectAsState()
+    val rememberedTimetable by services.timetableCredential.remembered.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var clearConfirm by remember { mutableStateOf(false) }
@@ -343,10 +390,17 @@ fun FeatureSettingsColumnMaterial() {
                     selectedIndex = REMINDER_MINUTES.indexOf(features.reminderMinutes).coerceAtLeast(0),
                     onItemSelected = { index ->
                         services.featurePreferences.update { it.copy(reminderMinutes = REMINDER_MINUTES[index]) }
-                        ReminderScheduler.reschedule(context)
                     },
                 )
                 }
+            }
+            if (features.notificationsEnabled && Build.VERSION.SDK_INT >= 36) add {
+                SegmentedListItem(
+                    onClick = { openLiveUpdateSettings(context) },
+                    headlineContent = { Text(stringResource(R.string.reminder_live_settings)) },
+                    supportingContent = { Text(stringResource(R.string.reminder_live_settings_summary)) },
+                    leadingContent = { Icon(Icons.Rounded.NotificationsActive, null) },
+                )
             }
             if (ReminderAlarmPolicy.requiresExactAlarmPermission(Build.VERSION.SDK_INT)) add {
                 SegmentedListItem(
@@ -374,9 +428,16 @@ fun FeatureSettingsColumnMaterial() {
             },
                     headlineContent = { Text(accountLabel(AccountKind.TIMETABLE)) },
                     supportingContent = {
-                        Text(sessionSummary(services, AccountKind.TIMETABLE, SessionKind.TIMETABLE))
+                        Text(timetableSessionSummary(services, features.autoRefreshDays > 0))
                     },
                     leadingContent = { Icon(Icons.Rounded.School, null) },
+                )
+            }
+            if (rememberedTimetable) add {
+                SegmentedListItem(
+                    onClick = { scope.launch { forgetTimetableLogin(services, context) } },
+                    headlineContent = { Text(stringResource(R.string.settings_forget_timetable_login)) },
+                    supportingContent = { Text(stringResource(R.string.settings_forget_timetable_login_summary)) },
                 )
             }
             add {
@@ -420,33 +481,32 @@ fun FeatureSettingsColumnMaterial() {
         onDismiss = { showSemesterDialog = false },
         onSave = { value ->
             services.featurePreferences.update { it.copy(semesterStart = value) }
-            ReminderScheduler.reschedule(context)
             showSemesterDialog = false
         },
     )
 
-    if (clearConfirm) {
-        ConfirmDialog(
-            title = stringResource(R.string.settings_clear_timetable),
-            message = stringResource(R.string.settings_clear_timetable_confirm_message),
-            onDismiss = { clearConfirm = false },
-            onConfirm = {
-                services.clearTimetableData()
-                clearConfirm = false
-            },
-        )
-    }
+    ConfirmDialog(
+        show = clearConfirm,
+        title = stringResource(R.string.settings_clear_timetable),
+        message = stringResource(R.string.settings_clear_timetable_confirm_message),
+        onDismiss = { clearConfirm = false },
+        onConfirm = {
+            services.clearTimetableData()
+            clearConfirm = false
+        },
+    )
 }
 
 @Composable
 private fun ConfirmDialog(
+    show: Boolean,
     title: String,
     message: String,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     AppDialog(
-        show = true,
+        show = show,
         title = title,
         summary = message,
         onDismissRequest = onDismiss,

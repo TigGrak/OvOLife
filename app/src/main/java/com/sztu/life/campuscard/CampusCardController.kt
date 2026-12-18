@@ -1,5 +1,6 @@
 package com.sztu.life.campuscard
 
+import android.os.SystemClock
 import com.sztu.life.account.AccountKind
 import com.sztu.life.account.SecureAccountStore
 import com.sztu.life.net.HttpClients
@@ -8,21 +9,32 @@ import com.sztu.life.net.SessionExpiredException
 import com.sztu.life.net.WebCookieCleaner
 import com.sztu.life.session.SessionKind
 import com.sztu.life.session.SessionPersistence
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+internal const val CAMPUS_QR_VALID_MS = 60_000L
 
 data class CampusCardData(
     val balance: String,
     val qrImageBase64: String,
     val qrPayload: String? = null,
     val refreshing: Boolean = false,
-)
+    val updatedAtElapsedMs: Long? = null,
+) {
+    internal fun freshAt(now: Long): Boolean = updatedAtElapsedMs?.let {
+        now - it in 0 until CAMPUS_QR_VALID_MS
+    } == true && (!qrPayload.isNullOrBlank() || qrImageBase64.isNotBlank())
+
+    internal fun withoutExpiredQr(now: Long): CampusCardData =
+        if (freshAt(now)) this else copy(qrImageBase64 = "", qrPayload = null)
+}
 
 sealed interface CampusCardState {
     data object LoggedOut : CampusCardState
@@ -31,75 +43,152 @@ sealed interface CampusCardState {
     data object Failed : CampusCardState
 }
 
-/** Holds campus-card state and refreshes it through native HTTP using the saved session cookie. */
-class CampusCardController(
-    private val accountStore: SecureAccountStore,
-    private val sessions: SessionPersistence,
+/** One process-owned refresh at a time. No wakeup alarms, service, or persisted code. */
+class CampusCardController internal constructor(
     private val scope: CoroutineScope,
+    private val hasSession: () -> Boolean,
+    private val fetch: suspend (CampusCardCodeCache) -> CampusCardSnapshot,
+    private val clearSession: () -> Unit,
+    internal val elapsedMs: () -> Long,
+    private val reportError: (Exception) -> Unit,
 ) {
-    private val _state = MutableStateFlow<CampusCardState>(CampusCardState.LoggedOut)
-    val state: StateFlow<CampusCardState> = _state.asStateFlow()
-    private var refreshJob: Job? = null
-    private val codeCache = CampusCardCodeCache()
-
-    fun hasSession(): Boolean = sessions.has(SessionKind.CAMPUS_CARD)
-
-    fun restoreSession() {
-        if (hasSession() && _state.value is CampusCardState.LoggedOut) refresh()
-    }
-
-    fun refresh() {
-        if (refreshJob?.isActive == true) return
-        refreshJob = scope.launch {
-            val current = _state.value
-            if (!hasSession()) {
-                _state.value = CampusCardState.LoggedOut
-                return@launch
-            }
-            _state.value = if (current is CampusCardState.Ready) {
-                current.copy(data = current.data.copy(refreshing = true))
-            } else {
-                CampusCardState.Loading
-            }
+    constructor(accountStore: SecureAccountStore, sessions: SessionPersistence, scope: CoroutineScope) : this(
+        scope,
+        { sessions.has(SessionKind.CAMPUS_CARD) },
+        { cache ->
             val jar = SessionCookieJar(sessions, SessionKind.CAMPUS_CARD)
             val client = HttpClients.base().newBuilder().cookieJar(jar).build()
+            CampusCardHttpClient(client, codeCache = cache).fetch()
+        },
+        {
+            sessions.clear(SessionKind.CAMPUS_CARD)
+            accountStore.clear(AccountKind.CAMPUS_CARD)
+            WebCookieCleaner.clear(SessionKind.CAMPUS_CARD)
+        },
+        SystemClock::elapsedRealtime,
+        { android.util.Log.w("CampusCard", "Refresh failed: ${it.javaClass.simpleName}") },
+    )
+
+    private val _state = MutableStateFlow<CampusCardState>(CampusCardState.LoggedOut)
+    val state: StateFlow<CampusCardState> = _state.asStateFlow()
+    private var codeCache = CampusCardCodeCache()
+    private var generation = 0L
+    private var request: Job? = null
+    private var timer: Job? = null
+    private var activated = false
+
+    /** Preserve the existing startup prefetch, but don't poll for someone who never opens the card. */
+    @Synchronized fun restoreSession() {
+        if (_state.value === CampusCardState.LoggedOut) requestLocked(force = false)
+    }
+
+    @Synchronized fun onCardVisible() {
+        activated = true
+        requestLocked(force = false)
+    }
+
+    @Synchronized fun onAppResumed() {
+        if (activated) requestLocked(force = false)
+    }
+
+    @Synchronized fun refresh() {
+        activated = true
+        requestLocked(force = true)
+    }
+
+    // Keep the previous input in memory only while fetching, for the non-scannable veil.
+    // It is never a fresh result and an expired input is discarded on failure or logout.
+    private fun requestLocked(force: Boolean) {
+        val data = (_state.value as? CampusCardState.Ready)?.data
+        val now = elapsedMs()
+        if (request != null) return
+        if (!force && data != null && data.freshAt(now)) {
+            if (activated && timer == null) scheduleLocked(CAMPUS_QR_VALID_MS - (now - data.updatedAtElapsedMs!!))
+            return
+        }
+        timer?.cancel()
+        timer = null
+        val id = ++generation
+        val cache = codeCache // an old request must never replenish the next session's queue
+        if (data != null) {
+            _state.value = CampusCardState.Ready(data.copy(refreshing = true))
+        }
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val snapshot = CampusCardHttpClient(client, codeCache = codeCache).fetch()
-                _state.value = CampusCardState.Ready(
-                    CampusCardData(
-                        balance = snapshot.balance,
-                        qrImageBase64 = snapshot.qrImageBase64,
-                        qrPayload = snapshot.qrPayload,
-                    ),
-                )
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: SessionExpiredException) {
-                ensureActive()
-                sessions.clear(SessionKind.CAMPUS_CARD)
-                accountStore.clear(AccountKind.CAMPUS_CARD)
-                WebCookieCleaner.clear(SessionKind.CAMPUS_CARD)
-                codeCache.clear()
-                _state.value = CampusCardState.LoggedOut
+                if (!hasSession()) {
+                    synchronized(this@CampusCardController) { if (generation == id) stopLocked() }
+                    return@launch
+                }
+                synchronized(this@CampusCardController) {
+                    if (generation != id) return@launch
+                    if (_state.value !is CampusCardState.Ready) _state.value = CampusCardState.Loading
+                }
+                val result = fetch(cache)
+                synchronized(this@CampusCardController) {
+                    if (generation != id) return@launch
+                    _state.value = CampusCardState.Ready(CampusCardData(
+                        balance = result.balance, qrImageBase64 = result.qrImageBase64,
+                        qrPayload = result.qrPayload, updatedAtElapsedMs = elapsedMs(),
+                    ))
+                    request = null
+                    if (activated) scheduleLocked(CAMPUS_QR_VALID_MS)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (expired: SessionExpiredException) {
+                synchronized(this@CampusCardController) {
+                    if (generation == id) {
+                        stopLocked()
+                        clearSession()
+                    }
+                }
             } catch (error: Exception) {
-                ensureActive()
-                android.util.Log.w("CampusCard", "Refresh failed: ${error.javaClass.simpleName}")
-                _state.value = if (current is CampusCardState.Ready) {
-                    current.copy(data = current.data.copy(refreshing = false))
-                } else {
-                    CampusCardState.Failed
+                synchronized(this@CampusCardController) {
+                    if (generation != id) return@launch
+                    reportError(error)
+                    val time = elapsedMs()
+                    val previous = (_state.value as? CampusCardState.Ready)?.data
+                    val valid = previous?.withoutExpiredQr(time)?.copy(refreshing = false)
+                    _state.value = valid?.let { CampusCardState.Ready(it) } ?: CampusCardState.Failed
+                    request = null
+                    // A failed refresh neither extends an old code's lifetime nor spins in a retry loop.
+                    if (activated) scheduleLocked(if (valid != null && valid.freshAt(time))
+                        CAMPUS_QR_VALID_MS - (time - valid.updatedAtElapsedMs!!) else CAMPUS_QR_VALID_MS)
+                }
+            }
+        }
+        request = job
+        job.start()
+    }
+
+    private fun scheduleLocked(afterMs: Long) {
+        timer?.cancel()
+        val id = generation
+        timer = scope.launch {
+            delay(afterMs.coerceAtLeast(1L))
+            synchronized(this@CampusCardController) {
+                if (generation == id && activated && timer === coroutineContext[Job]) {
+                    timer = null
+                    requestLocked(force = false)
                 }
             }
         }
     }
 
-    fun logout() {
-        refreshJob?.cancel()
-        refreshJob = null
-        sessions.clear(SessionKind.CAMPUS_CARD)
-        accountStore.clear(AccountKind.CAMPUS_CARD)
-        WebCookieCleaner.clear(SessionKind.CAMPUS_CARD)
+    private fun stopLocked() {
+        ++generation
+        activated = false
+        timer?.cancel()
+        timer = null
+        request?.cancel()
+        request = null
         codeCache.clear()
+        codeCache = CampusCardCodeCache()
         _state.value = CampusCardState.LoggedOut
+    }
+
+    @Synchronized fun logout() {
+        stopLocked()
+        clearSession()
     }
 }

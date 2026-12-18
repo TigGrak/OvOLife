@@ -22,5 +22,19 @@ sealed interface Route : NavKey, Parcelable {
     @Parcelize
     @Serializable
     data object ColorPalette : Route
+
+    @Parcelize
+    @Serializable
+    data class ScheduleEditor(
+        val date: String,
+        val eventId: String = "",
+        val courseId: String = "",
+        val week: Int = 0,
+        val occurrence: String = "",
+    ) : Route
+
+    @Parcelize
+    @Serializable
+    data class ScheduleOccurrences(val editor: ScheduleEditor) : Route
 }
 

@@ -1,6 +1,7 @@
 package com.sztu.life.timetable.data
 
 import android.content.Context
+import com.sztu.life.notification.ReminderScheduler
 import com.sztu.life.timetable.model.Timetable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,16 +54,19 @@ class TimetableStore(context: Context) {
     private fun saveLocked(value: Timetable) {
         val before = read()
         generation++
-        val merged = TimetableMerge.mergeExams(before, value)
-        val stamped = normalizeTerm(merged).copy(
+        val incoming = normalizeTerm(TimetableMerge.normalizeImportMetadata(value))
+        val merged = TimetableMerge.mergeExams(before, TimetableMerge.retainCourseIds(before, incoming))
+        val stamped = merged.copy(
             revision = TimetableCodec.nextRevision(before.revision, value.revision),
             updatedAt = System.currentTimeMillis(),
         )
         val previousRaw = prefs.getString(KEY_TIMETABLE, null)
-        prefs.edit().apply {
-            if (previousRaw != null) putString(KEY_BACKUP, previousRaw)
-            putString(KEY_TIMETABLE, json.encodeToString(Timetable.serializer(), stamped))
-        }.apply()
+        ReminderScheduler.save(appContext) {
+            check(prefs.edit().apply {
+                if (previousRaw != null) putString(KEY_BACKUP, previousRaw)
+                putString(KEY_TIMETABLE, json.encodeToString(Timetable.serializer(), stamped))
+            }.commit())
+        }
         _timetable.value = stamped
         val changes = runCatching { TimetableDiff.compute(before, stamped) }.getOrDefault(TimetableChanges())
         if (changes.hasAny) {
@@ -71,17 +75,15 @@ class TimetableStore(context: Context) {
             }
         }
         runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext) }
-        runCatching { com.sztu.life.notification.ReminderScheduler.reschedule(appContext) }
     }
 
     fun clear() = synchronized(writeLock) {
         generation++
-        prefs.edit().remove(KEY_TIMETABLE).remove(KEY_BACKUP).apply()
+        ReminderScheduler.save(appContext) {
+            check(prefs.edit().remove(KEY_TIMETABLE).remove(KEY_BACKUP).commit())
+        }
         _timetable.value = Timetable()
         runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext) }
-        runCatching {
-            com.sztu.life.notification.ReminderScheduler.cancelAll(appContext)
-        }
         Unit
     }
 
@@ -98,7 +100,7 @@ class TimetableStore(context: Context) {
     }
 
     private fun normalizeTerm(value: Timetable): Timetable {
-        if (value.firstMonday.isBlank()) return value
+        if (Regex("20\\d{2}-20\\d{2}-[12]").matches(value.term) || value.firstMonday.isBlank()) return value
         val date = runCatching { LocalDate.parse(value.firstMonday) }.getOrNull() ?: return value
         val year = date.year
         val expected = when {

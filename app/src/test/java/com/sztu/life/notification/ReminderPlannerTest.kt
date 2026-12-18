@@ -55,6 +55,18 @@ class ReminderPlannerTest {
     }
 
     @Test
+    fun customStartAppliesOnlyToTheSelectedOccurrenceAndMovesItsAlarm() {
+        val tuesday = LocalDate(2026, 12, 15)
+        val plan = ReminderPlanner.plan(
+            listOf(course("demo", weekday = 2)), LocalDate(2026, 8, 31), tuesday,
+            millis(tuesday, 0, 0), 15, horizonDays = 8, zone = zone,
+            startFor = { _, date -> if (date == tuesday) 10 * 60 else 8 * 60 + 30 },
+        )
+        assertEquals(listOf("10:00", "08:30"), plan.map { it.label })
+        assertEquals(millis(tuesday, 9, 45), plan.first().triggerAtMillis)
+    }
+
+    @Test
     fun skipsRemindersWhoseTriggerTimeAlreadyPassed() {
         val tuesday = LocalDate(2026, 12, 15)
         val plan = ReminderPlanner.plan(

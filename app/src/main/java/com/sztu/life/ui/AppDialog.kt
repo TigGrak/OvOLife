@@ -6,15 +6,22 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
@@ -42,7 +49,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,11 +59,17 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
+import kotlinx.coroutines.flow.first
+import android.view.WindowManager.LayoutParams
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.text.KeyboardOptions
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
 import com.ovolife.app.ui.component.dialog.MiuixPopupCard
+import com.ovolife.app.ui.component.dialog.OnCardExitInterrupted
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
@@ -66,6 +78,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 /**
  * A KernelSU-style glass card in Miuix mode, Material 3
  * surface dialog in Material mode. Buttons live in the content slot for both hosts.
+ * [panelModifier] applies outside the panel's shape, not to its content or the scrim.
  */
 @Composable
 fun AppDialog(
@@ -73,6 +86,10 @@ fun AppDialog(
     title: String,
     summary: String? = null,
     onDismissRequest: () -> Unit,
+    onDismissFinished: (() -> Unit)? = null,
+    uninterruptedExit: Boolean = false,
+    materialSettingsStyle: Boolean = false,
+    panelModifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     when (LocalUiMode.current) {
@@ -80,46 +97,85 @@ fun AppDialog(
             show = show,
             title = title,
             summary = summary,
+            modifier = panelModifier,
             onDismissRequest = onDismissRequest,
+            onDismissFinished = onDismissFinished,
+            uninterruptedExit = uninterruptedExit,
         ) {
             Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
 
-        UiMode.Material -> {
-            val transitionState = remember { MutableTransitionState(false) }
-            transitionState.targetState = show
-            if (transitionState.currentState || transitionState.targetState) {
-                Dialog(
-                    onDismissRequest = onDismissRequest,
-                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        UiMode.Material -> AnimatedMaterialDialog(show, onDismissRequest, onDismissFinished, uninterruptedExit) {
+            Box(Modifier.padding(24.dp).then(if (materialSettingsStyle) Modifier.widthIn(max = 560.dp) else Modifier)) {
+                Surface(
+                    modifier = panelModifier,
+                    shape = if (materialSettingsStyle) MaterialTheme.shapes.extraLarge else RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = if (materialSettingsStyle) 0.dp else 6.dp,
                 ) {
-                    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                        AnimatedVisibility(
-                            visibleState = transitionState,
-                            enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.92f),
-                            exit = fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.92f),
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(28.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                tonalElevation = 6.dp,
-                            ) {
-                                Column(modifier = Modifier.padding(24.dp)) {
-                                    Text(title, style = MaterialTheme.typography.headlineSmall)
-                                    if (summary != null) {
-                                        Spacer(Modifier.height(8.dp))
-                                        Text(
-                                            text = summary,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    Spacer(Modifier.height(12.dp))
-                                    content()
-                                }
-                            }
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        Text(title, style = MaterialTheme.typography.headlineSmall)
+                        if (summary != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = summary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
+                        Spacer(Modifier.height(12.dp))
+                        content()
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AnimatedMaterialDialog(
+    show: Boolean, onDismissRequest: () -> Unit, onDismissFinished: (() -> Unit)? = null,
+    uninterruptedExit: Boolean = false, content: @Composable () -> Unit,
+) {
+    var interrupted by remember(show) { mutableStateOf(false) }
+    val transitionState = remember { MutableTransitionState(false) }
+    transitionState.targetState = show
+    var presented by remember { mutableStateOf(false) }
+    val finish by rememberUpdatedState(onDismissFinished)
+    if (show) SideEffect { presented = true }
+    LaunchedEffect(show, interrupted, transitionState) {
+        if (!show && presented) {
+            if (!interrupted) snapshotFlow {
+                transitionState.isIdle && !transitionState.currentState && !transitionState.targetState
+            }.first { it }
+            presented = false
+            finish?.invoke()
+        }
+    }
+    if (!interrupted && (transitionState.currentState || transitionState.targetState || !transitionState.isIdle)) {
+        OnCardExitInterrupted(!show && !uninterruptedExit) { interrupted = true }
+        Dialog(
+            onDismissRequest = onDismissRequest,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            // The system dim layer can keep blocking input after the dialog stops
+            // accepting touches. Animate our own scrim with the card instead.
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect {
+                window?.clearFlags(LayoutParams.FLAG_DIM_BEHIND)
+                window?.setWindowAnimations(0)
+                val flags = LayoutParams.FLAG_NOT_TOUCHABLE or LayoutParams.FLAG_NOT_FOCUSABLE
+                if (show) window?.clearFlags(flags) else window?.addFlags(flags)
+            }
+            val dismiss by rememberUpdatedState(onDismissRequest)
+            AnimatedVisibility(visibleState = transitionState, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Spacer(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.48f))
+                        .pointerInput(Unit) { detectTapGestures { dismiss() } })
+                    Box(Modifier.safeDrawingPadding().animateEnterExit(
+                        enter = scaleIn(tween(220), initialScale = 0.92f),
+                        exit = scaleOut(tween(160), targetScale = 0.92f),
+                    )) { content() }
                 }
             }
         }
@@ -282,6 +338,7 @@ fun AppDialogActions(
     onDismiss: (() -> Unit)? = null,
     confirmEnabled: Boolean = true,
     topPadding: Dp = 10.dp,
+    materialSettingsStyle: Boolean = false,
 ) {
     val resolvedDismissText = dismissText.ifBlank { stringResource(com.ovolife.app.R.string.action_cancel) }
     when (LocalUiMode.current) {
@@ -311,7 +368,7 @@ fun AppDialogActions(
             if (onDismiss != null) {
                 TextButton(onClick = onDismiss) { Text(resolvedDismissText) }
             }
-            Spacer(Modifier.weight(1f))
+            if (!materialSettingsStyle) Spacer(Modifier.weight(1f))
             TextButton(
                 onClick = onConfirm,
                 enabled = confirmEnabled,

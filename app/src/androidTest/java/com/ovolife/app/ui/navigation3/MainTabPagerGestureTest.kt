@@ -21,6 +21,8 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import com.ovolife.app.ui.component.bottombar.rememberMainPagerState
+import com.sztu.life.timetable.ui.SettleIdleWeekPager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,6 +35,7 @@ class MainTabPagerGestureTest {
     private lateinit var tabs: PagerState
     private lateinit var weeks: PagerState
     private var intercepted = 0
+    private lateinit var tapTimetable: () -> Unit
     private val mode = mutableStateOf(MainPagerGestureMode.Native)
 
     @Test
@@ -77,19 +80,97 @@ class MainTabPagerGestureTest {
         }
     }
 
+    @Test
+    fun timetableTapSharesTheNormalPagerSpringFromCampusCard() = timetableTapUsesPagerSpring(1)
+
+    @Test
+    fun timetableTapSharesTheNormalPagerSpringFromSettings() = timetableTapUsesPagerSpring(2)
+
+    @Test fun immediateWeekSwipeFromSettings() = swipeDuringReturn(2, MainPagerGestureMode.CrossAxis)
+    @Test fun immediateWeekSwipeFromCampus() = swipeDuringReturn(1, MainPagerGestureMode.CrossAxis)
+    @Test fun nativeImmediateWeekSwipeFromSettings() = swipeDuringReturn(2, MainPagerGestureMode.Native)
+    @Test fun nativeImmediateWeekSwipeFromCampus() = swipeDuringReturn(1, MainPagerGestureMode.Native)
+
+    @Test
+    fun interruptedWeekScrollSettlesWithoutAnotherTouch() {
+        setPages(TIMETABLE_TAB)
+        for (offset in listOf(.48f, -.48f)) {
+            compose.runOnIdle { weeks.requestScrollToPage(1, offset) }
+            compose.mainClock.advanceTimeBy(1200)
+            compose.runOnIdle {
+                assertEquals(1, weeks.settledPage)
+                assertEquals(0f, weeks.currentPageOffsetFraction, .001f)
+            }
+        }
+    }
+
+    private fun swipeDuringReturn(source: Int, gestureMode: MainPagerGestureMode) {
+        mode.value = gestureMode
+        setPages(source)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { tapTimetable() }
+            compose.mainClock.advanceTimeUntil(timeoutMillis = 2000) {
+                tabs.currentPage == TIMETABLE_TAB && abs(tabs.currentPageOffsetFraction) < .28f
+            }
+            compose.runOnIdle { assertTrue("Return must still be running", tabs.isScrollInProgress) }
+            compose.onNodeWithTag("tabs").performTouchInput {
+                swipe(Offset(width * .63f, centerY), Offset(width * .08f, centerY), durationMillis = 150)
+            }
+            compose.mainClock.advanceTimeBy(2000)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.runOnIdle {
+            assertEquals("Wrong main tab", TIMETABLE_TAB, tabs.currentPage)
+            assertEquals("Main tab left between pages", 0f, tabs.currentPageOffsetFraction, .001f)
+            assertEquals("Week left between pages", 0f, weeks.currentPageOffsetFraction, .001f)
+            assertEquals("First swipe must turn the week", 1, weeks.settledPage)
+        }
+    }
+
+    private fun timetableTapUsesPagerSpring(source: Int) {
+        setPages(initialTab = source)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { tapTimetable() }
+            repeat(5) { compose.mainClock.advanceTimeByFrame() }
+            compose.runOnIdle {
+                assertTrue("Expected the top-level pager to still be animating", tabs.isScrollInProgress)
+                assertTrue("Expected a real pager offset, not a draw-only effect", abs(tabs.currentPageOffsetFraction) > 0.001f)
+                assertEquals(source, tabs.settledPage)
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.runOnIdle { assertEquals(TIMETABLE_TAB, tabs.settledPage) }
+        compose.onNodeWithTag("weeks").performTouchInput { swipeLeft() }
+        compose.runOnIdle {
+            assertEquals(TIMETABLE_TAB, tabs.settledPage)
+            assertEquals(1, weeks.settledPage)
+        }
+    }
+
     private fun setPages(initialTab: Int) {
         compose.setContent {
             val tabPager = rememberPagerState(initialPage = initialTab, pageCount = { 3 })
-            SideEffect { tabs = tabPager }
+            val navigation = rememberMainPagerState(tabPager)
+            SideEffect {
+                tabs = tabPager
+                tapTimetable = { navigation.animateToPage(TIMETABLE_TAB) }
+            }
             MainTabPager(
-                state = tabPager,
+                navigation = navigation,
                 mode = mode.value,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = 2,
                 modifier = Modifier.fillMaxSize().testTag("tabs"),
                 onGestureIntercepted = { intercepted++ },
             ) { page ->
                 if (page == TIMETABLE_TAB) {
                     val weekPager = rememberPagerState(pageCount = { 3 })
+                    SettleIdleWeekPager(weekPager)
                     SideEffect { weeks = weekPager }
                     HorizontalPager(
                         state = weekPager,

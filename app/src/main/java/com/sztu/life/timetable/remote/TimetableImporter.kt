@@ -34,14 +34,21 @@ class TimetableImporter(
     suspend fun refresh(): TimetableRefreshResult = withContext(Dispatchers.IO) {
         val generation = store.generation()
         if (!sessions.has(SessionKind.TIMETABLE)) return@withContext TimetableRefreshResult.SessionExpired
+        val source = sessions.timetableScope()
         val jar = SessionCookieJar(sessions, SessionKind.TIMETABLE)
         val client = baseClient.newBuilder().cookieJar(jar).build()
         val current = preferences.values.value
         val fallback = current.semesterStart.ifBlank { store.timetable.value.firstMonday }
         try {
-            val timetable = JwxtClient(client).fetch(firstMondayFallback = fallback)
+            val timetable = JwxtClient(client).fetch(firstMondayFallback = fallback).copy(
+                accountScope = source.fingerprint, allowLegacyOverrides = source.allowLegacy,
+            )
             ensureActive()
-            if (!sessions.has(SessionKind.TIMETABLE) || !store.saveIfCurrent(timetable, generation)) {
+            val saved = synchronized(SessionKind.TIMETABLE) {
+                sessions.has(SessionKind.TIMETABLE) && sessions.timetableScope() == source &&
+                    store.saveIfCurrent(timetable, generation)
+            }
+            if (!saved) {
                 return@withContext TimetableRefreshResult.Superseded
             }
             runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(preferences) }

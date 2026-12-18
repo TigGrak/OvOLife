@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import com.ovolife.app.R
 import java.io.File
@@ -26,6 +27,11 @@ object UpdateDownloader {
         }
         if (url.isBlank()) {
             Toast.makeText(context, context.getString(R.string.update_no_download_url), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            // Also covers a permission revoked while we were in unknown-source settings.
+            Toast.makeText(context, R.string.update_notification_permission_required, Toast.LENGTH_LONG).show()
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&

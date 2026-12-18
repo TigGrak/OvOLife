@@ -430,7 +430,7 @@ private fun ThemeSettingsGroup(@StringRes title: Int, content: @Composable Colum
 }
 
 @Composable
-private fun isWideThemeWindow(): Boolean {
+internal fun isWideThemeWindow(): Boolean {
     val density = Density(LocalResources.current.displayMetrics.density)
     val direction = LocalLayoutDirection.current
     val insets = WindowInsets.systemBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout)

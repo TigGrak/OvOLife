@@ -13,11 +13,16 @@ import com.ovolife.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
 import java.security.MessageDigest
+import android.os.SystemClock
 
 class UpdateDownloadService : Service() {
 
@@ -35,7 +40,7 @@ class UpdateDownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val url = intent?.getStringExtra(EXTRA_URL)
-        if (url.isNullOrBlank() || !UpdateDownloadValidation.validDigest(intent?.getStringExtra(EXTRA_SHA256))) {
+        if (url.isNullOrBlank() || !UpdateDownloadValidation.validDigest(intent.getStringExtra(EXTRA_SHA256))) {
             if (!downloading) stopSelf()
             return START_NOT_STICKY
         }
@@ -44,7 +49,10 @@ class UpdateDownloadService : Service() {
         if (downloading) return START_NOT_STICKY
         downloading = true
         val expectedSha = intent.getStringExtra(EXTRA_SHA256)
-        startForeground(NOTIFICATION_ID, buildNotification(0, getString(R.string.update_download_preparing), null))
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.cancel(DONE_ID)
+        manager?.cancel(FAILED_ID)
+        startForeground(NOTIFICATION_ID, buildNotification(null, getString(R.string.update_download_preparing)))
         job = scope.launch { download(url, expectedSha) }
         return START_NOT_STICKY
     }
@@ -61,21 +69,21 @@ class UpdateDownloadService : Service() {
                 val total = conn.contentLengthLong
                 val digest = MessageDigest.getInstance("SHA-256")
                 var written = 0L
-                var lastNotify = 0L
+                var lastNotify = -300L
                 conn.inputStream.use { input ->
                     temp.outputStream().use { output ->
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
+                            kotlin.coroutines.coroutineContext.ensureActive()
                             val read = input.read(buffer)
                             if (read <= 0) break
                             output.write(buffer, 0, read)
                             digest.update(buffer, 0, read)
                             written += read
-                            val now = System.currentTimeMillis()
-                            if (now - lastNotify > 300) {
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - lastNotify >= 300) {
                                 lastNotify = now
-                                val percent = if (total > 0) ((written * 100) / total).toInt() else 0
-                                notifyProgress(percent, written, total)
+                                notifyProgress(written, total)
                             }
                         }
                     }
@@ -83,6 +91,8 @@ class UpdateDownloadService : Service() {
                 UpdateDownloadValidation.validateLength(total, written)?.let {
                     throw DownloadFailure(R.string.update_download_incomplete)
                 }
+                kotlin.coroutines.coroutineContext.ensureActive()
+                notifyProgress(written, total)
                 val actual = digest.digest().joinToString("") { "%02x".format(it) }
                 UpdateDownloadValidation.validateSha256(expectedSha, actual)?.let {
                     throw DownloadFailure(R.string.update_package_verification_failed)
@@ -97,40 +107,44 @@ class UpdateDownloadService : Service() {
             } finally {
                 runCatching { conn.disconnect() }
             }
+        } catch (cancelled: CancellationException) {
+            temp.delete()
+            throw cancelled
         } catch (error: Exception) {
             temp.delete()
             val message = (error as? DownloadFailure)?.messageRes ?: R.string.update_download_failed
             android.util.Log.w("UpdateDownload", "Download failed: ${error.javaClass.simpleName}")
             showFailed(getString(message))
         } finally {
-            downloading = false
-            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
-            stopSelf()
+            withContext(NonCancellable + Dispatchers.Main.immediate) {
+                // Service starts run on the main thread too: an accepted retry cannot
+                // race this cleanup and lose its own foreground notification.
+                runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+                downloading = false
+                stopSelf()
+            }
         }
     }
 
-    private fun buildNotification(percent: Int, text: String, contentIntent: PendingIntent?) =
+    private fun buildNotification(percent: Int?, text: String) =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.ovolife.app.R.drawable.ic_launcher_monochrome)
             .setContentTitle(getString(R.string.update_notification_title))
             .setContentText(text)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
-            .apply {
-                if (contentIntent != null) setContentIntent(contentIntent)
-                if (percent in 1..99) setProgress(100, percent, false)
-                else if (percent == 0) setProgress(0, 0, true)
-            }
+            .setProgress(100, percent ?: 0, percent == null)
             .build()
 
-    private fun notifyProgress(percent: Int, written: Long, total: Long) {
+    private fun notifyProgress(written: Long, total: Long) {
+        val percent = if (total > 0) (written.toDouble() * 100.0 / total).toInt().coerceIn(0, 100) else null
         val text = if (total > 0) {
             "${formatMb(written)} / ${formatMb(total)}"
         } else {
             formatMb(written)
         }
         val manager = getSystemService(NotificationManager::class.java) ?: return
-        manager.notify(NOTIFICATION_ID, buildNotification(percent, text, null))
+        manager.notify(NOTIFICATION_ID, buildNotification(percent, text))
     }
 
     private fun installPendingIntent(): PendingIntent =

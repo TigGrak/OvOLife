@@ -50,6 +50,7 @@ class MainActivityViewModel(
             enableFloatingBottomBar = settingRepo.enableFloatingBottomBar,
             enableFloatingBottomBarBlur = settingRepo.enableFloatingBottomBarBlur,
             enableSwipeDismiss = settingRepo.enableSwipeDismiss,
+            enablePredictiveBack = settingRepo.enablePredictiveBack,
             pagerInterceptionMode = settingRepo.pagerInterceptionMode,
             uiMode = UiMode.fromValue(settingRepo.uiMode),
         )
@@ -68,6 +69,7 @@ class MainActivityViewModel(
             "enable_floating_bottom_bar",
             "enable_floating_bottom_bar_blur",
             "enable_swipe_dismiss",
+            "enable_predictive_back",
             "pager_interception_mode",
             "ui_mode",
         )

@@ -169,8 +169,11 @@ class WebImportActivity : ComponentActivity() {
             val sessionStore = SecureSessionStore(this)
             CookieManager.getInstance().getCookie(SztuUrls.JWXT_TIMETABLE)
                 ?.takeIf { it.isNotBlank() }
-                ?.let { sessionStore.save(SessionKind.TIMETABLE, it) }
-            templateApp.services.timetableStore.save(parsed)
+                ?.let { sessionStore.saveAuthenticated(SessionKind.TIMETABLE, it) }
+            val scope = sessionStore.timetableScope()
+            templateApp.services.timetableStore.save(parsed.copy(
+                accountScope = scope.fingerprint, allowLegacyOverrides = scope.allowLegacy,
+            ))
             lifecycleScope.launch(Dispatchers.IO) {
                 runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(templateApp.services) }
             }

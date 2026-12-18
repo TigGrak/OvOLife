@@ -6,6 +6,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,10 +41,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -47,14 +59,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -72,19 +88,24 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.ovolife.app.R
 import com.ovolife.app.ui.theme.LocalEnableBlur
-import com.ovolife.app.ui.theme.LocalEnableFloatingBottomBar
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.UiMode
 import com.sztu.life.timetable.data.FeaturePreferences
+import com.sztu.life.timetable.data.TimetableMerge
+import com.sztu.life.timetable.domain.PersonalSchedule
+import com.sztu.life.timetable.domain.ScheduleColors
+import com.sztu.life.timetable.domain.ScheduleItem
+import com.sztu.life.timetable.domain.ScheduleResolver
+import com.sztu.life.timetable.domain.ScheduleWindow
+import com.sztu.life.timetable.domain.formatMinute
 import com.sztu.life.timetable.domain.WeekMath
 import com.sztu.life.timetable.model.Course
 import com.sztu.life.timetable.model.Timetable
-import com.sztu.life.ui.AppDialog
-import com.sztu.life.ui.AppDialogActions
 import com.sztu.life.ui.KitTopBarIconButton
 import com.sztu.life.ui.KitTopBarRefreshButton
 import com.sztu.life.ui.PageColors
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -94,17 +115,56 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-private val courseColors = listOf(
-    Color(0xFF3B82F6),
-    Color(0xFF10B981),
-    Color(0xFF8B5CF6),
-    Color(0xFFF59E0B),
-    Color(0xFFEC4899),
-    Color(0xFF06B6D4),
-    Color(0xFF84CC16),
-    Color(0xFFF97316),
-)
+@Composable
+internal fun SettleIdleWeekPager(state: PagerState) {
+    LaunchedEffect(state) {
+        // A cancelled nested fling can leave the pager idle between weeks.
+        // Allow the normal handoff from drag to fling before intervening.
+        fun stranded() = !state.isScrollInProgress && abs(state.currentPageOffsetFraction) > .001f
+        snapshotFlow { stranded() }.collect { idleBetweenPages ->
+            if (idleBetweenPages) {
+                repeat(2) { withFrameNanos { } }
+                if (stranded() && state.pageCount > 0) {
+                    // A fresh touch can cancel this child without stopping observation.
+                    launch { state.animateScrollToPage(state.currentPage) }
+                }
+            }
+        }
+    }
+}
 
+@Composable
+private fun rememberTimetableClock(): kotlinx.datetime.LocalDateTime {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val snapshot = remember {
+        mutableStateOf(WeekMath.localDateTime())
+    }
+    DisposableEffect(app) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                snapshot.value = WeekMath.localDateTime()
+            }
+        }
+        val timeChanges = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_TIME_CHANGED)
+            addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(android.content.Intent.ACTION_DATE_CHANGED)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            app, receiver, timeChanges, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        onDispose { app.unregisterReceiver(receiver) }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            // Align to the next wall-clock minute, including midnight. Date and
+            // time are sampled together so the marker can't jump onto yesterday.
+            kotlinx.coroutines.delay(60_000L - Math.floorMod(System.currentTimeMillis(), 60_000L))
+            snapshot.value = WeekMath.localDateTime()
+        }
+    }
+    return snapshot.value
+}
 
 @Composable
 fun TimetableContent(
@@ -116,49 +176,68 @@ fun TimetableContent(
     refreshing: Boolean,
     contentBottomPadding: Dp,
     modifier: Modifier = Modifier,
+    local: PersonalSchedule = PersonalSchedule(),
+    onAdd: ((LocalDate) -> Unit)? = null,
+    onEdit: ((ScheduleItem, Int) -> Unit)? = null,
+    savedDate: String = "",
+    onSavedDateConsumed: () -> Unit = {},
 ) {
-    var today by remember { mutableStateOf(WeekMath.today()) }
-    var nowTime by remember { mutableStateOf(WeekMath.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(30_000)
-            today = WeekMath.today()
-            nowTime = WeekMath.now()
-        }
+    val timetableClock = rememberTimetableClock()
+    val today = timetableClock.date
+    val nowTime = timetableClock.time
+    val window = ScheduleWindow.of(timetable, preferences.semesterStart, local, today)
+    val firstMonday = window.firstMonday
+    val maxWeek = window.maxWeek
+    val scheduleByWeek = remember(timetable, local, window) {
+        ScheduleResolver.schedule(timetable, local, window)
     }
-    val firstMonday = WeekMath.parseDate(preferences.semesterStart)
-        ?: WeekMath.parseDate(timetable.firstMonday)
-    val currentWeek = WeekMath.weekNumber(firstMonday, today).let { if (it <= 0) 1 else it }
-    val maxWeek = remember(timetable) {
-        timetable.courses.flatMap { it.weeks }.maxOfOrNull { it.end }?.coerceAtLeast(1) ?: 16
+    val nameColors = remember(timetable.courses, local.events, local.eventColors) {
+        ScheduleColors.forSchedule(timetable, local)
     }
-    val coursesByWeek = remember(timetable.revision, maxWeek) {
-        (1..maxWeek).associateWith { week -> timetable.courses.filter { it.activeIn(week) } }
-    }
+    val hasSchedule = !timetable.isEmpty || scheduleByWeek.values.any { it.isNotEmpty() }
+    fun showWeekends(week: Int): Boolean = preferences.showWeekends ||
+        scheduleByWeek[week].orEmpty().any { (it.eventId != null || it.isEdited) && it.date.dayOfWeek.ordinal >= 5 }
+    val currentWeek = WeekMath.pageWeek(firstMonday, today, maxWeek)
+    val todayPage = currentWeek - 1
     val weekPagerState = rememberPagerState(
-        initialPage = (currentWeek - 1).coerceIn(0, maxWeek - 1),
+        initialPage = todayPage,
         pageCount = { maxWeek },
     )
+    SettleIdleWeekPager(weekPagerState)
     val week = weekPagerState.currentPage + 1
     val scope = rememberCoroutineScope()
-    val visibleDays = if (preferences.showWeekends) 7 else 5
+    val visibleDays = if (showWeekends(week)) 7 else 5
     val defaultDay = (today.dayOfWeek.ordinal + 1).coerceIn(1, visibleDays)
     var selectedDay by rememberSaveable { mutableIntStateOf(defaultDay) }
     var showWeekPicker by remember { mutableStateOf(false) }
-    var selectedCourse by remember { mutableStateOf<Course?>(null) }
-
-    LaunchedEffect(timetable.revision) {
-        weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1))
+    var selectedItem by remember { mutableStateOf<ScheduleItem?>(null) }
+    var lastItem by remember { mutableStateOf<ScheduleItem?>(null) }
+    var candidates by remember(timetable, local) { mutableStateOf(emptyList<ScheduleItem>()) }
+    var choosing by remember(timetable, local) { mutableStateOf(false) }
+    fun select(item: ScheduleItem) {
+        choosing = false
+        selectedItem = item
+        lastItem = item
     }
-    LaunchedEffect(today) {
-        if (weekPagerState.currentPage != (currentWeek - 1).coerceIn(0, maxWeek - 1)) {
-            weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1))
+    var lastTodayKey by rememberSaveable { mutableStateOf("") }
+
+    // Reopen the same week from the secondary editor, but still follow a changed semester baseline.
+    LaunchedEffect(firstMonday, today, todayPage, savedDate) {
+        val todayKey = "$firstMonday|$today|$todayPage"
+        val saved = WeekMath.parseDate(savedDate)?.takeIf(window::includes)
+        if (saved != null) {
+            weekPagerState.scrollToPage(window.weekOf(saved) - 1)
+            selectedDay = saved.dayOfWeek.ordinal + 1
+        } else if (lastTodayKey.isNotEmpty() && lastTodayKey != todayKey) {
+            weekPagerState.scrollToPage(todayPage)
         }
+        lastTodayKey = todayKey
+        if (savedDate.isNotEmpty()) onSavedDateConsumed()
     }
 
     val isMaterial = LocalUiMode.current == UiMode.Material
     val headerBackdrop = rememberTimetableBackdrop(
-        enabled = !isMaterial && !timetable.isEmpty && LocalEnableBlur.current && isRuntimeShaderSupported(),
+        enabled = !isMaterial && hasSchedule && LocalEnableBlur.current && isRuntimeShaderSupported(),
         pageBackground = colors.pageBackground,
     )
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -169,9 +248,12 @@ fun TimetableContent(
     var measuredHeaderPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val headerInset = if (measuredHeaderPx > 0) with(density) { measuredHeaderPx.toDp() } else headerHeight
+    // MainScreen draws its navigation over the pager in both themes. Keep the
+    // last minutes and the 24:00 tick in the reachable viewport above that bar.
+    val gridBottomInset = contentBottomPadding + 6.dp
 
     Box(modifier.fillMaxSize()) {
-        if (timetable.isEmpty) {
+        if (!hasSchedule) {
             TimetableEmptyState(colors = colors, onImport = onImport, modifier = Modifier.fillMaxSize())
         } else {
             HorizontalPager(
@@ -186,15 +268,22 @@ fun TimetableContent(
                 WeekGrid(
                     dates = WeekMath.datesOfWeek(firstMonday, pageWeek),
                     today = today,
-                    showWeekends = preferences.showWeekends,
-                    courses = coursesByWeek[pageWeek].orEmpty(),
+                    showWeekends = showWeekends(pageWeek),
+                    items = scheduleByWeek[pageWeek].orEmpty().filter {
+                        preferences.showWeekends || it.eventId != null || it.isEdited || it.date.dayOfWeek.ordinal < 5
+                    },
+                    nameColors = nameColors,
                     nowTime = nowTime,
                     selectedDay = selectedDay.coerceIn(1, visibleDays),
                     colors = colors,
-                    onSelectDay = { selectedDay = it },
-                    onCourseClick = { selectedCourse = it },
+                    onItemClick = { hits ->
+                        if (hits.size == 1) select(hits.single()) else if (hits.size > 1) {
+                            candidates = hits
+                            choosing = true
+                        }
+                    },
                     modifier = Modifier.fillMaxSize(),
-                    bottomInset = if (LocalEnableFloatingBottomBar.current) contentBottomPadding else 0.dp,
+                    bottomInset = gridBottomInset,
                     topInset = headerInset,
                     gridScroll = sharedGridScroll,
                 )
@@ -205,13 +294,13 @@ fun TimetableContent(
         val weekdayStrip: @Composable () -> Unit = {
             Column {
                 Spacer(Modifier.height(4.dp))
-                if (timetable.isEmpty) {
+                if (!hasSchedule) {
                     Spacer(Modifier.height(weekdayHeight))
                 } else {
                     WeekdayHeader(
                         dates = dates,
                         today = today,
-                        showWeekends = preferences.showWeekends,
+                        showWeekends = showWeekends(week),
                         selectedDay = selectedDay,
                         onSelectDay = { selectedDay = it },
                         colors = colors,
@@ -221,9 +310,8 @@ fun TimetableContent(
             }
         }
         val onJumpToCurrentWeek: () -> Unit = {
-            scope.launch {
-                weekPagerState.animateScrollToPage((currentWeek - 1).coerceIn(0, maxWeek - 1))
-            }
+            selectedDay = defaultDay
+            scope.launch { weekPagerState.animateScrollToPage(todayPage) }
         }
 
         // Measure just the pinned foreground, not its decorative blur overhang. The grid
@@ -240,10 +328,11 @@ fun TimetableContent(
                     rangeLabel = WeekMath.rangeLabel(dates),
                     colors = colors,
                     isCurrentWeek = week == currentWeek,
-                    hasTimetable = !timetable.isEmpty,
+                    hasTimetable = hasSchedule,
                     refreshing = refreshing,
                     onWeekClick = { showWeekPicker = true },
                     onRefresh = onRefresh,
+                    onAdd = onAdd?.let { add -> { add(dates[selectedDay.coerceIn(1, visibleDays) - 1]) } },
                     onJumpToCurrentWeek = onJumpToCurrentWeek,
                 )
                 weekdayStrip()
@@ -253,12 +342,13 @@ fun TimetableContent(
                     rangeLabel = WeekMath.rangeLabel(dates),
                     colors = colors,
                     isCurrentWeek = week == currentWeek,
-                    hasTimetable = !timetable.isEmpty,
+                    hasTimetable = hasSchedule,
                     refreshing = refreshing,
                     scrolled = sharedGridScroll.canScrollBackward,
                     backdrop = headerBackdrop,
                     onWeekClick = { showWeekPicker = true },
                     onRefresh = onRefresh,
+                    onAdd = onAdd?.let { add -> { add(dates[selectedDay.coerceIn(1, visibleDays) - 1]) } },
                     onJumpToCurrentWeek = onJumpToCurrentWeek,
                     weekdayStrip = weekdayStrip,
                 )
@@ -269,32 +359,43 @@ fun TimetableContent(
     WeekPickerDialog(
         show = showWeekPicker,
         currentWeek = currentWeek,
-            maxWeek = maxWeek,
-            selectedWeek = week,
-            colors = colors,
-            onDismiss = { showWeekPicker = false },
-            onSelect = { selected ->
-                scope.launch {
-                    weekPagerState.animateScrollToPage((selected - 1).coerceIn(0, maxWeek - 1))
-                }
-                scope.launch {
-                    kotlinx.coroutines.delay(150)
-                    showWeekPicker = false
-                }
-            },
-        )
+        maxWeek = maxWeek,
+        selectedWeek = week,
+        onDismiss = { showWeekPicker = false },
+        onSelect = { selected ->
+            scope.launch {
+                weekPagerState.animateScrollToPage((selected - 1).coerceIn(0, maxWeek - 1))
+            }
+            showWeekPicker = false
+        },
+    )
 
-    var lastCourse by remember { mutableStateOf<Course?>(null) }
-    LaunchedEffect(selectedCourse) {
-        if (selectedCourse != null) lastCourse = selectedCourse
+    ScheduleDialog(
+        show = choosing, title = stringResource(R.string.schedule_choose_overlap),
+        onDismissRequest = { choosing = false },
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+            ScheduleRowGroup {
+                candidates.forEachIndexed { index, candidate ->
+                    if (index > 0) ScheduleRowDivider()
+                    val detail = listOf(candidate.time.label(), candidate.room, candidate.course?.teacher.orEmpty())
+                        .filter { it.isNotBlank() }.joinToString(" · ")
+                    EditorRow(candidate.name, detail) { select(candidate) }
+                }
+            }
+        }
     }
-    lastCourse?.let { course ->
-        CourseDetailDialog(
-            show = selectedCourse != null,
-            course = course,
+    lastItem?.let { item ->
+        val canEdit = item.eventId != null || (item.courseKey != null && item.course?.let(TimetableMerge::isExam) != true)
+        ScheduleDetailDialog(
+            show = selectedItem != null,
+            item = item,
             term = timetable.term,
             colors = colors,
-            onDismiss = { selectedCourse = null },
+            onDismiss = { selectedItem = null },
+            onEdit = if (canEdit && onEdit != null) {
+                { selectedItem = null; onEdit(item, window.weekOf(item.date)) }
+            } else null,
         )
     }
 }
@@ -311,11 +412,12 @@ private fun MiuixTimetableHeader(
     backdrop: LayerBackdrop?,
     onWeekClick: () -> Unit,
     onRefresh: () -> Unit,
+    onAdd: (() -> Unit)?,
     onJumpToCurrentWeek: () -> Unit,
     weekdayStrip: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val actionWidth = if (isCurrentWeek) 64.dp else 116.dp
+        val actionWidth = (if (isCurrentWeek) 64.dp else 116.dp) + if (onAdd != null) 52.dp else 0.dp
         val selectorWidth = (maxWidth - actionWidth).coerceIn(0.dp, 176.dp)
         GlassTopAppBar(
             title = if (hasTimetable) "" else stringResource(R.string.tab_timetable),
@@ -383,6 +485,7 @@ private fun MiuixTimetableHeader(
                                 glass = true,
                             )
                         }
+                        if (onAdd != null) ScheduleAddButton(onAdd, glass = true)
                         KitTopBarRefreshButton(
                             refreshing = refreshing,
                             contentDescription = stringResource(R.string.timetable_refresh_action),
@@ -402,12 +505,12 @@ private fun WeekGrid(
     dates: List<LocalDate>,
     today: LocalDate,
     showWeekends: Boolean,
-    courses: List<Course>,
+    items: List<ScheduleItem>,
+    nameColors: Map<String, Int>,
     nowTime: kotlinx.datetime.LocalTime,
     selectedDay: Int,
     colors: PageColors,
-    onSelectDay: (Int) -> Unit,
-    onCourseClick: (Course) -> Unit,
+    onItemClick: (List<ScheduleItem>) -> Unit,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
     topInset: Dp = 0.dp,
@@ -415,8 +518,13 @@ private fun WeekGrid(
 ) {
     val isMaterial = LocalUiMode.current == UiMode.Material
     val days = if (showWeekends) (1..7).toList() else (1..5).toList()
-    val coursesByDay = remember(courses) { courses.groupBy { it.weekday } }
+    val cardsByDay = remember(items) { items.groupBy { it.date.dayOfWeek.ordinal + 1 }.mapValues { (_, day) ->
+        ScheduleResolver.layoutDay(day)
+    } }
     val hourCount = 24
+    val axisWidth = 26.dp
+    val gridRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val clickItems by rememberUpdatedState(onItemClick)
     Box(modifier = modifier) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
@@ -447,15 +555,33 @@ private fun WeekGrid(
                     // The child grid owns vertical flings; attaching here keeps the week pager
                     // (including its precomposed neighbours) out of this haptic path.
                     .then(
-                        if (!isMaterial && days.any(coursesByDay::containsKey)) Modifier.scrollEndHaptic()
+                        if (!isMaterial && days.any(cardsByDay::containsKey)) Modifier.scrollEndHaptic()
                         else Modifier,
                     )
                     .verticalScroll(gridScroll),
             ) {
                 BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().height(topInset + hourHeight * hourCount + bottomInset),
+                    modifier = Modifier.fillMaxWidth().height(topInset + hourHeight * hourCount + bottomInset)
+                        .pointerInput(cardsByDay, days, topInset, gridRtl) {
+                            // Do not consume the down event: the normal week and vertical
+                            // swipe recognizers still win when this is not a tap.
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                                val axis = axisWidth.toPx()
+                                val x = if (gridRtl) size.width - up.position.x else up.position.x
+                                val col = (size.width - axis) / days.size
+                                if (x < axis || x >= size.width || col <= 0f) return@awaitEachGesture
+                                val day = days.getOrNull(((x - axis) / col).toInt()) ?: return@awaitEachGesture
+                                val minute = (up.position.y - topInset.toPx()) / hourHeight.toPx() * 60f
+                                val found = ScheduleResolver.cardsForTap(cardsByDay[day].orEmpty(), minute)
+                                if (found.isNotEmpty()) {
+                                    up.consume()
+                                    clickItems(found)
+                                }
+                            }
+                        },
                 ) {
-                    val axisWidth = 26.dp
                     val columnWidth = (maxWidth - axisWidth) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
             val isCurrentWeek = today in dates
@@ -528,41 +654,46 @@ private fun WeekGrid(
             }
 
             days.forEachIndexed { dayIndex, d ->
-                coursesByDay[d].orEmpty().forEach { course ->
-                    val color = courseColors[kotlin.math.abs(course.name.hashCode()) % courseColors.size]
+                val cards = cardsByDay[d].orEmpty()
+                cards.forEach { card ->
+                    val item = card.item
+                    val color = nameColors[ScheduleColors.key(item.name)]?.let { Color(it) } ?: colors.primary
+                    val cardHeight = hourHeight * ((card.end - card.start) / 60f)
+                    val compact = cardHeight < 30.dp
+                    val labeled = cardHeight >= 11.dp
+                    val corner = RoundedCornerShape(if (isMaterial) 12.dp else 8.dp)
                     Box(
                         modifier = Modifier
                             .offset(
-                                x = axisWidth + (maxWidth - axisWidth) / days.size * dayIndex + 1.dp,
-                                y = topInset + hourHeight * (periodStartMinutes(course) / 60f),
+                                x = axisWidth + columnWidth * dayIndex + 1.dp,
+                                y = topInset + hourHeight * (card.start / 60f),
                             )
-                            .width((maxWidth - axisWidth) / days.size - 2.dp)
-                            .height(
-                                (hourHeight * ((periodEndMinutes(course) - periodStartMinutes(course)) / 60f))
-                                    .coerceAtLeast(42.dp) - 2.dp,
+                            .width((columnWidth - 2.dp).coerceAtLeast(0.dp))
+                            .height(cardHeight)
+                            .clip(corner)
+                            .background(color.copy(alpha = if (isMaterial) 0.26f else 0.32f).compositeOver(colors.pageBackground))
+                            .border(
+                                width = if (isMaterial) 0.7.dp else 0.9.dp,
+                                color = color.copy(alpha = if (isMaterial) 0.65f else 0.85f),
+                                shape = corner,
                             )
-                            .padding(1.dp)
-                            .clip(RoundedCornerShape(if (isMaterial) 12.dp else 8.dp))
-                            .background(color.copy(alpha = if (isMaterial) 0.26f else 0.32f))
-                            .then(
-                                if (isMaterial) {
-                                    Modifier
-                                } else {
-                                    Modifier.border(
-                                        0.9.dp,
-                                        color.copy(alpha = 0.85f),
-                                        RoundedCornerShape(8.dp),
-                                    )
-                                },
-                            )
-                            .clickable { onCourseClick(course) }
-                            .padding(start = 4.dp, end = 4.dp, top = 3.dp, bottom = 1.dp),
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Button
+                                if (compact) contentDescription = listOf(item.name, item.time.label(), item.room)
+                                    .filter { it.isNotBlank() }.joinToString(" · ")
+                                // A screen reader targets this card directly, without a coordinate.
+                                onClick { clickItems(listOf(item)); true }
+                            }
+                            .padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 3.dp),
                     ) {
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        if (compact && labeled) {
+                            Text(item.name, Modifier.align(Alignment.CenterStart), color = colors.onBackground,
+                                fontSize = 8.sp, lineHeight = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else if (!compact) BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val lineHeightDp = 10.dp
                             val metaLineHeightDp = 7.dp
                             val gap = 1.dp
-                            val startTime = WeekMath.period(course.startPeriod)?.start.orEmpty()
+                            val startTime = formatMinute(item.time.start)
                             val available = (maxHeight - 2.dp).coerceAtLeast(lineHeightDp)
                             val nameLines = (
                                 (available - metaLineHeightDp * 2 - gap * 2) / lineHeightDp
@@ -578,7 +709,7 @@ private fun WeekGrid(
                                     )
                                 }
                                 Text(
-                                    text = course.name,
+                                    text = item.name,
                                     fontSize = 9.sp,
                                     lineHeight = 10.sp,
                                     fontWeight = if (isMaterial) FontWeight.Medium else FontWeight.SemiBold,
@@ -586,9 +717,10 @@ private fun WeekGrid(
                                     maxLines = nameLines,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (course.room.isNotBlank()) {
+                                val meta = item.room
+                                if (meta.isNotBlank()) {
                                     Text(
-                                        text = course.room,
+                                        text = meta,
                                         fontSize = 6.5.sp,
                                         lineHeight = 7.sp,
                                         color = colors.onSurfaceVariant,
@@ -604,11 +736,12 @@ private fun WeekGrid(
             if (timePosition >= 0f) {
                 val lineY = hourHeight * timePosition
                 if (todayIndex >= 0) {
+                    val strokeHeight = minOf(2.dp, lineY)
                     Box(
                         modifier = Modifier
-                            .offset(x = axisWidth + columnWidth * todayIndex, y = topInset + lineY)
+                            .offset(x = axisWidth + columnWidth * todayIndex, y = topInset + lineY - strokeHeight)
                             .width(columnWidth)
-                            .height(2.dp)
+                            .height(strokeHeight)
                             .background(colors.primary),
                     )
                 }
@@ -689,60 +822,23 @@ private fun WeekPickerDialog(
     currentWeek: Int,
     maxWeek: Int,
     selectedWeek: Int,
-    colors: PageColors,
     onDismiss: () -> Unit,
     onSelect: (Int) -> Unit,
 ) {
-    AppDialog(
+    ScheduleDialog(
         show = show,
         title = stringResource(R.string.timetable_week_picker_title),
         summary = stringResource(R.string.timetable_week_picker_summary, maxWeek),
         onDismissRequest = onDismiss,
     ) {
-        val rows = (1..maxWeek).chunked(5)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            rows.forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    row.forEach { w ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(
-                                    when {
-                                        w == selectedWeek -> colors.primary
-                                        w == currentWeek -> colors.primaryContainer
-                                        else -> colors.primary.copy(alpha = 0.08f)
-                                    },
-                                )
-                                .border(
-                                    width = 0.5.dp,
-                                    color = if (w == selectedWeek) colors.primary else colors.outline.copy(alpha = 0.22f),
-                                    shape = RoundedCornerShape(9.dp),
-                                )
-                                .clickable { onSelect(w) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "$w",
-                                fontSize = 14.sp,
-                                color = when {
-                                    w == selectedWeek -> colors.onPrimary
-                                    w == currentWeek -> colors.onPrimaryContainer
-                                    else -> colors.onBackground
-                                },
-                            )
-                        }
-                    }
-                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
+        val scroll = rememberScrollState()
+        Column(Modifier.weight(1f, fill = false).teachingWeekScroll(scroll)) {
+            TeachingWeekGrid(
+                maxWeek, setOf(selectedWeek), show,
+                currentWeek = currentWeek, single = true,
+            ) { next -> next.singleOrNull()?.let(onSelect) }
         }
-        AppDialogActions(
+        ScheduleDialogActions(
             confirmText = stringResource(R.string.dialog_close),
             onConfirm = onDismiss,
             onDismiss = null,
@@ -751,47 +847,50 @@ private fun WeekPickerDialog(
     }
 }
 @Composable
-private fun CourseDetailDialog(
+private fun ScheduleDetailDialog(
     show: Boolean,
-    course: Course,
+    item: ScheduleItem,
     term: String,
     colors: PageColors,
     onDismiss: () -> Unit,
+    onEdit: (() -> Unit)?,
 ) {
-    val weekdayLabels = stringArrayResource(R.array.weekday_long)
-    val timePeriodLabel = stringResource(
-        R.string.course_detail_time_period_line,
-        weekdayLabels.getOrElse(course.weekday - 1) { "" },
-        course.startPeriod,
-        course.endPeriod,
-    )
-    val weeksLabel = weeksLabel(course)
-    AppDialog(
+    val course = item.course
+    val weekdays = stringArrayResource(R.array.weekday_long)
+    ScheduleDialog(
         show = show,
-        title = course.name,
-        summary = if (term.isNotBlank()) term else null,
+        title = item.name,
+        summary = if (course == null) stringResource(R.string.schedule_personal)
+            else term.takeIf { it.isNotBlank() },
         onDismissRequest = onDismiss,
     ) {
-        DetailRow(stringResource(R.string.course_detail_teacher), course.teacher, colors)
-        DetailRow(
-            stringResource(R.string.course_detail_time),
-            buildString {
-                append(timePeriodLabel)
-                val start = WeekMath.period(course.startPeriod)
-                val end = WeekMath.period(course.endPeriod)
-                if (start != null && end != null) append(" · ${start.start}-${end.end}")
-            },
-            colors,
-        )
-        DetailRow(stringResource(R.string.course_detail_location), course.room, colors)
-        DetailRow(stringResource(R.string.course_detail_weeks), weeksLabel, colors)
-        if (course.note.isNotBlank()) {
-            DetailRow(stringResource(R.string.course_detail_note), course.note, colors)
+        Column(
+            Modifier.weight(1f, fill = false).heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+        ) {
+            if (course != null) DetailRow(stringResource(R.string.course_detail_teacher), course.teacher, colors)
+            DetailRow(stringResource(R.string.schedule_date), "${item.date} · ${weekdays[item.date.dayOfWeek.ordinal]}", colors)
+            DetailRow(stringResource(R.string.course_detail_time), item.time.label(), colors)
+            if (course != null) {
+                if (item.time != ScheduleResolver.originalTime(course)) {
+                    DetailRow(stringResource(R.string.schedule_source_time), ScheduleResolver.originalTime(course).label(), colors)
+                } else {
+                    DetailRow(
+                        stringResource(R.string.schedule_source_time),
+                        stringResource(R.string.course_detail_time_period_line, weekdays[course.weekday - 1], course.startPeriod, course.endPeriod),
+                        colors,
+                    )
+                }
+                val weeks = item.coursePlan?.plan?.weeks?.sorted()?.joinToString(", ") ?: weeksLabel(course)
+                DetailRow(stringResource(R.string.course_detail_weeks), weeks, colors)
+            }
+            DetailRow(stringResource(R.string.course_detail_location), item.room, colors)
+            DetailRow(stringResource(R.string.course_detail_note), item.note, colors)
         }
-        AppDialogActions(
+        ScheduleDialogActions(
             confirmText = stringResource(R.string.dialog_got_it),
             onConfirm = onDismiss,
-            onDismiss = null,
+            dismissText = stringResource(R.string.schedule_edit),
+            onDismiss = onEdit,
         )
     }
 }
@@ -809,8 +908,13 @@ private fun weeksLabel(course: Course): String {
 private fun DetailRow(label: String, value: String, colors: PageColors) {
     if (value.isBlank()) return
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, fontSize = 11.sp, color = colors.onSurfaceVariant)
-        Text(value, fontSize = 14.sp, color = colors.onBackground)
+        if (LocalUiMode.current == UiMode.Miuix) {
+            MiuixText(label, fontSize = 11.sp, color = colors.onSurfaceVariant)
+            MiuixText(value, fontSize = 14.sp, color = colors.onBackground)
+        } else {
+            Text(label, fontSize = 11.sp, color = colors.onSurfaceVariant)
+            Text(value, fontSize = 14.sp, color = colors.onBackground)
+        }
     }
 }
 
@@ -947,6 +1051,7 @@ private fun MaterialTimetableHeader(
     refreshing: Boolean,
     onWeekClick: () -> Unit,
     onRefresh: () -> Unit,
+    onAdd: (() -> Unit)?,
     onJumpToCurrentWeek: () -> Unit,
 ) {
     androidx.compose.material3.TopAppBar(
@@ -987,6 +1092,7 @@ private fun MaterialTimetableHeader(
                     roundFeedback = true,
                 )
             }
+            if (onAdd != null) ScheduleAddButton(onAdd)
             if (hasTimetable) {
                 if (refreshing) {
                     Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -1024,23 +1130,15 @@ private fun MaterialTimetableHeader(
 
 
 
-private fun periodStartMinutes(course: Course): Int =
-    WeekMath.period(course.startPeriod)?.start?.let(::timeToMinutes) ?: 0
-
-private fun periodEndMinutes(course: Course): Int =
-    WeekMath.period(course.endPeriod)?.end?.let(::timeToMinutes)
-        ?: (periodStartMinutes(course) + 45)
-
-private fun periodTimeStartMinutes(period: com.sztu.life.timetable.domain.PeriodTime): Int =
-    timeToMinutes(period.start)
-
-private fun periodTimeEndMinutes(period: com.sztu.life.timetable.domain.PeriodTime): Int =
-    timeToMinutes(period.end)
-
-private fun timeToMinutes(value: String): Int {
-    val parts = value.split(":")
-    return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 +
-        (parts.getOrNull(1)?.toIntOrNull() ?: 0)
+@Composable
+private fun ScheduleAddButton(onAdd: () -> Unit, glass: Boolean = false) {
+    KitTopBarIconButton(
+        icon = Icons.Rounded.Add,
+        contentDescription = stringResource(R.string.schedule_add),
+        onClick = onAdd,
+        roundFeedback = true,
+        glass = glass,
+    )
 }
 
 

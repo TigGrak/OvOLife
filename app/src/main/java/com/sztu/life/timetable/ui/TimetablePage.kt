@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -37,13 +39,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ovolife.app.R
+import com.sztu.life.timetable.domain.PersonalSchedule
+import com.sztu.life.timetable.domain.canManagePersonalSchedule
 import com.ovolife.app.ui.LocalUiMode
+import com.ovolife.app.ui.navigation3.LocalNavigator
+import com.ovolife.app.ui.navigation3.Route
 import com.ovolife.app.ui.UiMode
 import com.ovolife.app.ui.util.BlurredBar
 import com.sztu.life.SztuServices
+import com.sztu.life.account.TimetableCredential
 import com.sztu.life.login.LoginCard
 import com.sztu.life.session.SessionKind
 import com.sztu.life.timetable.importer.WebImportActivity
+import com.sztu.life.ui.KitTopBarIconButton
 import com.sztu.life.timetable.remote.TimetableRefreshResult
 import com.sztu.life.ui.AppDialog
 import com.sztu.life.ui.AppDialogActions
@@ -74,6 +82,9 @@ private fun TimetableHost(
 ) {
     val context = LocalContext.current
     val timetable by services.timetableStore.timetable.collectAsState()
+    val local by services.personalScheduleStore.state.collectAsState()
+    val navigator = LocalNavigator.current
+    val savedDate by navigator.observeResult<String>(SCHEDULE_EDITOR_RESULT).collectAsState(initial = "")
     val preferences by services.featurePreferences.values.collectAsState()
     val colors = rememberPageColors()
     val scope = rememberCoroutineScope()
@@ -81,12 +92,14 @@ private fun TimetableHost(
     var refreshTick by remember { mutableIntStateOf(0) }
     var fallbackDialogVisible by remember { mutableStateOf(false) }
     var loginBusy by remember { mutableStateOf(false) }
+    var rememberCandidate by remember { mutableStateOf<Pair<TimetableCredential, Long>?>(null) }
 
     var showLogin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (showLogin) {
         LoginCard(
             kind = com.sztu.life.session.SessionKind.TIMETABLE,
             onBusyChange = { loginBusy = it },
+            onRememberCandidate = { value, revision -> rememberCandidate = value to revision },
         ) { success ->
             showLogin = false
             loginBusy = false
@@ -122,9 +135,19 @@ private fun TimetableHost(
     LaunchedEffect(refreshTick) {
         if (refreshTick == 0) return@LaunchedEffect
         refreshing = true
+        val candidate = rememberCandidate
+        rememberCandidate = null
         val before = services.timetableStore.timetable.value.courses.map { it.name }.toSet()
         when (val result = services.timetableImporter.refresh()) {
             is TimetableRefreshResult.Success -> {
+                services.setTimetableLoginRequired(false)
+                // A cookie name or a redirect alone does not prove the password worked. Only
+                // persist after the authenticated timetable can actually be read.
+                candidate?.let { (value, revision) ->
+                    services.saveTimetableCredential(value, revision) {
+                        Toast.makeText(context, R.string.login_remember_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
                 val after = result.timetable.courses.map { it.name }.toSet()
                 val added = after - before
                 val removed = before - after
@@ -139,7 +162,10 @@ private fun TimetableHost(
                 message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
             }
             TimetableRefreshResult.Superseded -> Unit
-            TimetableRefreshResult.SessionExpired -> startLogin()
+            TimetableRefreshResult.SessionExpired -> {
+                services.setTimetableLoginRequired(true)
+                startLogin()
+            }
             TimetableRefreshResult.Failure -> {
                 fallbackDialogVisible = true
             }
@@ -153,6 +179,7 @@ private fun TimetableHost(
         }
     }
 
+    val customEnabled = timetable.canManagePersonalSchedule()
     if (timetable.isEmpty) {
         EmptyTimetablePage(
             colors = colors,
@@ -168,6 +195,22 @@ private fun TimetableHost(
             onRefresh = { startRefresh() },
             refreshing = refreshing || loginBusy,
             contentBottomPadding = contentBottomPadding,
+            local = if (customEnabled) local else PersonalSchedule(),
+            onAdd = if (customEnabled) { date ->
+                if (services.timetableStore.timetable.value.canManagePersonalSchedule()) {
+                    navigator.push(Route.ScheduleEditor(date.toString()))
+                }
+            } else null,
+            onEdit = if (customEnabled) { item, week ->
+                if (services.timetableStore.timetable.value.canManagePersonalSchedule()) {
+                    val occurrence = item.occurrence?.let {
+                        kotlinx.serialization.json.Json.encodeToString(com.sztu.life.timetable.domain.OccurrenceRef.serializer(), it)
+                    }.orEmpty()
+                    navigator.push(Route.ScheduleEditor(item.date.toString(), item.eventId.orEmpty(), item.course?.id.orEmpty(), week, occurrence))
+                }
+            } else null,
+            savedDate = savedDate,
+            onSavedDateConsumed = { navigator.clearResult(SCHEDULE_EDITOR_RESULT) },
         )
     }
 

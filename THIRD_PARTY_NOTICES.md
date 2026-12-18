@@ -23,4 +23,10 @@ OvOLife is licensed under GNU GPL-3.0 (see `LICENSE`). It is derived from the Ke
 - Licenses: Apache License 2.0 (and their respective upstream licenses).
 - Usage: runtime libraries declared in `gradle/libs.versions.toml`.
 
+## Google Material Symbols
+- Source: https://github.com/google/material-design-icons
+- License: Apache License 2.0
+- Usage: The outlined Egg icon is used in Live Updates as `app/src/main/res/drawable/egg_24.xml`.
+- Changes: Converted from SVG to an Android vector drawable with a white notification mask.
+
 These notices are provided in addition to the GPL-3.0 license; the GPL-3.0 terms govern the application as a whole where required by the upstream components.

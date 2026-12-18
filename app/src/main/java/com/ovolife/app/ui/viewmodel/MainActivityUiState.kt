@@ -12,6 +12,7 @@ data class MainActivityUiState(
     val enableFloatingBottomBar: Boolean,
     val enableFloatingBottomBarBlur: Boolean,
     val enableSwipeDismiss: Boolean,
+    val enablePredictiveBack: Boolean,
     val pagerInterceptionMode: Int,
     val uiMode: UiMode,
 )

@@ -12,7 +12,6 @@ import android.widget.ListView
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ovolife.app.R
-import com.sztu.life.timetable.model.Course
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,7 +20,7 @@ class WidgetRenderingTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val provider = TodayTimetableWidgetProvider()
-    private val course = Course("a", "A", "", "", 3, 1, 1, emptyList(), 0)
+    private val entry = WidgetEntry("A", "", "08:30", Color.BLUE)
 
     @Test
     fun hostCanReapplyCachedViewsInEitherThemeAndReplaceCoursesAndFooterTogether() {
@@ -29,7 +28,7 @@ class WidgetRenderingTest {
         val original = prefs.all["color_mode"] as? Int
         try {
             instrumentation.runOnMainSync {
-                val current = WidgetDay(listOf(course), listOf(false), 0)
+                val current = WidgetDay(listOf(entry), listOf(false), 0)
                 for (mode in 0..5) {
                     prefs.edit().putInt("color_mode", mode).apply()
                     val cached = provider.buildViews(context, current, false, "demo")

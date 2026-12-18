@@ -139,6 +139,7 @@ private fun CampusCardMiuix(
 ) {
     val state by controller.state.collectAsState()
     val colors = rememberPageColors()
+    val receipt = rememberCampusQrReceipt(state, colors, controller.elapsedMs)
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = com.ovolife.app.ui.theme.LocalEnableBlur.current
     val backdrop = rememberGlassBackdrop(enableBlur)
@@ -164,7 +165,7 @@ private fun CampusCardMiuix(
                 progressiveBlur = true,
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    CampusTopActions(state, controller, loginBusy)
+                    CampusTopActions(state, controller, loginBusy, receipt)
                 },
             )
         },
@@ -174,6 +175,7 @@ private fun CampusCardMiuix(
         ) {
             CampusCardBody(
                 state = state,
+                receipt = receipt,
                 controller = controller,
                 active = active,
                 loginTrigger = loginTrigger,
@@ -199,6 +201,7 @@ private fun CampusCardMaterial(
 ) {
     val state by controller.state.collectAsState()
     val colors = rememberPageColors()
+    val receipt = rememberCampusQrReceipt(state, colors, controller.elapsedMs)
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     Scaffold(
@@ -219,7 +222,7 @@ private fun CampusCardMaterial(
                 ),
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    CampusTopActions(state, controller, loginBusy)
+                    CampusTopActions(state, controller, loginBusy, receipt)
                 },
             )
         },
@@ -227,6 +230,7 @@ private fun CampusCardMaterial(
         Box(modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)) {
             CampusCardBody(
                 state = state,
+                receipt = receipt,
                 controller = controller,
                 active = active,
                 loginTrigger = loginTrigger,
@@ -242,6 +246,7 @@ private fun CampusCardMaterial(
 @Composable
 private fun CampusCardBody(
     state: CampusCardState,
+    receipt: CampusQrReceipt,
     controller: CampusCardController,
     loginTrigger: Int,
     active: Boolean,
@@ -272,10 +277,9 @@ private fun CampusCardBody(
     LaunchedEffect(active, controller, lifecycleOwner) {
         if (!active) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                kotlinx.coroutines.delay(60_000L)
-                if (controller.state.value is CampusCardState.Ready) controller.refresh()
-            }
+            controller.onCardVisible()
+            // Polling belongs to the process; only repeat the freshness check on the next resume.
+            kotlinx.coroutines.awaitCancellation()
         }
     }
 
@@ -302,6 +306,7 @@ private fun CampusCardBody(
                 if (miuixScrollBehavior != null) {
                     ReadyCardMiuix(
                         data = state.data,
+                        receipt = receipt,
                         scrollBehavior = miuixScrollBehavior,
                         colors = colors,
                         onRefresh = { controller.refresh() },
@@ -313,6 +318,7 @@ private fun CampusCardBody(
                 } else {
                     ReadyCard(
                         data = state.data,
+                        receipt = receipt,
                         colors = colors,
                         onRefresh = { controller.refresh() },
                         onLogout = { showLogoutConfirm = true },
@@ -390,6 +396,7 @@ private fun LoggedOutCard(
 @Composable
 private fun ReadyCard(
     data: CampusCardData,
+    receipt: CampusQrReceipt,
     colors: PageColors,
     onRefresh: () -> Unit,
     onLogout: () -> Unit,
@@ -449,6 +456,8 @@ private fun ReadyCard(
             ) {
                 CampusQrCode(
                     data = data,
+                    onArtworkSettled = receipt::settle,
+                    now = receipt.elapsedMs(),
                     colors = colors,
                     unavailable = stringResource(R.string.campus_code_unavailable),
                 )
@@ -528,6 +537,7 @@ internal fun CampusCardScrollColumn(
 @Composable
 private fun ReadyCardMiuix(
     data: CampusCardData,
+    receipt: CampusQrReceipt,
     scrollBehavior: ScrollBehavior,
     colors: PageColors,
     onRefresh: () -> Unit,
@@ -580,6 +590,8 @@ private fun ReadyCardMiuix(
             ) {
                 CampusQrCode(
                     data = data,
+                    onArtworkSettled = receipt::settle,
+                    now = receipt.elapsedMs(),
                     colors = colors,
                     unavailable = stringResource(R.string.campus_code_none),
                 )
@@ -600,6 +612,7 @@ private fun CampusTopActions(
     state: CampusCardState,
     controller: CampusCardController,
     loginBusy: Boolean,
+    receipt: CampusQrReceipt,
 ) {
     val ready = state as? CampusCardState.Ready
     val isMiuix = LocalUiMode.current == UiMode.Miuix
@@ -615,7 +628,7 @@ private fun CampusTopActions(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             KitTopBarRefreshButton(
-                refreshing = ready?.data?.refreshing == true || loginBusy,
+                refreshing = receipt.busy(ready?.data) || loginBusy,
                 contentDescription = stringResource(R.string.action_refresh),
                 onRefresh = { controller.refresh() },
             )
@@ -643,5 +656,22 @@ private fun CampusTopActions(
             dismissText = stringResource(R.string.dialog_cancel),
             onDismiss = { showLogoutConfirm = false },
         )
+    }
+}
+
+// One presentation receipt per successful snapshot and tint. Both theme toolbars keep
+// their normal loading indicator until this specific replacement is recorded on screen.
+private class CampusQrReceipt(val elapsedMs: () -> Long) {
+    private var settled by mutableStateOf(false)
+    fun settle() { settled = true }
+    fun busy(data: CampusCardData?): Boolean = data != null &&
+        (data.refreshing || (!settled && data.freshAt(elapsedMs())))
+}
+
+@Composable
+private fun rememberCampusQrReceipt(state: CampusCardState, colors: PageColors, elapsedMs: () -> Long): CampusQrReceipt {
+    val data = (state as? CampusCardState.Ready)?.data
+    return remember(data?.updatedAtElapsedMs, data?.qrPayload, data?.qrImageBase64, colors.onBackground, elapsedMs) {
+        CampusQrReceipt(elapsedMs)
     }
 }

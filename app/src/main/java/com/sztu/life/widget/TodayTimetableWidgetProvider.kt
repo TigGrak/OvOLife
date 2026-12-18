@@ -16,7 +16,7 @@ import com.ovolife.app.ui.MainActivity
 import com.sztu.life.notification.ReminderAlarmPolicy
 import com.sztu.life.timetable.data.FeaturePreferencesStore
 import com.sztu.life.timetable.data.TimetableStore
-import com.sztu.life.timetable.domain.WeekMath
+import com.sztu.life.timetable.data.PersonalScheduleStore
 import java.time.ZonedDateTime
 
 /**
@@ -52,16 +52,15 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
 
         // A single binder update replaces the header, rows and count together.
         val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1)
-        day.courses.forEachIndexed { index, course ->
+        day.entries.forEachIndexed { index, entry ->
             val row = RemoteViews(context.packageName, R.layout.widget_course_item)
             val done = day.completed[index]
-            row.setTextViewText(R.id.course_name, course.name)
-            val time = WeekMath.period(course.startPeriod)?.start.orEmpty()
-            row.setTextViewText(R.id.course_time, "$time · ${course.room}")
+            row.setTextViewText(R.id.course_name, entry.name)
+            row.setTextViewText(R.id.course_time, listOf(entry.start, entry.room).filter { it.isNotBlank() }.joinToString(" · "))
             appearance.text(row, R.id.course_name, primary = true)
             appearance.text(row, R.id.course_time)
             appearance.text(row, R.id.course_badge)
-            row.setInt(R.id.course_bar, "setBackgroundColor", if (done) Color.GRAY else WidgetData.colorFor(course))
+            row.setInt(R.id.course_bar, "setBackgroundColor", if (done) Color.GRAY else entry.color)
             row.setViewVisibility(R.id.course_badge, if (done) View.VISIBLE else View.GONE)
             items.addItem(index.toLong(), row)
         }
@@ -88,9 +87,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             PendingIntent.getActivity(
                 context,
                 REQUEST_CAMPUS,
-                Intent(context, MainActivity::class.java)
-                    .putExtra("page", 1)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                campusCardWidgetIntent(context),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             ),
         )
@@ -114,6 +111,10 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
 
 
     companion object {
+        internal fun campusCardWidgetIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
+            .putExtra("page", 1)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
         const val ACTION_TOGGLE = "com.sztu.life.widget.TOGGLE_TOMORROW"
         const val ACTION_REVERT = "com.sztu.life.widget.REVERT_TOMORROW"
         private const val REQUEST_TOGGLE = 100
@@ -141,7 +142,8 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             val timetable = try { store.timetable.value } finally { store.close() }
             val preferences = FeaturePreferencesStore(context)
             val prefs = try { preferences.values.value } finally { preferences.close() }
-            val day = WidgetData.snapshot(timetable, prefs, tomorrow, ZonedDateTime.now())
+            val local = PersonalScheduleStore.snapshot(context)
+            val day = WidgetData.snapshot(timetable, prefs, tomorrow, ZonedDateTime.now(), local)
             val views = TodayTimetableWidgetProvider().buildViews(context, day, tomorrow, timetable.term)
             manager.updateAppWidget(ids, views)
 

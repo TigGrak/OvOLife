@@ -3,40 +3,34 @@ package com.sztu.life.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.sztu.life.timetable.data.FeaturePreferencesStore
-import com.sztu.life.timetable.data.TimetableStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
-/** AlarmManager fires this when a class reminder is due. */
-class ClassReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ReminderScheduler.ACTION_CLASS_REMINDER) return
-        val preferenceStore = FeaturePreferencesStore(context)
-        val prefs = try {
-            preferenceStore.values.value
+internal val reminderScope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
+
+private fun BroadcastReceiver.finishOnWorker(block: () -> Unit) {
+    val pending = goAsync()
+    reminderScope.launch {
+        try {
+            block()
+        } catch (error: Exception) {
+            android.util.Log.w("ScheduleReminders", "Reconciliation failed", error)
         } finally {
-            preferenceStore.close()
+            pending?.finish()
         }
-        if (!prefs.notificationsEnabled) return
-        val courseId = intent.getStringExtra(ReminderScheduler.EXTRA_COURSE_ID).orEmpty()
-        if (courseId.isNotBlank()) {
-            val timetableStore = TimetableStore(context)
-            val timetable = try {
-                timetableStore.timetable.value
-            } finally {
-                timetableStore.close()
-            }
-            if (timetable.courses.none { it.id == courseId }) return
-        }
-        val name = intent.getStringExtra(ReminderScheduler.EXTRA_NAME) ?: return
-        val room = intent.getStringExtra(ReminderScheduler.EXTRA_ROOM).orEmpty()
-        val time = intent.getStringExtra(ReminderScheduler.EXTRA_TIME).orEmpty()
-        ClassReminderNotifier.notify(context, name, room, time)
+    }
+}
+
+class ClassReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = finishOnWorker {
+        ReminderScheduler.receive(context, intent)
     }
 }
 
 /** Re-arms reminders after reboot/app update, since AlarmManager entries do not survive. */
 class ReminderBootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(context: Context, intent: Intent) = finishOnWorker {
         if (ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(intent.action)) {
             ReminderScheduler.reschedule(context)
             com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(context)
@@ -46,7 +40,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
 
 /** Re-arms reminders when the user grants/revokes exact-alarm access in system settings. */
 class ExactAlarmPermissionReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(context: Context, intent: Intent) = finishOnWorker {
         if (ReminderAlarmPolicy.shouldRescheduleAfterPermissionChange(intent.action)) {
             ReminderScheduler.reschedule(context)
             com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(context)
@@ -54,13 +48,13 @@ class ExactAlarmPermissionReceiver : BroadcastReceiver() {
     }
 }
 
-/** Daily top-up: extends the rolling 14-day alarm window without opening the app. */
+/** Recovery for system changes that do not deliver a broadcast, including exact access revocation. */
 class ReminderRefreshWorker(
     appContext: Context,
     params: androidx.work.WorkerParameters,
 ) : androidx.work.CoroutineWorker(appContext, params) {
     override suspend fun doWork(): androidx.work.ListenableWorker.Result {
-        ReminderScheduler.reschedule(applicationContext)
-        return androidx.work.ListenableWorker.Result.success()
+        return if (ReminderScheduler.reschedule(applicationContext)) androidx.work.ListenableWorker.Result.success()
+        else androidx.work.ListenableWorker.Result.retry()
     }
 }

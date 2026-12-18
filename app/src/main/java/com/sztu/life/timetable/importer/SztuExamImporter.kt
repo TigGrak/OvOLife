@@ -42,7 +42,7 @@ object SztuExamImporter {
                         endPeriod = end,
                         weeks = listOf(WeekRange(week.coerceAtLeast(1), week.coerceAtLeast(1))),
                         colorIndex = 0,
-                        note = "考试",
+                        exam = true,
                     ),
                 )
             }

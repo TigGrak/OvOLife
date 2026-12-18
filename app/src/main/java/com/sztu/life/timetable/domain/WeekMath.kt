@@ -52,7 +52,10 @@ object WeekMath {
 
     fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
-    fun now(): LocalTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
+    fun localDateTime(): kotlinx.datetime.LocalDateTime =
+        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+
+    fun now(): LocalTime = localDateTime().time
 
     /** Vertical position (in period rows, fractional) of [time] inside the teaching day. */
     fun rowPositionFor(time: LocalTime): Float? {
@@ -94,11 +97,16 @@ object WeekMath {
         return days / 7 + 1
     }
 
+    /** A manual start date belongs to the same Monday-based week as the course columns. */
     fun datesOfWeek(firstMonday: LocalDate?, week: Int): List<LocalDate> {
-        val base = firstMonday ?: weekStart(today())
+        val base = weekStart(firstMonday ?: today())
         val monday = base.plus((week - 1) * 7, DateTimeUnit.DAY)
         return (0..6).map { monday.plus(it, DateTimeUnit.DAY) }
     }
+
+    /** The nearest week the pager can actually show for this date. */
+    fun pageWeek(firstMonday: LocalDate?, date: LocalDate, maxWeek: Int): Int =
+        weekNumber(firstMonday, date).coerceIn(1, maxWeek.coerceAtLeast(1))
 
     fun monthDay(date: LocalDate): String = "${date.monthNumber}月${date.dayOfMonth}日"
 

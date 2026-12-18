@@ -23,6 +23,35 @@ object SztuLoginPages {
         return allowedOrigins(kind).any { java.net.URI(it).host.equals(host, ignoreCase = true) }
     }
 
+    /** A generic school subdomain is not enough for saved academic credentials. */
+    private const val REMEMBERED_ORIGIN = "https://auth.sztu.edu.cn"
+    private const val REMEMBERED_PATH = "/idp/authcenter/ActionAuthChain"
+
+    internal fun canUseRememberedTimetableLogin(url: String?): Boolean {
+        if (!canInject(url, SessionKind.TIMETABLE)) return false
+        val uri = java.net.URI(url!!)
+        return uri.host.equals("auth.sztu.edu.cn", ignoreCase = true) && uri.rawPath == REMEMBERED_PATH
+    }
+
+    private val rememberedTimetableForm = """
+        function safeRememberedForm(u, p, button) {
+          if (window.top !== window || location.origin !== ${jsString(REMEMBERED_ORIGIN)} ||
+              location.pathname !== ${jsString(REMEMBERED_PATH)}) return false;
+          if (!u || !p || !button || u.disabled || p.disabled || button.disabled ||
+              p.type !== 'password' || !p.form || u.form !== p.form) return false;
+          var form = p.form;
+          if (button.form !== form && !form.contains(button)) return false;
+          var target = button.getAttribute('formtarget') || form.getAttribute('target') || '_self';
+          var method = button.getAttribute('formmethod') || form.method;
+          var rawAction = button.getAttribute('formaction') || form.getAttribute('action') || location.href;
+          var action;
+          try { action = new URL(rawAction, location.href); } catch (_) { return false; }
+          return target.toLowerCase() === '_self' && method.toLowerCase() === 'post' &&
+              action.origin === ${jsString(REMEMBERED_ORIGIN)} && !action.username && !action.password &&
+              action.pathname === ${jsString(REMEMBERED_PATH)};
+        }
+    """.trimIndent()
+
     private fun prelude(kind: SessionKind) = """
         function visible(el) {
           return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
@@ -73,15 +102,19 @@ object SztuLoginPages {
         SessionKind.TIMETABLE -> """
             (function() {
             ${prelude(kind)}
+            $rememberedTimetableForm
               if (!schoolHost()) return JSON.stringify({ ready: false, reason: 'host' });
               var u = findVisible('#j_username');
               var p = findVisible('#j_password');
               var button = findVisible('#loginButton');
               var captcha = findVisible('#j_checkcode');
               if (!u || !p || !button) return JSON.stringify({ ready: false });
-              if (!captcha) return JSON.stringify({ ready: true, hasCaptcha: false });
+              var rememberedForm = safeRememberedForm(u, p, button);
+              if (!captcha) return JSON.stringify({ ready: true, hasCaptcha: false, rememberedForm: rememberedForm });
               var img = findVisible('img[src*="checkcode" i], img[id*="checkcode" i]');
-              return readCaptcha(img);
+              var result = JSON.parse(readCaptcha(img));
+              result.rememberedForm = rememberedForm;
+              return JSON.stringify(result);
             })()
         """.trimIndent()
         SessionKind.CAMPUS_CARD -> """
@@ -106,6 +139,7 @@ object SztuLoginPages {
         username: String,
         password: String,
         captcha: String,
+        requireVerifiedTimetableForm: Boolean = false,
     ): String {
         val user = jsString(username)
         val pass = jsString(password)
@@ -114,11 +148,16 @@ object SztuLoginPages {
             SessionKind.TIMETABLE -> """
                 (function() {
                 ${prelude(kind)}
+                ${if (requireVerifiedTimetableForm) rememberedTimetableForm else ""}
                   if (!schoolHost()) return JSON.stringify({ ok: false, reason: 'host' });
                   var u = findVisible('#j_username');
                   var p = findVisible('#j_password');
                   var button = findVisible('#loginButton');
                   if (!u || !p || !button) return JSON.stringify({ ok: false, reason: 'form' });
+                  ${if (requireVerifiedTimetableForm)
+                      "if (!safeRememberedForm(u, p, button)) return JSON.stringify({ ok: false, reason: 'verified_form' });"
+                      else ""
+                  }
                   var captcha = findVisible('#j_checkcode');
                   if (captcha && $code === '') {
                     return JSON.stringify({ ok: false, reason: 'captcha' });

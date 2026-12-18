@@ -1,9 +1,9 @@
 package com.ovolife.app.ui.component.dialog
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,25 +15,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.sztu.life.ui.AnimatedMaterialDialog
 import com.ovolife.app.ui.component.markdown.MarkdownContent
 
 @Composable
 fun LoadingDialogMaterial(showDialog: MutableState<Boolean>) {
-    if (showDialog.value) {
-        Dialog(
-            onDismissRequest = {},
-            properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false)
+    AnimatedMaterialDialog(showDialog.value, {}) {
+        Surface(
+            modifier = Modifier.size(100.dp), shape = RoundedCornerShape(8.dp)
         ) {
-            Surface(
-                modifier = Modifier.size(100.dp), shape = RoundedCornerShape(8.dp)
+            Box(
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LoadingIndicator()
-                }
+                LoadingIndicator()
             }
         }
     }
@@ -46,44 +40,38 @@ fun ConfirmDialogMaterial(
     dismiss: () -> Unit,
     showDialog: MutableState<Boolean>
 ) {
-    if (showDialog.value) {
-        AlertDialog(
-            onDismissRequest = {
-                dismiss()
-                showDialog.value = false
-            },
-            title = { Text(visuals.title) },
+    fun finish(action: () -> Unit) {
+        if (showDialog.value) {
+            showDialog.value = false
+            action()
+        }
+    }
+    AnimatedMaterialDialog(showDialog.value, { finish(dismiss) }) {
+        Surface(
+            modifier = Modifier.padding(24.dp).widthIn(max = 560.dp),
             shape = MaterialTheme.shapes.extraLarge,
-            text = {
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(visuals.title, style = MaterialTheme.typography.headlineSmall)
                 visuals.content?.let { content ->
-                    when {
-                        visuals.isMarkdown -> MarkdownContent(content = content, isMarkdown = true)
-                        visuals.isHtml -> MarkdownContent(content = content, isMarkdown = false)
-                        else -> Text(text = content)
+                    Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        when {
+                            visuals.isMarkdown -> MarkdownContent(content = content, isMarkdown = true)
+                            visuals.isHtml -> MarkdownContent(content = content, isMarkdown = false)
+                            else -> Text(content)
+                        }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirm()
-                        showDialog.value = false
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { finish(dismiss) }) {
+                        Text(visuals.dismiss ?: stringResource(android.R.string.cancel))
                     }
-                ) {
-                    Text(visuals.confirm ?: stringResource(id = android.R.string.ok))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        dismiss()
-                        showDialog.value = false
+                    TextButton(onClick = { finish(confirm) }) {
+                        Text(visuals.confirm ?: stringResource(android.R.string.ok))
                     }
-                ) {
-                    Text(visuals.dismiss ?: stringResource(id = android.R.string.cancel))
                 }
             }
-        )
+        }
     }
 }
-

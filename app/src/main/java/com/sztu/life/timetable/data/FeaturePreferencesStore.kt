@@ -1,6 +1,7 @@
 package com.sztu.life.timetable.data
 
 import android.content.Context
+import com.sztu.life.notification.ReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +17,7 @@ data class FeaturePreferences(
 )
 
 class FeaturePreferencesStore(context: Context) {
+    private val app = context.applicationContext
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val _values = MutableStateFlow(read())
@@ -34,15 +36,18 @@ class FeaturePreferencesStore(context: Context) {
     }
 
     fun update(transform: (FeaturePreferences) -> FeaturePreferences) {
-        val next = transform(_values.value)
-        prefs.edit()
+        val previous = read()
+        val next = transform(previous)
+        val editor = prefs.edit()
             .putBoolean(KEY_WEEKENDS, next.showWeekends)
             .putString(KEY_SEMESTER_START, next.semesterStart)
             .putInt(KEY_REFRESH_DAYS, next.autoRefreshDays)
             .putBoolean(KEY_NOTIFICATIONS, next.notificationsEnabled)
             .putInt(KEY_REMINDER, next.reminderMinutes)
             .putInt(KEY_WIDGET_AUTO_REVERT, next.widgetAutoRevertSeconds)
-            .apply()
+        if (previous.semesterStart != next.semesterStart || previous.notificationsEnabled != next.notificationsEnabled ||
+            previous.reminderMinutes != next.reminderMinutes
+        ) ReminderScheduler.save(app) { check(editor.commit()) } else editor.apply()
         _values.value = next
     }
 

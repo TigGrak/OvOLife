@@ -2,7 +2,10 @@ package com.sztu.life.campuscard
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.core.graphics.scale
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -49,16 +53,30 @@ internal sealed interface CampusQrArtwork {
 }
 
 @Composable
-internal fun CampusQrCode(data: CampusCardData, colors: PageColors, unavailable: String) {
+internal fun CampusQrCode(
+    data: CampusCardData, colors: PageColors, unavailable: String,
+    onArtworkSettled: () -> Unit = {},
+    now: Long = android.os.SystemClock.elapsedRealtime(),
+) {
+    val frame = Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp))
+    val fresh = data.freshAt(now)
+    if (!fresh && !data.refreshing) {
+        // No fresh replacement: don't bring back the old image on an error.
+        Box(frame, contentAlignment = Alignment.Center) {
+            Text(unavailable, fontSize = 12.sp, color = colors.onBackground)
+        }
+        return
+    }
     val artwork = rememberCampusQrArtwork(data.qrPayload, data.qrImageBase64, colors.onBackground)
     CampusQrPresentation(
         artwork = artwork,
-        refreshing = data.refreshing,
+        refreshing = data.refreshing || !fresh,
+        onArtworkSettled = onArtworkSettled,
         coverColor = colors.surface,
         foreground = colors.onBackground,
         unavailable = unavailable,
         contentDescription = stringResource(R.string.campus_code_content_description),
-        modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)),
+        modifier = frame,
     )
 }
 
@@ -85,7 +103,7 @@ internal fun rememberCampusQrArtwork(
                 } else {
                     null
                 }
-            }.getOrNull()
+            }.getOrNull()?.also { it.prepareToDraw() }
         }
         result.value = CampusQrArtwork.Decoded(bitmap)
     }
@@ -101,6 +119,7 @@ internal fun CampusQrPresentation(
     unavailable: String,
     contentDescription: String,
     modifier: Modifier,
+    onArtworkSettled: () -> Unit = {},
 ) {
     var lastRecordedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     val bitmap = when (artwork) {
@@ -120,11 +139,24 @@ internal fun CampusQrPresentation(
         }
     }
     val concealed = refreshing || artwork == CampusQrArtwork.Pending || bitmap !== lastRecordedBitmap
+    // Only a heavily downsampled preview is allowed above the solid veil. Never rely on
+    // a renderer's blur support alone to hide an expired full-resolution code.
+    val coverSource = lastRecordedBitmap ?: bitmap
+    val preview = remember(coverSource) { coverSource?.let(::campusQrVeilPreview) }
+    LaunchedEffect(concealed, artwork, onArtworkSettled) {
+        if (!concealed && artwork is CampusQrArtwork.Decoded) onArtworkSettled()
+    }
     val coverAlpha = remember { Animatable(1f) }
     LaunchedEffect(concealed) {
         coverAlpha.snapTo(1f)
-        if (!concealed) coverAlpha.animateTo(0f, tween(140))
+        if (!concealed) coverAlpha.animateTo(0f, tween(220, easing = LinearOutSlowInEasing))
     }
+    // Soften only the low-resolution preview. The old code stays fully covered on frame one.
+    val previewAlpha by animateFloatAsState(
+        targetValue = if (concealed) 0.62f else 1f,
+        animationSpec = tween(170),
+        label = "QrPreviewContrast",
+    )
     val fullyRevealed by remember { derivedStateOf { coverAlpha.value == 0f } }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -149,17 +181,31 @@ internal fun CampusQrPresentation(
                     .graphicsLayer { alpha = if (concealed) 1f else coverAlpha.value }
                     .background(coverColor.copy(alpha = 1f)),
             ) {
-                // Retain the existing unfocused look on supported renderers. This layer is
-                // over solid color and never exposes the unblurred bitmap or its semantics.
-                if (bitmap != null && isRenderEffectSupported()) {
+                if (preview != null) {
                     Image(
-                        bitmap = bitmap,
+                        bitmap = preview,
                         contentDescription = null,
-                        modifier = Modifier.fillMaxSize().padding(10.dp).blur(14.dp),
+                        modifier = Modifier.fillMaxSize().padding(10.dp)
+                            .graphicsLayer { alpha = previewAlpha }
+                            .then(if (isRenderEffectSupported()) Modifier.blur(5.dp) else Modifier),
                         contentScale = ContentScale.Fit,
                     )
                 }
             }
         }
     }
+}
+
+// Keep the preview below the smallest QR's 21×21 module grid.
+// Scale in short steps to average the pattern instead of preserving aliased module edges.
+private fun campusQrVeilPreview(source: ImageBitmap): ImageBitmap {
+    val input = source.asAndroidBitmap()
+    val longest = maxOf(input.width, input.height)
+    var result = input
+    for (limit in intArrayOf(120, 60, 30, 15)) {
+        if (longest <= limit) continue
+        result = result.scale((input.width.toLong() * limit / longest).toInt().coerceAtLeast(1),
+            (input.height.toLong() * limit / longest).toInt().coerceAtLeast(1), true)
+    }
+    return result.asImageBitmap()
 }
