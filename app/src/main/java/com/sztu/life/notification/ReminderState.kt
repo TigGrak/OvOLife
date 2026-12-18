@@ -10,7 +10,14 @@ internal data class Delivery(
     val live: Boolean = false,
     val retainUntil: Long = 0,
     val alerted: Boolean = false,
+    val triggerAtMillis: Long? = null,
 )
+
+// Older releases stored only the start. A delivery before the new window cannot
+// have satisfied the new lead time. Keep explicit dismissals and clock rollbacks.
+internal fun Delivery.withdrawnForLaterAlert(item: PlannedReminder, now: Long): Boolean =
+    alerted && !dismissed && epoch == item.startsAtMillis && now < item.triggerAtMillis &&
+        (triggerAtMillis == null || triggerAtMillis < item.triggerAtMillis)
 
 internal enum class ReminderAction { NONE, ORDINARY, START, UPDATE, END, CANCEL }
 

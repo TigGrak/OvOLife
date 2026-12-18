@@ -3,10 +3,13 @@ package com.sztu.life.data
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.sztu.life.timetable.data.PersonalScheduleStore
 import com.sztu.life.timetable.data.TimetableStore
+import com.sztu.life.timetable.domain.PersonalSchedule
 import com.sztu.life.timetable.model.Course
 import com.sztu.life.timetable.model.Timetable
 import com.sztu.life.timetable.model.WeekRange
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -129,6 +132,7 @@ class TimetableStoreInstrumentedTest {
     fun futureRemindersAreRegisteredAndCleared() {
         val values = context.getSharedPreferences("sztu_feature_prefs", Context.MODE_PRIVATE)
         values.edit().putBoolean("notifications_enabled", true).commit()
+        runBlocking { PersonalScheduleStore(context).update { PersonalSchedule() } }
         val store = TimetableStore(context)
         val weekday = com.sztu.life.timetable.domain.WeekMath.today().dayOfWeek.ordinal
         val course = Course("next", "demo", "", "", (weekday + 1) % 7 + 1, 1, 2, emptyList(), 0)

@@ -84,6 +84,16 @@ object ReminderScheduler {
         val visible = ClassReminderNotifier.visible(context)
         val allowed = ClassReminderNotifier.canPost(context)
         val promotion = allowed && ClassReminderNotifier.canPromote(context)
+        // Forget only alerts withdrawn by moving their trigger into the future.
+        // Persist before planning so a cold receiver sees the same eligibility.
+        val withdrawn = reminders.filter {
+            it.triggerAtMillis > now && delivery(context, it.identity)?.withdrawnForLaterAlert(it, now) == true
+        }
+        if (withdrawn.isNotEmpty()) {
+            val edit = prefs.edit()
+            withdrawn.forEach { edit.remove("delivery:${it.identity}") }
+            if (!edit.commit()) return false
+        }
         val nextAlert = nextAlertWake(reminders, now) { delivery(context, it.identity) }
         val nextCountdown = if (promotion) nextCountdownWake(reminders, now) else null
         val nextMaintenance = listOfNotNull(
@@ -128,7 +138,7 @@ object ReminderScheduler {
                 val silent = !changedStart && (old?.alerted == true || isVisible)
                 if (ClassReminderNotifier.notify(context, item, live, silent, signature, now)) {
                     saveDelivery(context, item.identity, Delivery(
-                        item.startsAtMillis, signature, live = live,
+                        item.startsAtMillis, signature, live = live, triggerAtMillis = item.triggerAtMillis,
                         retainUntil = item.endsAtMillis + 30L * 24 * 60 * 60_000, alerted = true,
                     ))
                 } else posted = false

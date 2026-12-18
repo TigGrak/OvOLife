@@ -141,6 +141,19 @@ class ReminderScheduleTest {
     }
 
     @Test
+    fun shorteningLeadRearmsWithdrawnAlertsButRespectsDismissalAndClockRollback() {
+        val five = ReminderSchedule(imported, prefs.copy(reminderMinutes = 5), PersonalSchedule(),
+            friday, TimeZone.UTC).on(friday).first()
+        val now = five.triggerAtMillis - 26_000
+        val old = Delivery(epoch = five.startsAtMillis, alerted = true, triggerAtMillis = five.startsAtMillis - 900_000)
+        assertTrue(old.withdrawnForLaterAlert(five, now))
+        assertTrue(old.copy(triggerAtMillis = null).withdrawnForLaterAlert(five, now))
+        assertFalse(old.copy(dismissed = true).withdrawnForLaterAlert(five, now))
+        assertFalse(old.copy(triggerAtMillis = five.triggerAtMillis).withdrawnForLaterAlert(five, now))
+        assertFalse(old.withdrawnForLaterAlert(five, five.triggerAtMillis))
+    }
+
+    @Test
     fun sharedFiveMinuteSettingStartsLiveForCoursesAndPersonalEvents() {
         val configured = prefs.copy(reminderMinutes = 5)
         val cases = ReminderSchedule(imported, configured, PersonalSchedule(events = listOf(custom)), friday, TimeZone.UTC)

@@ -45,7 +45,7 @@ class ReminderDeliveryTest {
         val startMinute = figure + 5
         val date = today.plus(startMinute / 1440, DateTimeUnit.DAY)
         val start = startMinute % 1440
-        assumeTrue(start < 1425 && figure / 1440 == startMinute / 1440)
+        assumeTrue(start < 1439 && figure / 1440 == startMinute / 1440)
         TimetableStore(context).useForFixture { it.save(Timetable(
             term = "fixture", firstMonday = WeekMath.weekStart(today).toString(), accountScope = "synthetic-only",
         )) }
@@ -53,9 +53,22 @@ class ReminderDeliveryTest {
             try { it.update { prev -> prev.copy(notificationsEnabled = true, reminderMinutes = 5) } } finally { it.close() }
         }
         val event = PersonalEvent("system-fixture", "Synthetic system reminder", date.toString(),
-            ScheduleTime(start, start + 10), "private test note", "Test room")
+            ScheduleTime(start, (start + 10).coerceAtMost(1439)), "private test note", "Test room")
         val secondEvent = event.copy(id = "second-fixture", name = "Synthetic second reminder")
         assertTrue(PersonalScheduleStore(context).update { it.copy(events = listOf(event, secondEvent)) })
+        if (args.getString("shorten_lead") == "true") {
+            val prefs = FeaturePreferencesStore(context)
+            try {
+                prefs.update { it.copy(reminderMinutes = 15) }
+                SystemClock.sleep(500)
+                val manager = context.getSystemService(NotificationManager::class.java)
+                assertEquals(2, manager.activeNotifications.count { it.tag?.startsWith("schedule:") == true })
+                prefs.update { it.copy(reminderMinutes = 5) }
+                SystemClock.sleep(500)
+                assertTrue(manager.activeNotifications.none { it.tag?.startsWith("schedule:") == true })
+                assertTrue("Missing replacement alarm", context.getSharedPreferences("sztu_reminders", 0).contains("wake"))
+            } finally { prefs.close() }
+        }
         if (args.getString("backup_only") == "true") {
             val jobs = context.getSystemService(android.app.job.JobScheduler::class.java)
             assertEquals(1, jobs.allPendingJobs.count { it.service.className == ReminderBackupJob::class.java.name })
