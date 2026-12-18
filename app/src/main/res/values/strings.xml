@@ -280,7 +280,7 @@
     <string name="widget_toggle_day">Switch between today and tomorrow</string>
     <string name="widget_open_campus_code">Open campus code</string>
     <string name="widget_no_classes">No classes</string>
-    <string name="login_remember_timetable">Remember academic sign-in on this device</string>
+    <string name="login_timetable_save_notice">After sign-in, your academic account and password are encrypted and saved on this device.</string>
     <string name="login_remember_failed">Signed in, but sign-in details could not be saved</string>
     <string name="login_forget_failed">Could not remove saved sign-in details</string>
     <string name="settings_forget_timetable_login">Forget saved academic sign-in</string>

@@ -58,7 +58,7 @@ gradle/                            Wrapper 与版本目录
 
 ## 隐私
 
-应用不上传任何个人数据。登录由可见 WebView 完成，登录后的会话 Cookie 使用 Android Keystore + AES-GCM 加密后保存在本机，教务与校园卡按服务隔离。教务账号和密码默认不保存；仅在用户主动勾选“在此设备记住教务账号和密码”时，才以 Android Keystore + AES-GCM 加密保存在本机，用于下次教务登录自动填写，可在设置中忘记；校园卡不保存密码。课表、日程与校园卡数据仅在本机处理。诊断日志只包含本进程 logcat 并做 Cookie/token/URL 查询串脱敏。详见 [docs/PRIVACY.md](docs/PRIVACY.md)。
+应用不上传任何个人数据。登录由可见 WebView 完成，登录后的会话 Cookie 使用 Android Keystore + AES-GCM 加密后保存在本机，教务与校园卡按服务隔离。通过教务登录卡片登录并成功读取课表后，教务账号和密码自动以 Android Keystore + AES-GCM 加密保存在本机，用于下次教务登录自动填写，可在设置中忘记；校园卡不保存密码。课表、日程与校园卡数据仅在本机处理。诊断日志只包含本进程 logcat 并做 Cookie/token/URL 查询串脱敏。详见 [docs/PRIVACY.md](docs/PRIVACY.md)。
 
 ## 免责声明
 

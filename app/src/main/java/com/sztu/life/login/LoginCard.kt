@@ -102,7 +102,6 @@ private class LoginSession(
     private var ui by mutableStateOf(LoginFormUiState())
     private var username by mutableStateOf("")
     private var password by mutableStateOf("")
-    private var rememberTimetable by mutableStateOf(false)
     private var autoFilled = false
     private var prefillTried = false
     private var pendingRemember: Pair<TimetableCredential, Long>? = null
@@ -350,7 +349,6 @@ private class LoginSession(
             username = saved.username
             password = saved.password
             autoFilled = true
-            rememberTimetable = true
             // Never send a saved password or select "Sign in" for the user.
         }
     }
@@ -361,7 +359,6 @@ private class LoginSession(
             password = ""
             autoFilled = false
         }
-        rememberTimetable = false
     }
 
     private fun submit() {
@@ -369,7 +366,7 @@ private class LoginSession(
         if (username.isBlank() || password.isBlank()) return
         if (ui.captchaRequired && captcha.isBlank()) return
         val view = webView ?: return
-        val protected = kind == SessionKind.TIMETABLE && (autoFilled || rememberTimetable)
+        val protected = kind == SessionKind.TIMETABLE && autoFilled
         if (!SztuLoginPages.canInject(view.url, kind) ||
             (protected && (!ui.rememberedForm || !SztuLoginPages.canUseRememberedTimetableLogin(view.url)))
         ) {
@@ -377,7 +374,7 @@ private class LoginSession(
             ui = ui.copy(error = getString(R.string.login_form_inject_failed))
             return
         }
-        pendingRemember = if (protected && rememberTimetable) {
+        pendingRemember = if (kind == SessionKind.TIMETABLE) {
             TimetableCredential(username.trim(), password) to credentialStore.revision()
         } else null
         submitted = true
@@ -564,7 +561,6 @@ private class LoginSession(
     private fun clearCredentials() {
         pendingRemember = null
         autoFilled = false
-        rememberTimetable = false
         username = ""
         password = ""
         captcha = ""
@@ -641,18 +637,6 @@ private class LoginSession(
             onPasswordChange = { password = it },
             captcha = captcha,
             onCaptchaChange = { captcha = it },
-            rememberTimetable = rememberTimetable,
-            onRememberChange = { enabled ->
-                rememberTimetable = enabled
-                if (!enabled && credentialStore.remembered.value) {
-                    scope.launch {
-                        val cleared = withContext(Dispatchers.IO) { credentialStore.clear() }
-                        if (!cleared && !isFinishing) {
-                            Toast.makeText(activity, R.string.login_forget_failed, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-            },
             onDismissRequest = ::requestDismiss,
             onCancel = ::cancelLogin,
             onRetry = ::retryPage,

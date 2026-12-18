@@ -87,7 +87,6 @@ class LoginFormMotionTest {
                         username = f.username.value, onUsernameChange = { f.username.value = it },
                         password = f.password.value, onPasswordChange = { f.password.value = it },
                         captcha = f.captcha.value, onCaptchaChange = { f.captcha.value = it },
-                        rememberTimetable = false, onRememberChange = {},
                         onDismissRequest = {}, onCancel = {}, onManual = {}, onSubmit = {},
                         onRetry = {
                             f.retries++
@@ -196,14 +195,15 @@ class LoginFormMotionTest {
         if (kind == SessionKind.TIMETABLE) {
             // Some pages do not ask for a challenge. The measured-only field must
             // stay absent and the legitimate non-challenge form stays usable.
-            compose.runOnIdle { f.state.value = f.ready.copy(captchaRequired = false) }
+            compose.runOnIdle { f.state.value = f.ready.copy(captchaRequired = false, rememberedForm = false) }
             tile().assertDoesNotExist()
             compose.onNodeWithText(s(R.string.login_form_captcha)).assertDoesNotExist()
+            compose.onNodeWithText(s(R.string.login_timetable_save_notice)).assertExists()
             submit().assertIsEnabled()
             checkBottom()
             val rise = baseline.last().top - anchors(kind).last().top
             val density = context.resources.displayMetrics.density
-            assertTrue("A short form should grow upwards only by the remember row delta: $rise",
+            assertTrue("A short form should grow upwards only by the notice height: $rise",
                 rise in 0f..40 * density)
         }
     }

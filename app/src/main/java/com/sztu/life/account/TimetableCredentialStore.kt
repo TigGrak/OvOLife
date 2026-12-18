@@ -17,7 +17,7 @@ internal class TimetableCredential(val username: String, val password: String)
 
 internal enum class TimetableCredentialSave { Stored, Stale, Failed }
 
-/** Only used for explicitly remembered academic credentials, never campus-card credentials. */
+/** Only used for verified academic credentials, never campus-card credentials. */
 internal class TimetableCredentialStore(
     context: Context,
     private val file: AtomicFile = AtomicFile(File(context.noBackupFilesDir, FILE_NAME)),

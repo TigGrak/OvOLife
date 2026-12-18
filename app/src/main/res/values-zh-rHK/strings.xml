@@ -279,7 +279,7 @@
     <string name="widget_toggle_day">在今日和明日之間切換</string>
     <string name="widget_open_campus_code">開啟校園碼</string>
     <string name="widget_no_classes">沒有課堂</string>
-    <string name="login_remember_timetable">在此裝置記住教務帳號和密碼</string>
+    <string name="login_timetable_save_notice">登入成功後，教務帳號和密碼將加密儲存在此裝置</string>
     <string name="login_remember_failed">已登入，但無法儲存帳號和密碼</string>
     <string name="login_forget_failed">無法移除已儲存的帳號和密碼</string>
     <string name="settings_forget_timetable_login">忘記已儲存的教務帳號和密碼</string>

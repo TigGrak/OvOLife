@@ -279,7 +279,7 @@
     <string name="widget_toggle_day">在今天和明天之间切换</string>
     <string name="widget_open_campus_code">打开校园码</string>
     <string name="widget_no_classes">没有课程</string>
-    <string name="login_remember_timetable">在此设备记住教务账号和密码</string>
+    <string name="login_timetable_save_notice">登录成功后，教务账号和密码将加密保存在本机</string>
     <string name="login_remember_failed">已登录，但未能保存账号和密码</string>
     <string name="login_forget_failed">未能删除保存的账号和密码</string>
     <string name="settings_forget_timetable_login">忘记已保存的教务账号和密码</string>

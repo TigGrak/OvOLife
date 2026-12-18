@@ -21,9 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,7 +38,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.unit.constrainHeight
@@ -65,7 +62,7 @@ internal data class LoginFormUiState(
 
 private val FormSpacing = 4.dp
 private const val TIMETABLE_LOADER_FADE_END = 0.38f
-private const val TIMETABLE_REMEMBER_FADE_START = 0.42f
+private const val TIMETABLE_NOTICE_FADE_START = 0.42f
 
 /** The native login UI has no dependency on the session or WebView; it renders the current state. */
 @Composable
@@ -80,8 +77,6 @@ internal fun LoginFormDialog(
     onPasswordChange: (String) -> Unit,
     captcha: String,
     onCaptchaChange: (String) -> Unit,
-    rememberTimetable: Boolean,
-    onRememberChange: (Boolean) -> Unit,
     onDismissRequest: () -> Unit,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
@@ -116,8 +111,6 @@ internal fun LoginFormDialog(
                 captchaImage = captchaImage,
                 captcha = captcha,
                 onCaptchaChange = onCaptchaChange,
-                rememberTimetable = rememberTimetable,
-                onRememberChange = onRememberChange,
             )
             TextButton(onClick = onManual, enabled = !state.submitting) {
                 Text(stringResource(R.string.login_form_manual_login), color = colors.primary)
@@ -162,47 +155,33 @@ private fun LoginVerificationSection(
     captchaImage: ImageBitmap?,
     captcha: String,
     onCaptchaChange: (String) -> Unit,
-    rememberTimetable: Boolean,
-    onRememberChange: (Boolean) -> Unit,
 ) {
     val colors = rememberPageColors()
-    val showRemember = reflow != null && state.rememberedForm
+    val showNotice = reflow != null && state.pageReady
     val image = captchaImage?.takeIf { state.captchaRequired }
     val animate = remember(state.loading, image != null) { ValueAnimator.areAnimatorsEnabled() }
     Layout(
         modifier = Modifier.fillMaxWidth().clipToBounds(),
         content = {
-            val showRememberContents = showRemember && remember(reflow) {
-                derivedStateOf { checkNotNull(reflow).progress.value > TIMETABLE_REMEMBER_FADE_START }
+            val showNoticeContents = showNotice && remember(reflow) {
+                derivedStateOf { checkNotNull(reflow).progress.value > TIMETABLE_NOTICE_FADE_START }
             }.value
-            val rememberModifier = if (showRememberContents) {
+            val noticeModifier = if (showNoticeContents) {
                 Modifier.graphicsLayer {
-                    alpha = ((checkNotNull(reflow).progress.value - TIMETABLE_REMEMBER_FADE_START) /
-                        (1f - TIMETABLE_REMEMBER_FADE_START)).coerceIn(0f, 1f)
+                    alpha = ((checkNotNull(reflow).progress.value - TIMETABLE_NOTICE_FADE_START) /
+                        (1f - TIMETABLE_NOTICE_FADE_START)).coerceIn(0f, 1f)
                 }
             } else {
                 Modifier.excludedFromAccessibility().graphicsLayer { alpha = 0f }
             }
-            Box(rememberModifier) {
+            Box(noticeModifier) {
                 if (reflow != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .toggleable(
-                                value = showRemember && rememberTimetable,
-                                enabled = showRemember && !state.submitting,
-                                role = Role.Checkbox,
-                                onValueChange = onRememberChange,
-                            )
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = showRemember && rememberTimetable,
-                            onCheckedChange = null,
-                            enabled = showRemember && !state.submitting,
-                        )
-                        Text(stringResource(R.string.login_remember_timetable), color = colors.onBackground)
-                    }
+                    Text(
+                        stringResource(R.string.login_timetable_save_notice),
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
                 }
             }
             Box(if (image != null) Modifier else Modifier.excludedFromAccessibility()) {
@@ -262,15 +241,15 @@ private fun LoginVerificationSection(
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minHeight = 0)
-        val remember = measurables[0].measure(loose)
+        val notice = measurables[0].measure(loose)
         val challenge = measurables[1].measure(loose)
         val loader = measurables[2].measure(loose)
         val error = measurables[3].measure(loose)
         val gap = FormSpacing.roundToPx()
-        val rememberSpace = if (reflow != null) remember.height + gap else 0
-        val challengeTop = if (showRemember) rememberSpace else 0
+        val noticeSpace = if (reflow != null) notice.height + gap else 0
+        val challengeTop = if (showNotice) noticeSpace else 0
         val controlsEnd = if (image != null) challengeTop + challenge.height
-            else if (showRemember) remember.height else 0
+            else if (showNotice) notice.height else 0
         val errorTop = if (controlsEnd == 0) 0 else controlsEnd + gap
         val readyHeight = if (error.height > 0) errorTop + error.height else controlsEnd
 
@@ -279,7 +258,7 @@ private fun LoginVerificationSection(
             constraints.constrainHeight(maxOf(challenge.height, loader.height, readyHeight))
         } else {
             val compact = measurables[4].measure(loose).height
-            val full = maxOf(rememberSpace + challenge.height, compact)
+            val full = maxOf(noticeSpace + challenge.height, compact)
             if (!state.loading) reflow.lastReadyHeight = readyHeight
             val expanded = reflow.lastReadyHeight ?: full
             val progress = reflow.progress.value
@@ -290,8 +269,8 @@ private fun LoginVerificationSection(
             constraints.constrainHeight(visibleHeight)
         }
         layout(constraints.maxWidth, height) {
-            if (showRemember && checkNotNull(reflow).progress.value > TIMETABLE_REMEMBER_FADE_START) {
-                remember.placeRelative(0, 0)
+            if (showNotice && checkNotNull(reflow).progress.value > TIMETABLE_NOTICE_FADE_START) {
+                notice.placeRelative(0, 0)
             }
             if (image != null) challenge.placeRelative(0, challengeTop)
             if (error.height > 0) error.placeRelative(0, errorTop)
