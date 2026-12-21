@@ -19,8 +19,11 @@ OvOLife is licensed under GNU GPL-3.0 (see `LICENSE`). It is derived from the Ke
 - License: Apache License 2.0
 - Usage: `top.yukonga.miuix.kmp` components, including UI, icons, navigation, preferences and blur.
 
-## Kotlin, Compose, AndroidX, OkHttp, Jsoup, kotlinx.serialization, material-kolor
-- Licenses: Apache License 2.0 (and their respective upstream licenses).
+## Kotlin, Compose, AndroidX, OkHttp, Okio, kotlinx.serialization, kotlinx.coroutines, kotlinx.datetime, ZXing and AndroidHiddenApiBypass
+- License: Apache License 2.0.
+- Additional components under MIT include jsoup, MaterialKolor and autolink-java. Upstream Material Color Utilities uses Apache License 2.0.
+- commonmark-java and its extensions use BSD-2-Clause.
+- See [开源说明](OPEN_SOURCE.md) for component sources and uses.
 - Usage: runtime libraries declared in `gradle/libs.versions.toml`.
 
 ## Google Material Symbols

@@ -12,7 +12,9 @@
   <a href="https://github.com/TigGrak/OvOLife/releases">下载</a> ·
   <a href="#功能">功能</a> ·
   <a href="#构建">构建</a> ·
-  <a href="#隐私">隐私</a>
+  <a href="#隐私">隐私</a> ·
+  <a href="TERMS.md">使用条款</a> ·
+  <a href="OPEN_SOURCE.md">开源说明</a>
 </p>
 
 OvOLife 提供课表、自定义日程、校园卡、课程与日程提醒以及桌面小组件，支持 Miuix 与 Material 3 Expressive 两套界面风格。
@@ -58,7 +60,7 @@ gradle/                            Wrapper 与版本目录
 
 ## 隐私
 
-应用不上传任何个人数据。登录由可见 WebView 完成，登录后的会话 Cookie 使用 Android Keystore + AES-GCM 加密后保存在本机，教务与校园卡按服务隔离。通过教务登录卡片登录并成功读取课表后，教务账号和密码自动以 Android Keystore + AES-GCM 加密保存在本机，用于下次教务登录自动填写，可在设置中忘记；校园卡不保存密码。课表、日程与校园卡数据仅在本机处理。诊断日志只包含本进程 logcat 并做 Cookie/token/URL 查询串脱敏。详见 [docs/PRIVACY.md](docs/PRIVACY.md)。
+开发者不通过本软件收集用户的校园业务数据。设备直接访问学校相关系统，版本检查和校历查询会访问第三方服务。通过登录卡片或网页登录完成认证，登录后的会话 Cookie 使用 Android Keystore + AES-GCM 加密后保存在本机，教务与校园卡按服务隔离。通过教务登录卡片登录并成功读取课表后，教务账号和密码自动以 Android Keystore + AES-GCM 加密保存在本机，用于下次教务登录自动填写，可在设置中忘记；校园卡不保存密码。课表、日程与校园卡数据仅在本机处理。诊断日志只包含本进程 logcat 并做 Cookie/token/URL 查询串脱敏。详见 [docs/PRIVACY.md](docs/PRIVACY.md)。
 
 ## 免责声明
 
