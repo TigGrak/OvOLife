@@ -14,7 +14,7 @@ class TimetableMergeTest {
     private fun course(
         id: String,
         name: String = id,
-        note: String = "",
+        exam: Boolean = false,
     ) = Course(
         id = id,
         name = name,
@@ -25,14 +25,14 @@ class TimetableMergeTest {
         endPeriod = 2,
         weeks = listOf(WeekRange(1, 16)),
         colorIndex = 0,
-        note = note,
+        exam = exam,
     )
 
     @Test
     fun mergeExamsKeepsLocalExamsWhenIncomingHasNone() {
         val existing = Timetable(
             term = "2026-2027-1",
-            courses = listOf(course("math"), course("exam-1", name = "[考试]高数", note = "考试")),
+            courses = listOf(course("math"), course("exam-1", name = "[考试]高数", exam = true)),
         )
         val incoming = Timetable(term = "2026-2027-1", courses = listOf(course("math", name = "高数")))
         val merged = TimetableMerge.mergeExams(existing, incoming)
@@ -42,8 +42,8 @@ class TimetableMergeTest {
 
     @Test
     fun mergeExamsUsesIncomingWhenItCarriesExamData() {
-        val existing = Timetable(courses = listOf(course("old-exam", name = "[考试]旧考试", note = "考试")))
-        val incoming = Timetable(courses = listOf(course("new-exam", name = "[考试]新考试", note = "考试")))
+        val existing = Timetable(courses = listOf(course("old-exam", name = "[考试]旧考试", exam = true)))
+        val incoming = Timetable(courses = listOf(course("new-exam", name = "[考试]新考试", exam = true)))
         val merged = TimetableMerge.mergeExams(existing, incoming)
         assertEquals(listOf("new-exam"), merged.courses.map { it.id })
     }
@@ -62,5 +62,23 @@ class TimetableMergeTest {
         assertEquals("2026-2027-1", TimetableCodec.decode("{broken", valid, json)?.term)
         assertNull(TimetableCodec.decode("{broken", "{also broken", json))
         assertEquals("2026-2027-1", TimetableCodec.decode(valid, null, json)?.term)
+    }
+
+    @Test fun compactSnapshotReadsPlainJsonAndFallsBackOnTruncatedGzip() {
+        val table = Timetable(term = "2026-2027-1", courses = List(36) {
+            course("course-$it", "Course " + it / 2, it % 9 == 0).copy(
+                teacher = "Professor $it", room = "A-$it", weekday = it % 5 + 1,
+                sourceLabel = "A & B <lab>", colorIndex = it % 7,
+            )
+        }, accountScope = "account", revision = 15)
+        val old = Json { encodeDefaults = true }.encodeToString(Timetable.serializer(), table)
+        val packed = TimetableCodec.encode(table, Json)
+        assertTrue(packed.startsWith("gz:"))
+        assertTrue(packed.length < old.length / 2)
+        assertEquals(table, TimetableCodec.decode(old, null, Json))
+        assertEquals(table, TimetableCodec.decode(packed, null, Json))
+        assertEquals(table, TimetableCodec.decode(packed.dropLast(16), packed, Json))
+        assertNull(TimetableCodec.decode("gz:invalid*", "gz:broken", Json))
+        println("Timetable bytes: " + old.toByteArray().size + " -> " + packed.toByteArray().size)
     }
 }

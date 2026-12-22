@@ -30,8 +30,10 @@ class TimetableImporter(
     private val preferences: FeaturePreferencesStore,
     private val sessions: SessionPersistence,
     private val baseClient: OkHttpClient = HttpClients.base(),
+    private val allowed: () -> Boolean = { true },
 ) {
     suspend fun refresh(): TimetableRefreshResult = withContext(Dispatchers.IO) {
+        if (!allowed()) return@withContext TimetableRefreshResult.Superseded
         val generation = store.generation()
         if (!sessions.has(SessionKind.TIMETABLE)) return@withContext TimetableRefreshResult.SessionExpired
         val source = sessions.timetableScope()
@@ -41,17 +43,17 @@ class TimetableImporter(
         val fallback = current.semesterStart.ifBlank { store.timetable.value.firstMonday }
         try {
             val timetable = JwxtClient(client).fetch(firstMondayFallback = fallback).copy(
-                accountScope = source.fingerprint, allowLegacyOverrides = source.allowLegacy,
+                accountScope = source,
             )
             ensureActive()
             val saved = synchronized(SessionKind.TIMETABLE) {
-                sessions.has(SessionKind.TIMETABLE) && sessions.timetableScope() == source &&
+                allowed() && sessions.has(SessionKind.TIMETABLE) && sessions.timetableScope() == source &&
                     store.saveIfCurrent(timetable, generation)
             }
             if (!saved) {
                 return@withContext TimetableRefreshResult.Superseded
             }
-            runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(preferences) }
+            if (allowed()) runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(preferences) }
             TimetableRefreshResult.Success(store.timetable.value)
         } catch (e: CancellationException) {
             throw e

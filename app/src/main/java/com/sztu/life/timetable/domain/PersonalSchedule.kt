@@ -11,28 +11,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Both recurrence kinds are anchored to their first date/teaching week and stop after
- * count occurrences. The editor chooses a last week within the timetable window.
- */
-@Serializable
-data class RepeatRule(val intervalWeeks: Int = 0, val count: Int = 1) {
-    val isRepeating: Boolean get() = intervalWeeks in 1..2 && count > 1
-    fun includes(offset: Int): Boolean =
-        if (!isRepeating) offset == 0
-        else offset >= 0 && offset % intervalWeeks == 0 && offset / intervalWeeks < count
-    fun lastWeek(startWeek: Int): Int = if (isRepeating) startWeek + (count - 1) * intervalWeeks else startWeek
-
-    companion object {
-        fun bounded(startWeek: Int, endWeek: Int, intervalWeeks: Int, maxWeek: Int): RepeatRule? {
-            if (startWeek !in 1..maxWeek) return null
-            if (intervalWeeks == 0) return RepeatRule()
-            if (intervalWeeks !in 1..2 || endWeek !in (startWeek + intervalWeeks)..maxWeek) return null
-            return RepeatRule(intervalWeeks, (endWeek - startWeek) / intervalWeeks + 1)
-        }
-    }
-}
-
 const val MINUTES_PER_DAY = 1440
 private const val MIN_TARGET_MINUTES = 54
 
@@ -106,18 +84,12 @@ data class PersonalEvent(
     val time: ScheduleTime,
     val note: String = "",
     val room: String = "",
-    val repeat: RepeatRule = RepeatRule(),
-    // ISO weekdays. An empty set preserves the start day of legacy events.
-    val weekdays: Set<Int> = emptySet(),
     val plan: SchedulePlan? = null,
 ) {
     fun editorPlan(window: ScheduleWindow): SchedulePlan {
         plan?.let { return it }
         val first = WeekMath.parseDate(date) ?: window.firstMonday
-        val start = window.weekOf(first)
-        val weeks = (1..window.maxWeek).filterTo(mutableSetOf()) { repeat.includes(it - start) }
-        val days = weekdays.ifEmpty { setOf(first.dayOfWeek.ordinal + 1) }
-        return SchedulePlan(weeks, days.sorted().map { WeeklySlot(it, time) })
+        return SchedulePlan(setOf(window.weekOf(first)), listOf(WeeklySlot(first.dayOfWeek.ordinal + 1, time)))
     }
 }
 
@@ -140,16 +112,6 @@ data class CourseOccurrenceKey(
     val sourceLabel: String = "",
 )
 
-@Serializable
-data class CourseOverride(
-    val key: CourseOccurrenceKey,
-    val time: ScheduleTime? = null,
-    val note: String? = null,
-    val room: String? = null,
-    val repeat: RepeatRule = RepeatRule(),
-    val id: String = "",
-)
-
 // Bind to an original occurrence even when the edited weeks no longer include it.
 @Serializable
 data class CoursePlan(
@@ -163,7 +125,6 @@ data class PersonalSchedule(
     val version: Int = 1,
     val standaloneFirstMonday: String = "",
     val events: List<PersonalEvent> = emptyList(),
-    val overrides: List<CourseOverride> = emptyList(),
     val eventColors: Map<String, Int> = emptyMap(),
     val coursePlans: List<CoursePlan> = emptyList(),
     val draft: EventDraft? = null,
@@ -201,8 +162,6 @@ data class ScheduleItem(
     val courseKey: CourseOccurrenceKey? = null,
     val isEdited: Boolean = false,
     val room: String = course?.room.orEmpty(),
-    val singleOverride: CourseOverride? = null,
-    val seriesOverride: CourseOverride? = null,
     val coursePlan: CoursePlan? = null,
     val occurrence: OccurrenceRef? = null,
 )
@@ -217,8 +176,7 @@ object ScheduleResolver {
 
     fun boundCourse(timetable: Timetable, window: ScheduleWindow, key: CourseOccurrenceKey, week: Int): Course? {
         val term = timetable.term.ifBlank { window.firstMonday.toString() }
-        if (week !in 1..window.maxWeek || key.term != term || (key.accountScope != timetable.accountScope &&
-                !(key.accountScope.isEmpty() && timetable.allowLegacyOverrides))) return null
+        if (week !in 1..window.maxWeek || key.term != term || key.accountScope != timetable.accountScope) return null
         val candidates = timetable.courses.filter { course ->
             !TimetableMerge.isExam(course) && course.activeIn(week) &&
                 course.name.trim() == key.name.trim() && course.teacher.trim() == key.teacher.trim() &&
@@ -259,10 +217,6 @@ object ScheduleResolver {
     internal fun sourceWeek(timetable: Timetable, local: PersonalSchedule, window: ScheduleWindow, week: Int): List<ScheduleItem> {
         if (week !in 1..window.maxWeek) return emptyList()
         val dates = WeekMath.datesOfWeek(window.firstMonday, week)
-        val applicable = local.overrides.mapNotNull { change ->
-            if (!change.repeat.includes(week - change.key.week)) null
-            else boundCourse(timetable, window, change.key, week)?.let { it to change }
-        }.groupBy({ it.first }, { it.second })
         val plans = local.coursePlans.mapNotNull { change ->
             boundCourse(timetable, window, change.key, change.key.week)?.let { it to change }
         }.toMap()
@@ -284,23 +238,15 @@ object ScheduleResolver {
             it.weekday in 1..7 && it.activeIn(week) && it !in plans
         }.map { course ->
             val courseKey = key(timetable, window, week, course)
-            val changes = applicable[course].orEmpty()
-            val single = changes.lastOrNull { !it.repeat.isRepeating }
-            val series = changes.lastOrNull { it.repeat.isRepeating }
             val date = dates[course.weekday - 1]
             val validKey = courseKey.takeIf { boundCourse(timetable, window, it, week) == course }
             ScheduleItem(
                 name = course.name,
                 date = date,
-                time = single?.time?.takeIf { it.isValid } ?: series?.time?.takeIf { it.isValid } ?: originalTime(course),
-                note = single?.note ?: series?.note.orEmpty(),
+                time = originalTime(course),
                 course = course,
                 courseKey = validKey,
                 occurrence = validKey?.let { OccurrenceRef.school(course, it, "default", date, originalTime(course)) },
-                room = single?.room ?: series?.room ?: course.room,
-                isEdited = single != null || series != null,
-                singleOverride = single,
-                seriesOverride = series,
             )
         }
         val personal = local.events.flatMap { event ->
@@ -315,19 +261,9 @@ object ScheduleResolver {
                 }
             }
             val first = WeekMath.parseDate(event.date) ?: return@flatMap emptyList()
-            val offset = (dates.first().toEpochDays() - WeekMath.weekStart(first).toEpochDays()) / 7
-            if (!event.time.isValid || !event.repeat.includes(offset)) {
-                return@flatMap emptyList()
-            }
-            dates.filter { day ->
-                if (event.repeat.intervalWeeks == 0 || event.weekdays.isEmpty()) day.dayOfWeek == first.dayOfWeek
-                else day >= first && day.dayOfWeek.ordinal + 1 in event.weekdays
-            }.map { day ->
-                ScheduleItem(event.name, day, event.time, event.note, eventId = event.id, room = event.room,
-                    occurrence = OccurrenceRef.personal(event.id, event.editorPlan(window).slots
-                        .indexOfFirst { slot -> slot.weekday == day.dayOfWeek.ordinal + 1 }.coerceAtLeast(0)
-                        .let { if (it == 0) "default" else "legacy-$it" }, day, event.time))
-            }
+            if (!event.time.isValid || first !in dates) return@flatMap emptyList()
+            listOf(ScheduleItem(event.name, first, event.time, event.note, eventId = event.id, room = event.room,
+                occurrence = OccurrenceRef.personal(event.id, "default", first, event.time)))
         }
         return (imported + moved + personal).sortedWith(compareBy({ it.date }, { it.time.start }, { it.time.end }, { it.name }))
     }

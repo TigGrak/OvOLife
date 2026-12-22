@@ -71,7 +71,7 @@ fun MarkdownContent(
             ) {
                 when (LocalUiMode.current) {
                     UiMode.Material -> LoadingIndicator()
-                    UiMode.Miuix -> InfiniteProgressIndicator()
+                    UiMode.Miuix -> InfiniteProgressIndicator(color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary)
                 }
             }
         }

@@ -48,7 +48,6 @@ import com.ovolife.app.ui.component.material.SegmentedSwitchItem
 import com.ovolife.app.ui.component.material.SendLogBottomSheet
 import com.ovolife.app.ui.component.material.SnackBarHost
 import com.sztu.life.settings.FeatureSettingsColumnMaterial
-import com.sztu.life.settings.WidgetAutoRevertColumnMaterial
 
 /**
  * @author weishu
@@ -109,27 +108,6 @@ fun SettingPagerMaterial(
             )
 
             FeatureSettingsColumnMaterial()
-            WidgetAutoRevertColumnMaterial()
-
-            SegmentedColumn(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                content = listOf(
-                    {
-                        SegmentedDropdownItem(
-                            icon = Icons.Filled.Update,
-                            title = stringResource(id = R.string.settings_check_update),
-                            summary = stringResource(id = R.string.settings_check_update_summary),
-                            items = listOf(
-                                stringResource(R.string.update_channel_never),
-                                stringResource(R.string.update_channel_stable),
-                                stringResource(R.string.update_channel_prerelease),
-                            ),
-                            selectedIndex = uiState.updateChannel.coerceIn(0, 2),
-                            onItemSelected = actions.onSetUpdateChannel,
-                        )
-                    }
-                )
-            )
 
             val context = androidx.compose.ui.platform.LocalContext.current
             val batteryOptimization = rememberBatteryOptimizationState()
@@ -179,6 +157,20 @@ fun SettingPagerMaterial(
             SegmentedColumn(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 content = listOf(
+                    {
+                        SegmentedDropdownItem(
+                            icon = Icons.Filled.Update,
+                            title = stringResource(id = R.string.settings_check_update),
+                            summary = stringResource(id = R.string.settings_check_update_summary),
+                            items = listOf(
+                                stringResource(R.string.update_channel_never),
+                                stringResource(R.string.update_channel_stable),
+                                stringResource(R.string.update_channel_prerelease),
+                            ),
+                            selectedIndex = uiState.updateChannel.coerceIn(0, 2),
+                            onItemSelected = actions.onSetUpdateChannel,
+                        )
+                    },
                     {
                         SegmentedListItem(
                             onClick = { showBottomSheet = true },

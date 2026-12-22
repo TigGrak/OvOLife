@@ -42,7 +42,7 @@ fun LoadingDialogMiuix(showDialog: MutableState<Boolean>) {
                     horizontalArrangement = Arrangement.Start,
                 ) {
                     InfiniteProgressIndicator(
-                        color = MiuixTheme.colorScheme.onBackground
+                        color = MiuixTheme.colorScheme.primary
                     )
                     Text(
                         modifier = Modifier.padding(start = 12.dp),

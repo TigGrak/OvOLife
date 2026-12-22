@@ -40,6 +40,36 @@ class CampusCardFreshnessTest {
         fun open() { controller.onCardVisible(); scope.runCurrent() }
     }
 
+    @Test fun stoppedUiSkipsIdleFetchesAndResumesOnceAtExpiry() = runTest {
+        val f = Fixture(this)
+        f.open()
+        f.controller.onAppStopped()
+        advanceTimeBy(3_600_000); runCurrent()
+        assertEquals(1, f.calls)
+        f.controller.onAppResumed()
+        f.controller.onCardVisible()
+        runCurrent()
+        assertEquals(2, f.calls)
+        assertEquals("fixture-2", f.ready().qrPayload)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(3, f.calls)
+    }
+
+    @Test fun backgroundCompletionCannotRestartTimerOrExtendExpiry() = runTest {
+        val f = Fixture(this)
+        f.open()
+        val gate = CompletableDeferred<Unit>()
+        f.gate = gate
+        f.controller.refresh(); runCurrent()
+        f.controller.onAppStopped()
+        gate.complete(Unit); runCurrent()
+        advanceTimeBy(50_000); runCurrent()
+        f.controller.onAppResumed(); runCurrent()
+        assertEquals(2, f.calls)
+        advanceTimeBy(10_000); runCurrent()
+        assertEquals(3, f.calls)
+    }
+
     @Test fun processPollsEverySixtySecondsAfterCardOpenedWithoutAnyFurtherUiEvents() = runTest {
         val f = Fixture(this)
         f.open()

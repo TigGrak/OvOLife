@@ -27,6 +27,7 @@ class SztuServices(
     private val scope: CoroutineScope,
 ) {
     private val appContext = context.applicationContext
+    internal val consent = Consent(appContext)
     val timetableStore = TimetableStore(context)
     val personalScheduleStore by lazy { PersonalScheduleStore(context) }
     val featurePreferences = FeaturePreferencesStore(context)
@@ -37,9 +38,11 @@ class SztuServices(
     private val _timetableLoginRequired = MutableStateFlow(timetableRefreshState.getBoolean("login_required", false))
     internal val timetableLoginRequired = _timetableLoginRequired.asStateFlow()
     val sessions = SecureSessionStore(context)
-    val timetableImporter = TimetableImporter(timetableStore, featurePreferences, sessions)
-    val campusCard = CampusCardController(accounts, sessions, scope)
+    val timetableImporter = TimetableImporter(timetableStore, featurePreferences, sessions, allowed = { consent.state.value.accepted })
+    val campusCard = CampusCardController(accounts, sessions, scope) { consent.allows(SessionKind.CAMPUS_CARD) }
+    internal val wallet = com.sztu.life.campuscard.WalletLedger(sessions, scope, campusCard)
     val campusLoginTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val timetableRefreshTrigger = kotlinx.coroutines.flow.MutableStateFlow(false)
     val timetableLoginTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     val updateCheckTrigger = kotlinx.coroutines.flow.MutableStateFlow(0)
     val pendingUpdate = kotlinx.coroutines.flow.MutableStateFlow<com.ovolife.app.ui.util.LatestVersionInfo?>(null)
@@ -48,6 +51,29 @@ class SztuServices(
     var campusStartupRefreshDone = false
     var updateCheckDone = false
     var timetableAutoCentered = false
+
+    internal fun answerConsent(agree: Boolean) {
+        val before = consent.state.value
+        consent.answer(agree)
+        if (!before.accepted && consent.state.value.accepted) {
+            com.sztu.life.sync.TimetableSyncScheduler.reschedule(appContext, featurePreferences.values.value.autoRefreshDays)
+        }
+    }
+
+    internal fun withdrawConsent() {
+        consent.withdraw()
+        com.sztu.life.sync.TimetableSyncScheduler.reschedule(appContext, 0)
+        campusCard.logout()
+        sessions.clear(SessionKind.TIMETABLE)
+        accounts.clear(AccountKind.TIMETABLE)
+        timetableCredential.clear()
+        WebCookieCleaner.clear(SessionKind.TIMETABLE)
+        setTimetableLoginRequired(false)
+        campusStartupRefreshDone = false
+        timetableLoginTrigger.value = 0
+        campusLoginTrigger.value = 0
+        timetableRefreshTrigger.value = false
+    }
 
     internal fun setTimetableLoginRequired(required: Boolean) {
         if (_timetableLoginRequired.value == required) return
@@ -63,6 +89,18 @@ class SztuServices(
         scope.launch(Dispatchers.IO) {
             if (timetableCredential.saveIfCurrent(credential, revision) == TimetableCredentialSave.Failed) {
                 withContext(Dispatchers.Main) { onFailure() }
+            }
+        }
+    }
+
+    // These read persisted schedules, commit alarm revisions and contact system services.
+    // Keep them off the first frame and independent of the lifetime of the Activity.
+    internal fun refreshOnResume() {
+        scope.launch(Dispatchers.IO) {
+            try {
+                com.sztu.life.notification.ReminderScheduler.reschedule(appContext)
+            } finally {
+                runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext) }
             }
         }
     }

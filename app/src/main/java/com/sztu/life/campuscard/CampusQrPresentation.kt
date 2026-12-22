@@ -9,14 +9,24 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.ovolife.app.ui.LocalUiMode
+import com.ovolife.app.ui.UiMode
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -57,27 +67,50 @@ internal fun CampusQrCode(
     data: CampusCardData, colors: PageColors, unavailable: String,
     onArtworkSettled: () -> Unit = {},
     now: Long = android.os.SystemClock.elapsedRealtime(),
+    showAutoRefresh: Boolean = false,
 ) {
     val frame = Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp))
     val fresh = data.freshAt(now)
     if (!fresh && !data.refreshing) {
         // No fresh replacement: don't bring back the old image on an error.
         Box(frame, contentAlignment = Alignment.Center) {
-            Text(unavailable, fontSize = 12.sp, color = colors.onBackground)
+            com.sztu.life.ui.PageText(unavailable, fontSize = 12.sp, color = colors.onBackground)
         }
         return
     }
     val artwork = rememberCampusQrArtwork(data.qrPayload, data.qrImageBase64, colors.onBackground)
-    CampusQrPresentation(
-        artwork = artwork,
-        refreshing = data.refreshing || !fresh,
-        onArtworkSettled = onArtworkSettled,
-        coverColor = colors.surface,
-        foreground = colors.onBackground,
-        unavailable = unavailable,
-        contentDescription = stringResource(R.string.campus_code_content_description),
-        modifier = frame,
-    )
+    Box(frame, contentAlignment = Alignment.Center) {
+        CampusQrPresentation(
+            artwork = artwork,
+            refreshing = data.refreshing || !fresh,
+            onArtworkSettled = onArtworkSettled,
+            coverColor = colors.surface,
+            foreground = colors.onBackground,
+            unavailable = unavailable,
+            contentDescription = stringResource(R.string.campus_code_content_description),
+            modifier = Modifier.fillMaxSize(),
+        )
+        AnimatedVisibility(showAutoRefresh, enter = fadeIn(tween(120)), exit = fadeOut(tween(100))) {
+            AutoRefreshHint(colors)
+        }
+    }
+}
+
+@Composable
+private fun AutoRefreshHint(colors: PageColors) {
+    val miuix = LocalUiMode.current == UiMode.Miuix
+    val label = stringResource(R.string.campus_auto_refreshing)
+    Row(
+        modifier = Modifier
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .background(colors.surfaceHigh, RoundedCornerShape(if (miuix) 16.dp else 28.dp))
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.sztu.life.ui.PageSpinner()
+        com.sztu.life.ui.PageText(label, fontSize = 14.sp, color = colors.onBackground)
+    }
 }
 
 @Composable
@@ -143,9 +176,6 @@ internal fun CampusQrPresentation(
     // a renderer's blur support alone to hide an expired full-resolution code.
     val coverSource = lastRecordedBitmap ?: bitmap
     val preview = remember(coverSource) { coverSource?.let(::campusQrVeilPreview) }
-    LaunchedEffect(concealed, artwork, onArtworkSettled) {
-        if (!concealed && artwork is CampusQrArtwork.Decoded) onArtworkSettled()
-    }
     val coverAlpha = remember { Animatable(1f) }
     LaunchedEffect(concealed) {
         coverAlpha.snapTo(1f)
@@ -153,11 +183,14 @@ internal fun CampusQrPresentation(
     }
     // Soften only the low-resolution preview. The old code stays fully covered on frame one.
     val previewAlpha by animateFloatAsState(
-        targetValue = if (concealed) 0.62f else 1f,
+        targetValue = if (concealed) 0.42f else 0.86f,
         animationSpec = tween(170),
         label = "QrPreviewContrast",
     )
     val fullyRevealed by remember { derivedStateOf { coverAlpha.value == 0f } }
+    LaunchedEffect(concealed, fullyRevealed, artwork, onArtworkSettled) {
+        if (!concealed && fullyRevealed && artwork is CampusQrArtwork.Decoded) onArtworkSettled()
+    }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         if (bitmap != null && drawn != null) {
@@ -171,7 +204,7 @@ internal fun CampusQrPresentation(
                 contentScale = ContentScale.Fit,
             )
         } else {
-            Text(unavailable, fontSize = 12.sp, color = foreground)
+            com.sztu.life.ui.PageText(unavailable, fontSize = 12.sp, color = foreground)
         }
 
         if (concealed || !fullyRevealed) {
@@ -187,7 +220,7 @@ internal fun CampusQrPresentation(
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize().padding(10.dp)
                             .graphicsLayer { alpha = previewAlpha }
-                            .then(if (isRenderEffectSupported()) Modifier.blur(5.dp) else Modifier),
+                            .then(if (isRenderEffectSupported()) Modifier.blur(4.dp) else Modifier),
                         contentScale = ContentScale.Fit,
                     )
                 }

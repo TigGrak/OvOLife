@@ -20,10 +20,8 @@ enum class ColorMode(val value: Int) {
     MONET_DARK(5);
 
     companion object {
-        private const val LEGACY_AMOLED_VALUE = 6
-
         fun fromValue(value: Int) = entries.find { it.value == value }
-            ?: if (value == LEGACY_AMOLED_VALUE) DARK else SYSTEM
+            ?: SYSTEM
     }
 
     val isSystem: Boolean get() = value == 0 || value == 3

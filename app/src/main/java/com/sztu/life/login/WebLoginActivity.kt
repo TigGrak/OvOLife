@@ -39,6 +39,10 @@ class WebLoginActivity : ComponentActivity() {
             SERVICE_CAMPUS -> SessionKind.CAMPUS_CARD
             else -> SessionKind.TIMETABLE
         }
+        if (!com.ovolife.app.templateApp.services.consent.allows(kind)) {
+            finish()
+            return
+        }
         viewOnly = intent.getBooleanExtra(EXTRA_VIEW_ONLY, false)
         val view = try {
             WebView(this)

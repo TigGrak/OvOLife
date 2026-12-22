@@ -1,6 +1,8 @@
 @file:Suppress("UnstableApiUsage")
 
 import java.util.Properties
+import java.security.KeyStore
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.agp.app)
@@ -22,7 +24,10 @@ val managerVersionName = rootProject.extra["managerVersionName"] as String
 // Release builds are signed only from a local signing.properties or CI environment variables.
 // Without a key the release APK stays unsigned; the debug keystore is never used for release.
 val signingProperties = Properties().apply {
-    rootProject.file("signing.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    rootProject.file("signing.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+    getProperty("SIGNING_PROPERTIES_FILE")?.let { path ->
+        rootProject.file(path).inputStream().use { load(it) }
+    }
 }
 fun signingValue(key: String): String? =
     (System.getenv(key) ?: signingProperties.getProperty(key))?.takeIf { it.isNotBlank() }
@@ -30,7 +35,7 @@ val releaseStoreFile = signingValue("KEYSTORE_FILE")
 val releaseStorePassword = signingValue("KEYSTORE_PASSWORD")
 val releaseKeyAlias = signingValue("KEY_ALIAS")
 val releaseKeyPassword = signingValue("KEY_PASSWORD")
-val hasReleaseSigning = listOf(
+val hasReleaseSigning = !providers.gradleProperty("externalReleaseSigning").isPresent && listOf(
     releaseStoreFile,
     releaseStorePassword,
     releaseKeyAlias,
@@ -133,6 +138,54 @@ androidComponents {
     }
 }
 
+// Recompress before external signing only. Never rewrite a signed artifact.
+if (!hasReleaseSigning) {
+    val zipalign = androidComponents.sdkComponents.sdkDirectory.map { sdk ->
+        val tool = if (System.getProperty("os.name").startsWith("Windows")) "zipalign.exe" else "zipalign"
+        sdk.file("build-tools/$androidBuildToolsVersion/$tool")
+    }
+    val name = "OvOLife_v${managerVersionName}_${managerVersionCode}-release-unsigned.apk"
+    val source = layout.buildDirectory.file("outputs/apk/release/$name")
+    val compact = layout.buildDirectory.file("outputs/apk/compact/$name")
+    tasks.register<Exec>("compactReleaseApk") {
+        group = "build"
+        description = "Create a losslessly recompressed unsigned release for external signing."
+        dependsOn("assembleRelease")
+        inputs.files(source, zipalign)
+        outputs.file(compact)
+        commandLine(zipalign.get().asFile, "-f", "-z", "4", source.get().asFile, compact.get().asFile)
+    }
+    if (providers.gradleProperty("externalReleaseSigning").isPresent) {
+        val signer = androidComponents.sdkComponents.sdkDirectory.map {
+            it.file("build-tools/$androidBuildToolsVersion/lib/apksigner.jar")
+        }
+        val signed = layout.buildDirectory.file("outputs/apk/compact/${name.removeSuffix("-unsigned.apk")}.apk")
+        tasks.register<JavaExec>("signCompactRelease") {
+            group = "build"
+            description = "Sign the compact APK with the permanent preview and stable release key."
+            dependsOn("compactReleaseApk")
+            val store = rootProject.file(requireNotNull(releaseStoreFile))
+            val alias = requireNotNull(releaseKeyAlias)
+            val password = requireNotNull(releaseStorePassword)
+            classpath(signer)
+            mainClass.set("com.android.apksigner.ApkSignerTool")
+            environment("OVO_STORE_PASS", password)
+            environment("OVO_KEY_PASS", requireNotNull(releaseKeyPassword))
+            args("sign", "--ks", store.absolutePath, "--ks-key-alias", alias,
+                "--ks-pass", "env:OVO_STORE_PASS", "--key-pass", "env:OVO_KEY_PASS",
+                "--out", signed.get().asFile, compact.get().asFile)
+            doFirst {
+                val cert = KeyStore.getInstance(store, password.toCharArray()).getCertificate(alias)
+                val digest = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
+                check(digest.joinToString("") { "%02x".format(it) } ==
+                    "3e61f46b5b3027c9726a9601a4221040fcc43b4603b1377a8fdcc77329e40e7f") {
+                    "Unexpected OvOLife release certificate"
+                }
+            }
+        }
+    }
+}
+
 // The Compose UI test artifact pulls an older concurrent-futures version that conflicts with
 // the AndroidX Test runner used by the debug androidTest classpath.
 configurations.configureEach {
@@ -205,6 +258,15 @@ val selectedIcons = tasks.register<Sync>("extractMaterialIcons") {
         "rounded/WaterDrop.kt",
     ).forEach { include("commonMain/androidx/compose/material/icons/$it") }
 }
+// Ship the exact documents reviewed on GitHub. No WebView or network access is needed.
+val legalAssets = layout.buildDirectory.dir("generated/legalAssets")
+val copyLegalDocuments = tasks.register<Sync>("copyLegalDocuments") {
+    from(rootProject.projectDir) { include("TERMS.md", "OPEN_SOURCE.md", "LICENSE") }
+    into(legalAssets)
+}
+android.sourceSets.getByName("main").assets.srcDir(legalAssets.get().asFile)
+tasks.named("preBuild") { dependsOn(copyLegalDocuments) }
+
 android.sourceSets.getByName("main").kotlin.directories.add("build/generated/materialIcons")
 tasks.named("preBuild") { dependsOn(selectedIcons) }
 
@@ -250,7 +312,6 @@ dependencies {
     implementation(libs.material.kolor.material3)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.datetime)
-    implementation(libs.androidx.work.runtime)
     implementation(libs.jsoup)
     implementation(libs.zxing.core)
 

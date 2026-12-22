@@ -3,6 +3,9 @@ package com.sztu.life.data
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.sztu.life.sync.TimetableSyncScheduler
+import com.sztu.life.timetable.domain.PersonalEvent
+import com.sztu.life.timetable.domain.ScheduleTime
 import com.sztu.life.timetable.data.PersonalScheduleStore
 import com.sztu.life.timetable.data.TimetableStore
 import com.sztu.life.timetable.domain.PersonalSchedule
@@ -59,7 +62,7 @@ class TimetableStoreInstrumentedTest {
             weeks = listOf(WeekRange(1, 16)),
             colorIndex = 0,
         )
-        val exam = normal.copy(id = "exam", name = "[考试]高数", note = "考试")
+        val exam = normal.copy(id = "exam", name = "[考试]高数", exam = true)
         store.save(Timetable(term = "2026-2027-1", courses = listOf(normal, exam)))
         store.save(Timetable(term = "2026-2027-1", courses = listOf(normal.copy(room = "C-202"))))
         val courses = store.timetable.value.courses
@@ -147,6 +150,49 @@ class TimetableStoreInstrumentedTest {
             store.clear()
             store.close()
             values.edit().putBoolean("notifications_enabled", false).commit()
+        }
+    }
+
+    @Test fun periodicSyncAndReminderRemainIndependent() {
+        val jobs = context.getSystemService(android.app.job.JobScheduler::class.java)
+        val scheduler = TimetableSyncScheduler
+        val values = context.getSharedPreferences("sztu_feature_prefs", Context.MODE_PRIVATE)
+        try {
+            values.edit().putBoolean("notifications_enabled", true).commit()
+            scheduler.reschedule(context, 3)
+            scheduler.scheduleReminderCheck(context, true)
+            val sync = requireNotNull(jobs.getPendingJob(scheduler.SYNC))
+            assertTrue(sync.isPersisted && sync.isPeriodic && sync.requiredNetwork != null)
+            assertEquals(3 * 86_400_000L, sync.intervalMillis)
+            assertEquals(1_800_000L, sync.initialBackoffMillis)
+            scheduler.reschedule(context, 0)
+            assertEquals(null, jobs.getPendingJob(scheduler.SYNC))
+            val daily = requireNotNull(jobs.getPendingJob(scheduler.REMINDERS))
+            assertTrue(daily.isPersisted && daily.isPeriodic && daily.requiredNetwork == null)
+            assertEquals(86_400_000L, daily.intervalMillis)
+        } finally {
+            values.edit().putBoolean("notifications_enabled", false).commit()
+            scheduler.scheduleReminderCheck(context, false)
+            scheduler.reschedule(context, 0)
+        }
+        assertEquals(null, jobs.getPendingJob(scheduler.REMINDERS))
+    }
+
+    @Test fun compactPersonalFileSurvivesReopen() = runBlocking<Unit> {
+        val store = PersonalScheduleStore(context)
+        val original = store.state.value
+        val data = PersonalSchedule(events = List(64) {
+            PersonalEvent("id-$it", "Study $it", "2026-09-03", ScheduleTime(600, 660), "note", "Room B")
+        })
+        try {
+            assertTrue(store.update { data })
+            assertEquals(data, PersonalScheduleStore(context).state.value)
+            val raw = kotlinx.serialization.json.Json.encodeToString(PersonalSchedule.serializer(), data)
+            val size = java.io.File(context.filesDir, "personal_schedule.json").length()
+            assertTrue(size < raw.toByteArray().size / 2)
+            android.util.Log.i("SnapshotTest", "Personal bytes: " + raw.toByteArray().size + " -> " + size)
+        } finally {
+            assertTrue(store.update { original })
         }
     }
 }

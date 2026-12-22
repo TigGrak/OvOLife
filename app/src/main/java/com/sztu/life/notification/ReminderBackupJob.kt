@@ -41,7 +41,6 @@ class ReminderBackupJob : JobService() {
     }
 
     companion object {
-        // Outside WorkManager's default JobScheduler ID range.
         private const val FIRST_ID = 0x4F564F01
         private const val SECOND_ID = FIRST_ID + 1
 

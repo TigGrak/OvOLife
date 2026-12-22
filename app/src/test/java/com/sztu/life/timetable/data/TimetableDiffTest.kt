@@ -16,7 +16,7 @@ class TimetableDiffTest {
         weekday: Int = 1,
         start: Int = 1,
         end: Int = 2,
-        note: String = "",
+        exam: Boolean = false,
     ) = Course(
         id = "$name-$weekday-$start",
         name = name,
@@ -27,7 +27,7 @@ class TimetableDiffTest {
         endPeriod = end,
         weeks = listOf(WeekRange(1, 20)),
         colorIndex = 0,
-        note = note,
+        exam = exam,
     )
 
     private fun timetable(vararg courses: Course, revision: Int = 1) =
@@ -58,7 +58,7 @@ class TimetableDiffTest {
         val old = timetable(course("高数"))
         val new = timetable(
             course("高数"),
-            course("[考试]高数", note = "考试", weekday = 5),
+            course("[考试]高数", exam = true, weekday = 5),
             revision = 2,
         )
         val diff = TimetableDiff.compute(old, new)
@@ -70,7 +70,7 @@ class TimetableDiffTest {
     fun detectsExamRemoved() {
         val old = timetable(
             course("高数"),
-            course("[考试]高数", note = "考试", weekday = 5),
+            course("[考试]高数", exam = true, weekday = 5),
         )
         val new = timetable(course("高数"), revision = 2)
         val diff = TimetableDiff.compute(old, new)

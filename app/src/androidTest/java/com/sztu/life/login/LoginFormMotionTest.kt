@@ -9,6 +9,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -72,6 +74,8 @@ class LoginFormMotionTest {
         val tile = Bitmap.createBitmap(190, 80, Bitmap.Config.ARGB_8888)
             .apply { eraseColor(Color.MAGENTA) }.asImageBitmap()
         var retries = 0
+        val visible = mutableStateOf(true)
+        var exits = 0
     }
 
     private fun show(kind: SessionKind, mode: UiMode): Fixture {
@@ -81,13 +85,14 @@ class LoginFormMotionTest {
                 val form: @androidx.compose.runtime.Composable () -> Unit = {
                     LoginFormDialog(
                         kind = kind,
-                        show = true,
+                        show = f.visible.value,
+                        onDismissFinished = { f.exits++ },
                         state = f.state.value,
                         captchaImage = f.tile.takeIf { f.state.value.captchaRequired },
                         username = f.username.value, onUsernameChange = { f.username.value = it },
                         password = f.password.value, onPasswordChange = { f.password.value = it },
                         captcha = f.captcha.value, onCaptchaChange = { f.captcha.value = it },
-                        onDismissRequest = {}, onCancel = {}, onManual = {}, onSubmit = {},
+                        onDismissRequest = {}, onCancel = {}, onManual = {}, onSubmit = { f.visible.value = false },
                         onRetry = {
                             f.retries++
                             f.captcha.value = ""
@@ -102,6 +107,19 @@ class LoginFormMotionTest {
             }
         }
         return f
+    }
+
+    @Test fun campusSubmitExit() = verifyExit(SessionKind.CAMPUS_CARD, UiMode.Miuix)
+    @Test fun timetableSubmitExit() = verifyExit(SessionKind.TIMETABLE, UiMode.Material)
+
+    private fun verifyExit(kind: SessionKind, mode: UiMode) {
+        val f = show(kind, mode)
+        compose.runOnIdle { f.state.value = f.ready.copy(captchaRequired = false) }
+        submit().assertIsEnabled().performClick()
+        compose.waitForIdle()
+        compose.waitUntil(3000) { f.exits > 0 }
+        assertEquals(1, f.exits)
+        submit().assertDoesNotExist()
     }
 
     private fun title(kind: SessionKind) = s(
@@ -126,6 +144,7 @@ class LoginFormMotionTest {
         assumeTrue(animationScale() == 1f)
         val f = show(kind, mode)
         val suffix = "${mode.name}-${kind.name}"
+        compose.waitForIdle()
         val baseline = anchors(kind)
         val loadingBottom = submit().fetchSemanticsNode().boundsInWindow.bottom
         fun checkBottom() {
@@ -162,15 +181,30 @@ class LoginFormMotionTest {
             compose.mainClock.autoAdvance = true
         }
 
+        val image = tile().fetchSemanticsNode().boundsInWindow
+        val manual = compose.onNodeWithText(s(R.string.login_form_manual_login)).fetchSemanticsNode().boundsInWindow
+        assertTrue("Captcha follows password", image.top >= anchors(kind).last().bottom)
+        assertTrue("Captcha precedes web login", image.bottom <= manual.top)
         val label = hasText(s(R.string.login_form_captcha))
         compose.onNode(hasSetTextAction() and (label or hasAnyDescendant(label)), useUnmergedTree = true)
             .performTextInput("QA")
         submit().assertIsEnabled()
         compose.runOnIdle { f.state.value = f.ready.copy(submitting = true) }
-        compose.onNodeWithText(s(R.string.login_form_submitting)).assertIsNotEnabled()
+        submit().assertIsNotEnabled()
+        compose.onNodeWithText(s(R.string.login_form_submitting)).assertDoesNotExist()
         compose.runOnIdle { f.state.value = LoginFormUiState(loading = false, error = "Synthetic failed page") }
         tile().assertDoesNotExist()
         compose.onNodeWithText(s(R.string.login_form_captcha)).assertDoesNotExist()
+        val notice = compose.onNodeWithText("Synthetic failed page", useUnmergedTree = true)
+        val link = compose.onNodeWithText(s(R.string.login_form_manual_login))
+        assertTrue("Notice is below web login", notice.fetchSemanticsNode().boundsInWindow.top >=
+            link.fetchSemanticsNode().boundsInWindow.bottom)
+        val panel = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+            .fetchSemanticsNode().boundsInWindow
+        val entry = link.fetchSemanticsNode().boundsInWindow
+        assertEquals("Notice left matches entry", entry.left, panel.left, 1f)
+        assertEquals("Notice right matches entry", entry.right, panel.right, 1f)
+        frame("$suffix-error")
         compose.onNodeWithText(s(R.string.login_form_retry)).assertHasClickAction().performClick()
         loading().assertExists()
         assertNull(frame("$suffix-retry-loading"))
@@ -198,26 +232,23 @@ class LoginFormMotionTest {
             compose.runOnIdle { f.state.value = f.ready.copy(captchaRequired = false, rememberedForm = false) }
             tile().assertDoesNotExist()
             compose.onNodeWithText(s(R.string.login_form_captcha)).assertDoesNotExist()
-            compose.onNodeWithText(s(R.string.login_timetable_save_notice)).assertExists()
             submit().assertIsEnabled()
             checkBottom()
             val rise = baseline.last().top - anchors(kind).last().top
             val density = context.resources.displayMetrics.density
-            assertTrue("A short form should grow upwards only by the notice height: $rise",
-                rise in 0f..40 * density)
+            assertTrue("A form without a challenge should reclaim the loader space: $rise",
+                rise in -40 * density..1f)
         }
     }
 
     private fun verifyLoadingSpacing(kind: SessionKind, mode: UiMode, anchors: List<Rect>) {
-        if (kind != SessionKind.TIMETABLE) return
         val hint = loading().fetchSemanticsNode().boundsInWindow
         val manual = compose.onNodeWithText(s(R.string.login_form_manual_login))
             .fetchSemanticsNode().boundsInWindow
-        val above = hint.top - anchors.last().bottom
-        val below = manual.top - hint.bottom
-        val tolerance = 13 * context.resources.displayMetrics.density
-        assertTrue("Loading gaps must be compact, got above=$above below=$below", above in 0f..tolerance && below in 0f..tolerance)
-        Log.i("LoginFormMotion", "${mode.name}-timetable loader gaps top=$above bottom=$below physical px; label height=${hint.height}")
+        val buttons = submit().fetchSemanticsNode().boundsInWindow
+        assertTrue("$kind $mode manual entry below fields", manual.top >= anchors.last().bottom)
+        assertTrue("$kind $mode hint follows manual entry", hint.top >= manual.bottom)
+        assertTrue("$kind $mode hint precedes actions", hint.bottom <= buttons.top)
     }
 
     private fun verifyReflow(kind: SessionKind, start: List<Rect>, mid: List<Rect>, end: List<Rect>) {
@@ -229,7 +260,7 @@ class LoginFormMotionTest {
                 val range = start[index].top - end[index].top
                 val moved = start[index].top - mid[index].top
                 val density = context.resources.displayMetrics.density
-                assertTrue("Challenge must expand from a lower loading position: $start -> $end", range in 30 * density..120 * density)
+                assertTrue("Challenge must expand from a lower loading position: $start -> $end", range in 12 * density..120 * density)
                 assertTrue("Top row $index should move up through a real intermediate position: $moved of $range", moved in 1f..(range - 1f))
                 assertEquals(start[index].left, end[index].left)
             }

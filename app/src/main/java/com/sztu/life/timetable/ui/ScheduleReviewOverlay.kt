@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ovolife.app.R
 import com.ovolife.app.ui.navigation3.Route
+import com.sztu.life.timetable.domain.EventDraft
 import com.sztu.life.timetable.domain.PersonalSchedule
 import com.sztu.life.timetable.domain.ScheduleDelta
 import kotlinx.coroutines.Job
@@ -48,6 +49,29 @@ internal class ScheduleReviewSession(
 
 /** Root host so the card can finish its own motion while NavDisplay reveals the timetable. */
 internal class ScheduleReviewHost {
+    // A QR shortcut must not commit edits or overwrite the user's saved draft.
+    private data class Edits(val account: String, val initial: EventDraft, val form: EventDraft)
+    private val editing = mutableMapOf<Route.ScheduleEditor, Edits>()
+    private val interrupted = mutableMapOf<Route.ScheduleEditor, Edits>()
+
+    fun track(owner: Route.ScheduleEditor, account: String, initial: EventDraft, form: EventDraft) {
+        if (form == initial) editing.remove(owner) else editing[owner] = Edits(account, initial, form)
+    }
+
+    fun forget(owner: Route.ScheduleEditor) {
+        editing.remove(owner)
+    }
+
+    fun interruptForCard() {
+        interrupted.putAll(editing)
+        editing.clear()
+        active?.let { detach(it.owner) }
+    }
+
+    fun resume(owner: Route.ScheduleEditor, account: String, initial: EventDraft): EventDraft =
+        interrupted.remove(owner)?.takeIf { it.account == account && it.initial == initial }?.form ?: initial
+
+
     var active by mutableStateOf<ScheduleReviewSession?>(null)
         private set
 
@@ -117,7 +141,7 @@ internal fun ScheduleReviewOverlay(host: ScheduleReviewHost) {
                     if (!session.failed) EditorHint(stringResource(R.string.schedule_loading))
                 } else {
                     EditorHint(stringResource(R.string.schedule_affected_count, changes.size))
-                    if (changes.isNotEmpty()) ScheduleRowGroup {
+                    if (changes.isNotEmpty()) ScheduleDialogRows {
                         changes.forEachIndexed { index, change ->
                             if (index > 0) ScheduleRowDivider()
                             val old = change.previous

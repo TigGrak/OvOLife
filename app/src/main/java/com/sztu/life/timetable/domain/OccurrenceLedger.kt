@@ -86,7 +86,7 @@ internal class OccurrenceLedger(
 
     fun inCurrentScope(key: CourseOccurrenceKey): Boolean =
         key.term == source.term.ifBlank { window.firstMonday.toString() } &&
-            (key.accountScope == source.accountScope || (key.accountScope.isEmpty() && source.allowLegacyOverrides))
+            key.accountScope == source.accountScope
 
     fun sameRule(a: OccurrenceRef, b: OccurrenceRef, sameTime: Boolean = true): Boolean =
         a.rule == b.rule && (!sameTime || a.time == b.time) &&

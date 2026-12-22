@@ -104,7 +104,7 @@ fun AboutScreenMaterial(
                     content = state.links.map { linkInfo ->
                         {
                             SegmentedListItem(
-                                onClick = { actions.onOpenLink(linkInfo.url) },
+                                onClick = linkInfo.open,
                                 // Match upstream About without restyling other template screens.
                                 colors = ListItemDefaults.segmentedColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceBright,

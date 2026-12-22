@@ -107,8 +107,8 @@ class OccurrenceLedgerTest {
     }
 
     @Test fun perOccurrenceBlankCanOverrideDefaultAndWholeCourseResetKeepsIt() {
-        val seed = local.copy(overrides = listOf(
-            CourseOverride(ScheduleResolver.key(source, window, 1, a), note = "Legacy note", room = "Legacy room"),
+        val seed = local.copy(coursePlans = listOf(
+            CoursePlan(ScheduleResolver.key(source, window, 1, a), ScheduleResolver.originalPlan(a, window), note = "Default note", room = "Default room", followsSource = true),
         ))
         val ledger = OccurrenceLedger.open(source, seed, window)
         val row = ledger.rows(setOf(a), "").first()

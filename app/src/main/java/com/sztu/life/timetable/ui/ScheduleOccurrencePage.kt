@@ -168,7 +168,7 @@ internal fun OccurrenceEditor(
 }
 
 @Composable
-private fun OccurrenceChangeDialog(
+internal fun OccurrenceChangeDialog(
     show: Boolean, ledger: OccurrenceLedger, targets: List<OccurrenceRow>, window: ScheduleWindow, single: Boolean,
     onDismiss: () -> Unit, save: (List<Pair<OccurrenceRow, OccurrenceEdit?>>) -> Unit,
 ) {
@@ -209,8 +209,7 @@ private fun OccurrenceChangeDialog(
             (LocalWindowInfo.current.containerSize.height - WindowInsets.ime.getBottom(this)).toDp()
         }
         val bodyHeight = (viewport - 200.dp).coerceIn(90.dp, 342.dp)
-        val material = LocalUiMode.current == UiMode.Material
-        val gap = if (material) 8.dp else 0.dp
+        val gap = 8.dp
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false).height(bodyHeight).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(gap),
@@ -221,12 +220,14 @@ private fun OccurrenceChangeDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     EditorHint(stringResource(R.string.schedule_affected_count, if (page == 0) targets.size else changes.size))
                     if (page == 0) {
-                        ScheduleDayChoice(stringResource(R.string.schedule_occurrence_operation), listOf(
-                            stringResource(R.string.schedule_update_fields), stringResource(R.string.schedule_cancel_occurrence),
-                            stringResource(R.string.schedule_restore_occurrence),
-                        ), op, true) { op = it }
+                        ScheduleDialogRows {
+                            ScheduleDayChoice(stringResource(R.string.schedule_occurrence_operation), listOf(
+                                stringResource(R.string.schedule_update_fields), stringResource(R.string.schedule_cancel_occurrence),
+                                stringResource(R.string.schedule_restore_occurrence),
+                            ), op, true) { op = it }
+                        }
                         ScheduleAnimated(op == 0) {
-                            ScheduleRowGroup {
+                            ScheduleDialogRows {
                                 OccurrenceToggle(stringResource(R.string.schedule_change_day), changeDay) { changeDay = it }
                                 ScheduleAnimated(changeDay) {
                                     ScheduleInset {
@@ -264,7 +265,7 @@ private fun OccurrenceChangeDialog(
                                 }
                             }
                         }
-                    } else if (changes.isNotEmpty()) ScheduleRowGroup {
+                    } else if (changes.isNotEmpty()) ScheduleDialogRows {
                         changes.forEachIndexed { index, (row, patch) ->
                             if (index > 0) ScheduleRowDivider()
                             val next = ledger.projected(row, patch)
@@ -307,7 +308,7 @@ internal fun PendingScheduleChanges(ledger: OccurrenceLedger, events: List<Perso
     ScheduleDialog(show, stringResource(R.string.schedule_pending_occurrences),
         onDismissRequest = { show = false }) {
         Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-            ScheduleRowGroup {
+            ScheduleDialogRows {
                 pending.forEachIndexed { index, patch ->
                     if (index > 0) ScheduleRowDivider()
                     val title = patch.ref.course?.name ?: events.find { it.id == patch.ref.eventId }?.name.orEmpty()

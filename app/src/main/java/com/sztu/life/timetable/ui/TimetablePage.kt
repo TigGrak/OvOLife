@@ -48,7 +48,7 @@ import com.ovolife.app.ui.UiMode
 import com.ovolife.app.ui.util.BlurredBar
 import com.sztu.life.SztuServices
 import com.sztu.life.account.TimetableCredential
-import com.sztu.life.login.LoginCard
+import com.sztu.life.login.LoginEntry
 import com.sztu.life.session.SessionKind
 import com.sztu.life.timetable.importer.WebImportActivity
 import com.sztu.life.ui.KitTopBarIconButton
@@ -70,8 +70,9 @@ fun TimetablePager(
     services: SztuServices,
     loginTrigger: Int,
     contentBottomPadding: Dp,
+    active: Boolean,
 ) {
-    TimetableHost(services, loginTrigger, contentBottomPadding)
+    TimetableHost(services, loginTrigger, contentBottomPadding, active)
 }
 
 @Composable
@@ -79,6 +80,7 @@ private fun TimetableHost(
     services: SztuServices,
     loginTrigger: Int,
     contentBottomPadding: Dp,
+    active: Boolean,
 ) {
     val context = LocalContext.current
     val timetable by services.timetableStore.timetable.collectAsState()
@@ -94,34 +96,24 @@ private fun TimetableHost(
     var loginBusy by remember { mutableStateOf(false) }
     var rememberCandidate by remember { mutableStateOf<Pair<TimetableCredential, Long>?>(null) }
 
-    var showLogin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    if (showLogin) {
-        LoginCard(
-            kind = com.sztu.life.session.SessionKind.TIMETABLE,
-            onBusyChange = { loginBusy = it },
-            onRememberCandidate = { value, revision -> rememberCandidate = value to revision },
-        ) { success ->
-            showLogin = false
-            loginBusy = false
-            if (success) {
-                refreshing = true
-                refreshTick++
-            }
-        }
+    val startLogin = LoginEntry(
+        kind = SessionKind.TIMETABLE,
+        onBusyChange = { loginBusy = it },
+        onRememberCandidate = { value, revision -> rememberCandidate = value to revision },
+    ) {
+        refreshing = true
+        refreshTick++
     }
     val manualLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { }
-    fun startLogin() {
-        showLogin = true
-    }
     fun startManualFallback() {
         fallbackDialogVisible = false
         manualLauncher.launch(Intent(context, WebImportActivity::class.java))
     }
     fun startRefresh() {
-        if (showLogin || loginBusy) return
-        if (!services.sessions.has(SessionKind.TIMETABLE)) {
+        if (loginBusy) return
+        if (!services.consent.state.value.accepted || !services.sessions.has(SessionKind.TIMETABLE)) {
             startLogin()
         } else if (!refreshing) {
             refreshTick++
@@ -173,6 +165,13 @@ private fun TimetableHost(
         refreshing = false
     }
 
+    val refreshRequested by services.timetableRefreshTrigger.collectAsState()
+    LaunchedEffect(refreshRequested, active) {
+        if (active && refreshRequested && services.timetableRefreshTrigger.compareAndSet(true, false)) {
+            startRefresh()
+        }
+    }
+
     LaunchedEffect(loginTrigger) {
         if (loginTrigger != 0 && services.timetableLoginTrigger.compareAndSet(loginTrigger, 0)) {
             startLogin()
@@ -182,6 +181,7 @@ private fun TimetableHost(
     val customEnabled = timetable.canManagePersonalSchedule()
     if (timetable.isEmpty) {
         EmptyTimetablePage(
+            refreshing = refreshing || loginBusy,
             colors = colors,
             onImport = { startLogin() },
             contentBottomPadding = contentBottomPadding,
@@ -192,7 +192,6 @@ private fun TimetableHost(
             preferences = preferences,
             colors = colors,
             onImport = { startLogin() },
-            onRefresh = { startRefresh() },
             refreshing = refreshing || loginBusy,
             contentBottomPadding = contentBottomPadding,
             local = if (customEnabled) local else PersonalSchedule(),
@@ -230,7 +229,8 @@ private fun TimetableHost(
 }
 
 @Composable
-private fun EmptyTimetablePage(
+internal fun EmptyTimetablePage(
+    refreshing: Boolean,
     colors: com.sztu.life.ui.PageColors,
     onImport: () -> Unit,
     contentBottomPadding: Dp,
@@ -272,6 +272,7 @@ private fun EmptyTimetablePage(
                             .padding(innerPadding)
                             .padding(bottom = contentBottomPadding),
                     )
+                    RefreshProgress(refreshing, Modifier.padding(top = innerPadding.calculateTopPadding()))
                 }
             }
         }
@@ -298,14 +299,14 @@ private fun EmptyTimetablePage(
                     )
                 },
             ) { innerPadding ->
-                TimetableEmptyState(
-                    colors = colors,
-                    onImport = onImport,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(bottom = contentBottomPadding),
-                )
+                Box(Modifier.fillMaxSize().padding(innerPadding)) {
+                    TimetableEmptyState(
+                        colors = colors,
+                        onImport = onImport,
+                        modifier = Modifier.fillMaxSize().padding(bottom = contentBottomPadding),
+                    )
+                    RefreshProgress(refreshing)
+                }
             }
         }
     }

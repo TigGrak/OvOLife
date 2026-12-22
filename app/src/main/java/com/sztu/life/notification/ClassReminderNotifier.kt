@@ -148,15 +148,13 @@ object ClassReminderNotifier {
         context.getSystemService(NotificationManager::class.java).cancel(tag, 0)
     }
 
-    private val legacyTag = Regex("[a-f0-9]{64}")
-
     internal fun prune(context: Context, validTags: Set<String>) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         runCatching {
             manager.activeNotifications.filter {
                 val tag = it.tag.orEmpty()
                 it.notification.channelId == CHANNEL_ID && tag !in validTags &&
-                    (tag.startsWith("schedule:") || legacyTag.matches(tag))
+                    tag.startsWith("schedule:")
             }
                 .forEach { manager.cancel(it.tag, it.id) }
         }

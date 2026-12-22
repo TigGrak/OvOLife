@@ -1,5 +1,6 @@
 package com.sztu.life.timetable.data
 
+import com.sztu.life.SnapshotCodec
 import com.sztu.life.timetable.model.Course
 import com.sztu.life.timetable.model.Timetable
 import kotlinx.serialization.json.Json
@@ -7,17 +8,7 @@ import kotlinx.serialization.json.Json
 /** Shared timetable merge/revision helpers so every import path behaves the same. */
 object TimetableMerge {
 
-    fun isExam(course: Course): Boolean =
-        course.exam || course.note == "考试" || course.name.startsWith("[考试]")
-
-    fun normalizeImportMetadata(timetable: Timetable): Timetable = timetable.copy(courses = timetable.courses.map { course ->
-        val exam = isExam(course)
-        course.copy(
-            note = "",
-            exam = exam,
-            sourceLabel = course.sourceLabel.ifBlank { course.note.takeUnless { exam }.orEmpty() },
-        )
-    })
+    fun isExam(course: Course): Boolean = course.exam
 
     /** Keep source IDs across unambiguous updates to the same imported course. */
     internal fun retainCourseIds(existing: Timetable, incoming: Timetable): Timetable {
@@ -55,8 +46,7 @@ object TimetableMerge {
      */
     fun mergeExams(existing: Timetable, incoming: Timetable): Timetable {
         if (incoming.courses.any(::isExam)) return incoming
-        if (existing.term != incoming.term || (existing.accountScope != incoming.accountScope &&
-                !(existing.accountScope.isEmpty() && incoming.allowLegacyOverrides))) return incoming
+        if (existing.term != incoming.term || existing.accountScope != incoming.accountScope) return incoming
         val existingExams = existing.courses.filter(::isExam)
         if (existingExams.isEmpty()) return incoming
         val incomingIds = incoming.courses.mapTo(HashSet()) { it.id }
@@ -71,6 +61,9 @@ object TimetableCodec {
     fun nextRevision(currentRevision: Int, incomingRevision: Int): Int =
         maxOf(currentRevision, incomingRevision) + 1
 
+    fun encode(value: Timetable, json: Json): String =
+        SnapshotCodec.pack(json.encodeToString(Timetable.serializer(), value))
+
     fun decode(raw: String?, backup: String?, json: Json): Timetable? {
         raw?.let { decodeOrNull(it, json) }?.let { return it }
         backup?.let { decodeOrNull(it, json) }?.let { return it }
@@ -78,5 +71,5 @@ object TimetableCodec {
     }
 
     private fun decodeOrNull(raw: String, json: Json): Timetable? =
-        runCatching { TimetableMerge.normalizeImportMetadata(json.decodeFromString(Timetable.serializer(), raw)) }.getOrNull()
+        runCatching { json.decodeFromString(Timetable.serializer(), SnapshotCodec.unpack(raw)) }.getOrNull()
 }

@@ -38,7 +38,7 @@ class CampusCardLogoutTest {
         val sessions = FakeSessions()
         sessions.save(SessionKind.CAMPUS_CARD, "JSESSIONID=campus")
         sessions.save(SessionKind.TIMETABLE, "JSESSIONID=timetable")
-        val controller = CampusCardController(SecureAccountStore(context), sessions, scope)
+        val controller = CampusCardController(SecureAccountStore(context), sessions, scope) { true }
 
         controller.logout()
 

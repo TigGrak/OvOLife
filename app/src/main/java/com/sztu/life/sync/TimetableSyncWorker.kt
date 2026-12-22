@@ -1,8 +1,7 @@
 package com.sztu.life.sync
 
 import android.content.Context
-import androidx.work.CoroutineWorker
-import androidx.work.WorkerParameters
+import android.util.Log
 import com.ovolife.app.templateApp
 import com.sztu.life.session.SessionKind
 import com.sztu.life.timetable.data.TimetableDiff
@@ -13,31 +12,32 @@ import com.sztu.life.timetable.remote.TimetableRefreshResult
  * with OkHttp. If it expires, mark the timetable for a visible re-login; workers cannot
  * safely present login verification or use the saved password in the background.
  */
-class TimetableSyncWorker(
-    appContext: Context,
-    params: WorkerParameters,
-) : CoroutineWorker(appContext, params) {
-
-    override suspend fun doWork(): Result {
+internal object TimetableSyncWorker {
+    /** False requests a bounded network retry. */
+    suspend fun refresh(applicationContext: Context): Boolean {
         val services = templateApp.services
+        if (!services.consent.state.value.accepted) return true
         val preferences = services.featurePreferences.values.value
         val days = preferences.autoRefreshDays
-        if (days <= 0) return Result.success()
+        if (days <= 0) return true
 
         val current = services.timetableStore.timetable.value
         val intervalMillis = days.toLong() * DAY_MILLIS
         val now = System.currentTimeMillis()
         if (current.updatedAt > 0 && now - current.updatedAt < intervalMillis) {
-            return Result.success()
+            Log.i(TAG, "Periodic refresh skipped: timetable still fresh")
+            return true
         }
 
         if (!services.sessions.has(SessionKind.TIMETABLE)) {
             if (!current.isEmpty) services.setTimetableLoginRequired(true)
-            return Result.success()
+            return true
         }
 
+        Log.i(TAG, "Periodic refresh fetching timetable")
         return when (val result = services.timetableImporter.refresh()) {
             is TimetableRefreshResult.Success -> {
+                Log.i(TAG, "Periodic refresh saved timetable")
                 services.setTimetableLoginRequired(false)
                 val changes = TimetableDiff.compute(current, result.timetable)
                 if (preferences.notificationsEnabled && changes.hasAny) {
@@ -48,20 +48,17 @@ class TimetableSyncWorker(
                         )
                     }
                 }
-                Result.success()
+                true
             }
-            TimetableRefreshResult.Superseded -> Result.success()
+            TimetableRefreshResult.Superseded -> true
             TimetableRefreshResult.SessionExpired -> {
                 if (!current.isEmpty) services.setTimetableLoginRequired(true)
-                Result.success()
+                true
             }
-            TimetableRefreshResult.Failure -> {
-                if (runAttemptCount < 2) Result.retry() else Result.success()
-            }
+            TimetableRefreshResult.Failure -> false
         }
     }
 
-    private companion object {
-        const val DAY_MILLIS = 24L * 60L * 60L * 1000L
-    }
+    private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
+    private const val TAG = "TimetableSync"
 }

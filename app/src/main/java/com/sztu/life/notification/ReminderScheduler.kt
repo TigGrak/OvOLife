@@ -8,21 +8,16 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
 import com.sztu.life.timetable.domain.WeekMath
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 @Serializable
 internal data class ReminderWake(val ticket: String, val at: Long)
 
 object ReminderScheduler {
-    private const val DAILY_WORK = "class-reminder-daily-refresh"
     private const val RECOVER = "recover"
     private const val ALERT_WAKE = "wake"
     private const val MAINTENANCE_WAKE = "maintenance_wake"
@@ -112,7 +107,6 @@ object ReminderScheduler {
             replaceWake(context, MAINTENANCE_WAKE, PENDING_MAINTENANCE, nextMaintenance, alerting = false)
         }.getOrDefault(false)
         val scheduled = alertScheduled && maintenanceScheduled
-        if (scheduled) cancelLegacy(context)
         armInProcessTick(context, nextMaintenance)
         val validTags = mutableSetOf<String>()
         var posted = true
@@ -158,11 +152,7 @@ object ReminderScheduler {
             if (cleanup.commit()) cancel(context, RECOVER)
         }
         runCatching {
-            val work = WorkManager.getInstance(context)
-            if (enabled) work.enqueueUniquePeriodicWork(
-                DAILY_WORK, ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<ReminderRefreshWorker>(1, TimeUnit.DAYS).build(),
-            ) else work.cancelUniqueWork(DAILY_WORK)
+            com.sztu.life.sync.TimetableSyncScheduler.scheduleReminderCheck(context, enabled)
         }
         return posted && scheduled
     }
@@ -248,14 +238,6 @@ object ReminderScheduler {
         ) ?: return
         context.getSystemService(AlarmManager::class.java).cancel(pending)
         pending.cancel()
-    }
-
-    private fun cancelLegacy(context: Context) {
-        val prefs = store(context)
-        for (code in prefs.getStringSet("scheduled_codes", emptySet()).orEmpty()) {
-            code.toIntOrNull()?.let { cancel(context, code, it) }
-        }
-        prefs.edit().remove("scheduled_codes").apply()
     }
 
     private fun delivery(context: Context, id: String): Delivery? = decode(store(context).getString("delivery:$id", null))

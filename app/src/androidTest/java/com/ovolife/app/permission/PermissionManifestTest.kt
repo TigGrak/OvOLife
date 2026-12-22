@@ -24,6 +24,7 @@ class PermissionManifestTest {
         ).requestedPermissions.orEmpty().toSet()
         listOf(
             Manifest.permission.INTERNET,
+            Manifest.permission.ACCESS_NETWORK_STATE,
             Manifest.permission.POST_NOTIFICATIONS,
             Manifest.permission.SCHEDULE_EXACT_ALARM,
             Manifest.permission.RECEIVE_BOOT_COMPLETED,
@@ -34,8 +35,6 @@ class PermissionManifestTest {
         ).forEach { permission ->
             assertTrue("Missing required permission: $permission", permission in permissions)
         }
-        // ACCESS_NETWORK_STATE/WAKE_LOCK are merged from the WorkManager library used for
-        // periodic reminder refresh and background sync; they are not declared by this app.
         listOf(
             Manifest.permission.MANAGE_EXTERNAL_STORAGE,
             Manifest.permission.RECORD_AUDIO,

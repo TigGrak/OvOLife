@@ -1,9 +1,16 @@
 package com.sztu.life.login
 
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import com.ovolife.app.ui.LocalUiMode
+import com.ovolife.app.ui.UiMode
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.slideOutVertically
+import com.sztu.life.timetable.ui.ConflictNotice
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -22,7 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import com.sztu.life.ui.PageSpinner
+import com.sztu.life.ui.PageText
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +41,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -62,7 +72,6 @@ internal data class LoginFormUiState(
 
 private val FormSpacing = 4.dp
 private const val TIMETABLE_LOADER_FADE_END = 0.38f
-private const val TIMETABLE_NOTICE_FADE_START = 0.42f
 
 /** The native login UI has no dependency on the session or WebView; it renders the current state. */
 @Composable
@@ -82,8 +91,8 @@ internal fun LoginFormDialog(
     onRetry: () -> Unit,
     onSubmit: () -> Unit,
     onManual: () -> Unit,
+    onDismissFinished: () -> Unit = {},
 ) {
-    val colors = rememberPageColors()
     val canSubmit = state.pageReady && !state.submitting && username.isNotBlank() &&
         password.isNotBlank() && (!state.captchaRequired || captcha.isNotBlank())
     val retry = !state.loading && !state.pageReady
@@ -96,6 +105,7 @@ internal fun LoginFormDialog(
             else R.string.login_form_title_timetable,
         ),
         onDismissRequest = onDismissRequest,
+        onDismissFinished = onDismissFinished,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -111,16 +121,10 @@ internal fun LoginFormDialog(
                 captchaImage = captchaImage,
                 captcha = captcha,
                 onCaptchaChange = onCaptchaChange,
+                onManual = onManual,
             )
-            TextButton(onClick = onManual, enabled = !state.submitting) {
-                Text(stringResource(R.string.login_form_manual_login), color = colors.primary)
-            }
             AppDialogActions(
-                confirmText = stringResource(when {
-                    retry -> R.string.login_form_retry
-                    state.submitting -> R.string.login_form_submitting
-                    else -> R.string.login_form_submit
-                }),
+                confirmText = stringResource(if (retry) R.string.login_form_retry else R.string.login_form_submit),
                 confirmEnabled = retry || canSubmit,
                 onConfirm = if (retry) onRetry else onSubmit,
                 onDismiss = onCancel,
@@ -155,36 +159,46 @@ private fun LoginVerificationSection(
     captchaImage: ImageBitmap?,
     captcha: String,
     onCaptchaChange: (String) -> Unit,
+    onManual: () -> Unit,
 ) {
     val colors = rememberPageColors()
-    val showNotice = reflow != null && state.pageReady
     val image = captchaImage?.takeIf { state.captchaRequired }
     val animate = remember(state.loading, image != null) { ValueAnimator.areAnimatorsEnabled() }
+    // Give the loader time to fade before the web entry moves into its old position.
+    val linkProgress = animateFloatAsState(
+        targetValue = if (image == null) 0f else 1f,
+        animationSpec = tween(
+            durationMillis = if (animate) 200 else 0,
+            delayMillis = if (animate && image != null && reflow == null) 100 else 0,
+            easing = LinearOutSlowInEasing,
+        ),
+        label = "Login web entry position",
+    )
     Layout(
         modifier = Modifier.fillMaxWidth().clipToBounds(),
         content = {
-            val showNoticeContents = showNotice && remember(reflow) {
-                derivedStateOf { checkNotNull(reflow).progress.value > TIMETABLE_NOTICE_FADE_START }
-            }.value
-            val noticeModifier = if (showNoticeContents) {
-                Modifier.graphicsLayer {
-                    alpha = ((checkNotNull(reflow).progress.value - TIMETABLE_NOTICE_FADE_START) /
-                        (1f - TIMETABLE_NOTICE_FADE_START)).coerceIn(0f, 1f)
-                }
-            } else {
-                Modifier.excludedFromAccessibility().graphicsLayer { alpha = 0f }
-            }
-            Box(noticeModifier) {
-                if (reflow != null) {
-                    Text(
-                        stringResource(R.string.login_timetable_save_notice),
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
+            // Match the vertical padding inside AppTextField as well as the parent row gap.
+            Box(Modifier.fillMaxWidth().padding(vertical = FormSpacing)) {
+                if (LocalUiMode.current == UiMode.Miuix) {
+                    MiuixCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = MiuixCardDefaults.defaultColors(color = colors.surfaceHigh),
+                    ) {
+                        ArrowPreference(
+                            title = stringResource(R.string.login_form_manual_login),
+                            enabled = !state.submitting,
+                            onClick = onManual,
+                        )
+                    }
+                } else TextButton(onClick = onManual, enabled = !state.submitting, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.login_form_manual_login), color = colors.primary)
                 }
             }
-            Box(if (image != null) Modifier else Modifier.excludedFromAccessibility()) {
+            // Reveal only the space already vacated by the link, even on transparent surfaces.
+            val challengeBounds = if (image != null) Modifier.drawWithContent {
+                clipRect(bottom = size.height * linkProgress.value) { this@drawWithContent.drawContent() }
+            } else Modifier.excludedFromAccessibility()
+            Box(challengeBounds) {
                 if (image != null) {
                     // The field and image also leave composition together when this challenge is
                     // invalidated. Never keep the old image/IME state around to animate an exit.
@@ -211,8 +225,6 @@ private fun LoginVerificationSection(
                         derivedStateOf { reflow.progress.value < TIMETABLE_LOADER_FADE_END }
                     }.value
                     if (visible) {
-                        // The loading hint clears before the remember row takes the
-                        // same line; two unrelated labels never cross-fade on top of each other.
                         LoginLoadingHint(
                             loading = state.loading,
                             indicator = true,
@@ -225,15 +237,20 @@ private fun LoginVerificationSection(
                 } else if (animate) {
                     AnimatedVisibility(
                         visible = state.loading,
-                        enter = fadeIn(tween(140)),
-                        exit = fadeOut(tween(160)),
+                        enter = fadeIn(tween(140, delayMillis = 100)),
+                        exit = fadeOut(tween(140)) +
+                            slideOutVertically(tween(140)) { it / 3 },
                     ) { LoginLoadingHint(state.loading, indicator = true) }
                 } else if (state.loading) {
                     LoginLoadingHint(loading = true, indicator = true)
                 }
             }
             Box {
-                state.error?.let { Text(it, color = colors.error) }
+                state.error?.let { message ->
+                    Box(Modifier.fillMaxWidth().padding(vertical = FormSpacing).noticeEntrance(animate)) {
+                        ConflictNotice(message, inset = false, miuixContainer = colors.surfaceHigh)
+                    }
+                }
             }
             Box(Modifier.excludedFromAccessibility()) {
                 if (reflow != null) LoginLoadingHint(loading = false, indicator = false)
@@ -241,24 +258,21 @@ private fun LoginVerificationSection(
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minHeight = 0)
-        val notice = measurables[0].measure(loose)
+        val manual = measurables[0].measure(loose)
         val challenge = measurables[1].measure(loose)
         val loader = measurables[2].measure(loose)
         val error = measurables[3].measure(loose)
         val gap = FormSpacing.roundToPx()
-        val noticeSpace = if (reflow != null) notice.height + gap else 0
-        val challengeTop = if (showNotice) noticeSpace else 0
-        val controlsEnd = if (image != null) challengeTop + challenge.height
-            else if (showNotice) notice.height else 0
+        val controlsEnd = if (image != null) challenge.height else 0
         val errorTop = if (controlsEnd == 0) 0 else controlsEnd + gap
         val readyHeight = if (error.height > 0) errorTop + error.height else controlsEnd
 
         val height = if (reflow == null) {
-            // Campus Card keeps the previous stationary content and centered loader.
+            // Reserve the challenge height so loading does not move the credential fields.
             constraints.constrainHeight(maxOf(challenge.height, loader.height, readyHeight))
         } else {
             val compact = measurables[4].measure(loose).height
-            val full = maxOf(noticeSpace + challenge.height, compact)
+            val full = maxOf(challenge.height, compact)
             if (!state.loading) reflow.lastReadyHeight = readyHeight
             val expanded = reflow.lastReadyHeight ?: full
             val progress = reflow.progress.value
@@ -268,15 +282,18 @@ private fun LoginVerificationSection(
             val visibleHeight = interpolateHeight(compact, expanded, sizeProgress)
             constraints.constrainHeight(visibleHeight)
         }
-        layout(constraints.maxWidth, height) {
-            if (showNotice && checkNotNull(reflow).progress.value > TIMETABLE_NOTICE_FADE_START) {
-                notice.placeRelative(0, 0)
-            }
-            if (image != null) challenge.placeRelative(0, challengeTop)
-            if (error.height > 0) error.placeRelative(0, errorTop)
+        // Keep the challenge in the credential group. Only the page status belongs below the link.
+        val linkTop = if (animate) {
+            ((challenge.height + gap) * linkProgress.value).roundToInt()
+        } else if (image != null) challenge.height + gap else 0
+        val statusTop = linkTop + manual.height + gap
+        layout(constraints.maxWidth, constraints.constrainHeight(height + manual.height + gap)) {
+            if (image != null) challenge.placeRelative(0, 0)
+            manual.placeRelative(0, linkTop)
+            if (error.height > 0) error.placeRelative(0, statusTop)
             if (loader.height > 0) {
-                val loaderY = if (reflow != null) 0 else (height - loader.height).coerceAtLeast(0) / 2
-                loader.placeRelative(0, loaderY)
+                val center = if (reflow == null) (height - loader.height).coerceAtLeast(0) / 2 else 0
+                loader.placeRelative(0, manual.height + gap + center)
             }
         }
     }
@@ -295,11 +312,11 @@ private fun LoginLoadingHint(
     ) {
         val iconSize = Modifier.size(18.dp)
         if (indicator) {
-            CircularProgressIndicator(iconSize, color = colors.onSurfaceVariant, strokeWidth = 2.dp)
+            PageSpinner(18.dp)
         } else {
             Spacer(iconSize)
         }
-        Text(
+        PageText(
             stringResource(R.string.login_form_loading),
             Modifier.padding(start = 8.dp),
             color = colors.onBackground,
@@ -312,13 +329,29 @@ private fun LoginLoadingHint(
 private fun Modifier.excludedFromAccessibility() = clearAndSetSemantics { hideFromAccessibility() }
 
 @Composable
+private fun Modifier.noticeEntrance(animate: Boolean): Modifier {
+    if (!animate) return this
+    val transition = rememberTransition(
+        remember { MutableTransitionState(false).apply { targetState = true } },
+        label = "Login notice",
+    )
+    val progress = transition.animateFloat(
+        transitionSpec = { tween(160, delayMillis = 120) }, label = "Notice fade",
+    ) { if (it) 1f else 0f }
+    return graphicsLayer {
+        alpha = progress.value
+        translationY = 6.dp.toPx() * (1f - progress.value)
+    }
+}
+
+@Composable
 private fun Modifier.challengeEntrance(): Modifier {
     val transition = rememberTransition(
         remember { MutableTransitionState(false).apply { targetState = true } },
         label = "Login challenge entrance",
     )
     val entrance = transition.animateFloat(
-        transitionSpec = { tween(280, easing = LinearOutSlowInEasing) },
+        transitionSpec = { tween(200, delayMillis = 140, easing = LinearOutSlowInEasing) },
         label = "Challenge reveal",
     ) { ready -> if (ready) 1f else 0f }
     return challengeReveal(entrance)

@@ -151,22 +151,23 @@ class ReminderDeliveryTest {
             live.notification.flags and Notification.FLAG_PROMOTED_ONGOING != 0
         ) {
             val extras = live.notification.extras
-            assertTrue(extras.getCharSequence(Notification.EXTRA_TITLE).toString().matches(Regex("[0-9]{2}:[0-9]{2}")))
+            assertEquals("Synthetic second reminder", extras.getCharSequence(Notification.EXTRA_TITLE).toString())
             assertEquals("Synthetic second reminder", extras.getCharSequence(Notification.EXTRA_TITLE_BIG).toString())
             val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString().lines()
-            assertTrue(body[0].contains(extras.getCharSequence(Notification.EXTRA_TITLE).toString()))
+            assertEquals(store.state.value.events.single { it.id == "second-fixture" }.time.label(), body[0])
             assertTrue(body[1].contains("private test note"))
         }
         val secondId = live.tag.removePrefix("schedule:")
         val selected = "system-fixture"
         assertTrue(store.update { snapshot -> snapshot.copy(events = snapshot.events.map {
-            if (it.id == selected) it.copy(room = "Changed synthetic room") else it
+            if (it.id == selected) it.copy(room = "Changed synthetic room", note = "Changed synthetic note") else it
         }) })
         await {
             val updated = shown("Synthetic system reminder")
             updated?.tag == ordinary.tag && (updated.notification.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
                 ?: updated.notification.extras.getCharSequence(Notification.EXTRA_TEXT))
-                .toString().contains("Changed synthetic room")
+                .toString().contains(if (updated.notification.extras.containsKey(Notification.EXTRA_TITLE_BIG))
+                    "Changed synthetic note" else "Changed synthetic room")
         }
         assertEquals(ordinary.id, shown("Synthetic system reminder")?.id)
         val current = requireNotNull(shown("Synthetic second reminder"))

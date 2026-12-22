@@ -1,5 +1,10 @@
 package com.ovolife.app.ui.component.dialog
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.glass.GlassCard
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -24,6 +29,15 @@ import androidx.compose.ui.unit.DpSize
 import com.ovolife.app.ui.util.LocalPageBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.layout.DialogDefaults
+
+/** Inset surface for related preferences; each row retains its own touch target. */
+@Composable
+internal fun MiuixDialogGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    GlassCard(modifier = modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp), content = content)
+}
 
 internal class DialogTransitions {
     val cards = mutableStateMapOf<Any, Boolean>()

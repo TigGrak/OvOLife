@@ -103,7 +103,9 @@ class UpdateDownloadService : Service() {
                     temp.copyTo(target, overwrite = true)
                     temp.delete()
                 }
-                showDone()
+                withContext(Dispatchers.Main.immediate) {
+                    if (!UpdateDownloader.installIfVisible()) showDone()
+                }
             } finally {
                 runCatching { conn.disconnect() }
             }
@@ -132,6 +134,8 @@ class UpdateDownloadService : Service() {
             .setContentTitle(getString(R.string.update_notification_title))
             .setContentText(text)
             .setOnlyAlertOnce(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setOngoing(true)
             .setProgress(100, percent ?: 0, percent == null)
             .build()

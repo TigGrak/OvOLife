@@ -61,12 +61,12 @@ class ScheduleGroupTest {
         assertEquals(listOf("Keep", "Keep"), restored.week(6, changedWeeks).map { it.note })
     }
 
-    @Test fun resetRetainsLegacyPerOccurrenceNotes() {
+    @Test fun resetRetainsPerOccurrenceNotes() {
         val edits = listOf(1, 2).map { w ->
-            CourseOverride(ScheduleResolver.key(source, window, w, a), ScheduleTime(660, 700), "Note " + w, "R")
+            source.patchFor(window, w, a, ScheduleTime(660, 700), "Note " + w, "R")
         }
-        val old = PersonalSchedule(overrides = edits)
-        val selected = old.week(1).single()
+        val old = PersonalSchedule(occurrenceEdits = edits)
+        val selected = ScheduleResolver.sourceWeek(source, old, window, 1).single()
         val opened = CourseGroup.open(source, window, old, selected)
         val initial = form.copy(room = selected.room, note = selected.note, plan = opened.plan)
         val restored = old.editGroup(source, window, opened, initial, initial, true).roundTrip()

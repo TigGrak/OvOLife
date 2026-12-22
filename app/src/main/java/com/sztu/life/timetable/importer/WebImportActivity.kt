@@ -60,6 +60,10 @@ class WebImportActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!com.ovolife.app.templateApp.services.consent.allows(SessionKind.TIMETABLE)) {
+            finish()
+            return
+        }
         setContent {
             MaterialTheme {
                 WebImportScreen(
@@ -172,7 +176,7 @@ class WebImportActivity : ComponentActivity() {
                 ?.let { sessionStore.saveAuthenticated(SessionKind.TIMETABLE, it) }
             val scope = sessionStore.timetableScope()
             templateApp.services.timetableStore.save(parsed.copy(
-                accountScope = scope.fingerprint, allowLegacyOverrides = scope.allowLegacy,
+                accountScope = scope,
             ))
             lifecycleScope.launch(Dispatchers.IO) {
                 runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(templateApp.services) }

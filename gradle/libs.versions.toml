@@ -15,7 +15,6 @@ material3 = "1.5.0-alpha28"
 # Keep the Compose wrapper on the same ABI as the color utilities used by Miuix.
 materialKolor = "6.1.0"
 datetime = "0.6.2"
-work = "2.12.0"
 jsoup = "1.18.3"
 zxing = "3.5.4"
 
@@ -81,7 +80,6 @@ material-kolor-material3 = { module = "com.materialkolor:material-kolor-material
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
 
 
-androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 
 
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }

@@ -23,6 +23,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +43,6 @@ import com.sztu.life.account.TimetableCredential
 import com.sztu.life.net.SztuUrls
 import com.sztu.life.net.WebCookieCleaner
 import com.sztu.life.session.SessionKind
-import com.ovolife.app.ui.component.dialog.OnCardExitInterrupted
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -50,7 +50,39 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONTokener
 
-private const val LOGIN_CARD_EXIT_MILLIS = 320L
+@Composable
+internal fun LoginEntry(
+    kind: SessionKind,
+    onBusyChange: (Boolean) -> Unit = {},
+    onRememberCandidate: (TimetableCredential, Long) -> Unit = { _, _ -> },
+    onSuccess: () -> Unit,
+): () -> Unit {
+    val consent = com.ovolife.app.templateApp.services.consent
+    val access by consent.state.collectAsState()
+    var request by rememberSaveable { mutableStateOf<Long?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    // An interrupted exit may still report its result after the next click.
+    request?.takeIf { access.allows(kind) }?.let { id ->
+        androidx.compose.runtime.key(id) {
+            LoginCard(
+                kind = kind,
+                onBusyChange = {
+                    if (request == id) {
+                        busy = it
+                        onBusyChange(it)
+                    }
+                },
+                onRememberCandidate = onRememberCandidate,
+            ) { success ->
+                if (request == id) {
+                    request = null
+                    if (success) onSuccess()
+                }
+            }
+        }
+    }
+    return { if (!busy && consent.request(kind)) request = android.os.SystemClock.elapsedRealtimeNanos() }
+}
 
 @Composable
 internal fun LoginCard(
@@ -110,9 +142,10 @@ private class LoginSession(
     private var submitted = false
     private var webShown by mutableStateOf(false)
     private var visible by mutableStateOf(true)
-    private var minimized = false
+    private var exited = false
+    private var afterExit: (() -> Unit)? = null
+    private val exitFallback = Runnable { cardExited() }
     private var closing by mutableStateOf(false)
-    private var closeRunnable: Runnable? = null
     private var busyReported = false
     private var manualPending = false
     private var pageToken = 0
@@ -166,8 +199,11 @@ private class LoginSession(
         }
         WebView.setWebContentsDebuggingEnabled(false)
         view.webViewClient = object : WebViewClient() {
+            private var mainFrameFailed = false
+
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                mainFrameFailed = false
                 pageToken++
                 if (!submitted) {
                     discardPreFill()
@@ -185,7 +221,8 @@ private class LoginSession(
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 if (destroyed || isFinishing || webView !== view || view.url != url) return
-                if (maybeLoggedIn(view, url)) return
+                // WebView also finishes the local error page at the requested campus URL.
+                if (mainFrameFailed || maybeLoggedIn(view, url)) return
                 if (submitted) return
                 if (!SztuUrls.isAllowedLoginUrl(url)) return
                 val token = pageToken
@@ -210,6 +247,7 @@ private class LoginSession(
                 error: WebResourceError,
             ) {
                 super.onReceivedError(view, request, error)
+                if (request.isForMainFrame) mainFrameFailed = true
                 if (request.isForMainFrame && !submitted && !ui.pageReady) {
                     stopPageWork()
                     ui = ui.copy(
@@ -362,7 +400,7 @@ private class LoginSession(
     }
 
     private fun submit() {
-        if (!ui.pageReady || ui.submitting) return
+        if (closing || !visible || !ui.pageReady || ui.submitting) return
         if (username.isBlank() || password.isBlank()) return
         if (ui.captchaRequired && captcha.isBlank()) return
         val view = webView ?: return
@@ -378,29 +416,21 @@ private class LoginSession(
             TimetableCredential(username.trim(), password) to credentialStore.revision()
         } else null
         submitted = true
+        visible = false
         stopPageWork()
         ui = ui.copy(submitting = true, error = null)
         reportBusy(true)
         view.evaluateJavascript(
             SztuLoginPages.injectScript(kind, username.trim(), password, captcha, requireVerifiedTimetableForm = protected),
         ) { raw ->
-            if (destroyed || isFinishing || view !== webView) return@evaluateJavascript
+            if (destroyed || closing || isFinishing || view !== webView) return@evaluateJavascript
             val result = parseJsObject(raw)
             if (result?.optBoolean("ok", false) == true) {
                 postSubmitRunnable = Runnable {
                     if (!destroyed && submitted) {
                         ui = ui.copy(submitting = false)
                         reportBusy(false)
-                        if (minimized) {
-                            Toast.makeText(
-                                activity,
-                                R.string.login_form_page_unavailable,
-                                Toast.LENGTH_LONG,
-                            ).show()
-                            complete(false)
-                        } else {
-                            showWebView()
-                        }
+                        showWebView()
                     }
                 }
                 handler.postDelayed(postSubmitRunnable!!, 12_000)
@@ -409,15 +439,9 @@ private class LoginSession(
                 pendingRemember = null
                 if (protected) discardPreFill()
                 reportBusy(false)
-                if (minimized) {
-                    Toast.makeText(activity, R.string.login_form_inject_failed, Toast.LENGTH_LONG).show()
-                    complete(false)
-                } else {
-                    ui = ui.copy(
-                        submitting = false,
-                        error = getString(R.string.login_form_inject_failed),
-                    )
-                }
+                ui = ui.copy(submitting = false, error = getString(R.string.login_form_inject_failed))
+                exited = false
+                visible = true
             }
         }
     }
@@ -429,49 +453,45 @@ private class LoginSession(
         if (!LoginSessionCapture.captureAndSave(activity, kind, verifiedLogin)) {
             submitted = false
             reportBusy(false)
-            if (minimized) {
-                Toast.makeText(activity, R.string.web_login_no_session, Toast.LENGTH_LONG).show()
-                complete(false)
-            } else {
-                ui = ui.copy(
-                    submitting = false,
-                    error = getString(R.string.web_login_no_session),
-                )
-                showWebView()
-            }
+            ui = ui.copy(submitting = false, error = getString(R.string.web_login_no_session))
+            showWebView()
             return
         }
         pendingRemember?.let { (credentials, revision) -> onRememberCandidate(credentials, revision) }
-        clearCredentials()
         complete(true)
     }
 
-    private fun cancelLogin() {
+    private fun afterCardExit(action: () -> Unit) {
         if (destroyed || closing) return
         closing = true
-        visible = false
-        minimized = false
         stopPageWork()
-        destroyWebView()
-        val runnable = Runnable {
-            closeRunnable = null
-            complete(false)
+        if (exited || webShown) {
+            action()
+        } else {
+            afterExit = action
+            visible = false
+            // A detached popup host may skip its completion callback.
+            handler.postDelayed(exitFallback, 600L)
         }
-        closeRunnable = runnable
-        handler.postDelayed(runnable, LOGIN_CARD_EXIT_MILLIS)
     }
 
+    private fun cardExited() {
+        if (visible || destroyed || exited) return
+        handler.removeCallbacks(exitFallback)
+        exited = true
+        val action = afterExit
+        afterExit = null
+        action?.invoke()
+    }
+
+    private fun cancelLogin() = complete(false)
+
     private fun requestDismiss() {
-        if (destroyed || closing) return
-        if (submitted || ui.submitting) {
-            minimized = true
-            visible = false
-        } else {
-            cancelLogin()
-        }
+        if (!submitted && !ui.submitting) cancelLogin()
     }
 
     private fun retryPage() {
+        if (closing) return
         captcha = ""
         submitted = false
         webShown = false
@@ -483,15 +503,16 @@ private class LoginSession(
     private fun openManualLogin() {
         if (manualPending) return
         manualPending = true
-        clearCredentials()
-        stopPageWork()
-        destroyWebView()
-        launchManual(
-            WebLoginActivity.intent(
-                activity,
-                if (kind == SessionKind.CAMPUS_CARD) WebLoginActivity.SERVICE_CAMPUS else WebLoginActivity.SERVICE_TIMETABLE,
-            ),
-        )
+        afterCardExit {
+            clearCredentials()
+            destroyWebView()
+            launchManual(
+                WebLoginActivity.intent(
+                    activity,
+                    if (kind == SessionKind.CAMPUS_CARD) WebLoginActivity.SERVICE_CAMPUS else WebLoginActivity.SERVICE_TIMETABLE,
+                ),
+            )
+        }
     }
 
     private fun showWebView() {
@@ -581,20 +602,18 @@ private class LoginSession(
     }
 
     private fun complete(success: Boolean) {
-        if (destroyed) return
-        closeRunnable?.let { handler.removeCallbacks(it) }
-        closeRunnable = null
-        reportBusy(false)
-        if (!success) WebCookieCleaner.clear(kind)
-        dispose()
-        onResult(success)
+        afterCardExit {
+            if (!success) WebCookieCleaner.clear(kind)
+            dispose()
+            onResult(success)
+        }
     }
 
     fun dispose() {
         if (destroyed) return
         destroyed = true
-        closeRunnable?.let { handler.removeCallbacks(it) }
-        closeRunnable = null
+        handler.removeCallbacks(exitFallback)
+        afterExit = null
         reportBusy(false)
         clearCredentials()
         stopPageWork()
@@ -623,7 +642,6 @@ private class LoginSession(
     @Composable
     fun Card() {
         if (webShown || destroyed) return
-        OnCardExitInterrupted(closing) { complete(false) }
         val state = ui
         val bitmap = remember(state.captchaDataUrl) { decodeCaptcha(state.captchaDataUrl) }
         LoginFormDialog(
@@ -638,6 +656,7 @@ private class LoginSession(
             captcha = captcha,
             onCaptchaChange = { captcha = it },
             onDismissRequest = ::requestDismiss,
+            onDismissFinished = ::cardExited,
             onCancel = ::cancelLogin,
             onRetry = ::retryPage,
             onSubmit = ::submit,

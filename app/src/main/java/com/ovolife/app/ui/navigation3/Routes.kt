@@ -21,6 +21,22 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object Terms : Route
+
+    @Parcelize
+    @Serializable
+    data object OpenSource : Route
+
+    @Parcelize
+    @Serializable
+    data object License : Route
+
+    @Parcelize
+    @Serializable
+    data object Wallet : Route
+
+    @Parcelize
+    @Serializable
     data object ColorPalette : Route
 
     @Parcelize

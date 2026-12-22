@@ -33,6 +33,15 @@ class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = finishOnWorker {
         if (ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(intent.action)) {
             ReminderScheduler.reschedule(context)
+            if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                // Keep any newer pending download. Only remove the installer's obsolete cache.
+                runCatching {
+                    val apk = com.ovolife.app.ui.util.UpdateDownloader.file(context)
+                    if (apk.isFile && com.ovolife.app.ui.util.ApkVerifier.verify(context, apk) ==
+                        com.ovolife.app.R.string.update_package_not_newer
+                    ) apk.delete()
+                }
+            }
             com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(context)
         }
     }
@@ -45,16 +54,5 @@ class ExactAlarmPermissionReceiver : BroadcastReceiver() {
             ReminderScheduler.reschedule(context)
             com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(context)
         }
-    }
-}
-
-/** Recovery for system changes that do not deliver a broadcast, including exact access revocation. */
-class ReminderRefreshWorker(
-    appContext: Context,
-    params: androidx.work.WorkerParameters,
-) : androidx.work.CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): androidx.work.ListenableWorker.Result {
-        return if (ReminderScheduler.reschedule(applicationContext)) androidx.work.ListenableWorker.Result.success()
-        else androidx.work.ListenableWorker.Result.retry()
     }
 }

@@ -42,7 +42,7 @@ fun KitTopBarIconButton(
     when (LocalUiMode.current) {
         UiMode.Miuix -> {
             val iconContent: @Composable () -> Unit = {
-                Icon(
+                top.yukonga.miuix.kmp.basic.Icon(
                     imageVector = icon,
                     contentDescription = contentDescription,
                     tint = MiuixTheme.colorScheme.onBackground,

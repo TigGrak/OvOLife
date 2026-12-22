@@ -32,7 +32,6 @@ import com.ovolife.app.ui.util.LocalPageBackdrop
 import com.ovolife.app.ui.util.overScrollTopAppBar
 import com.ovolife.app.ui.util.rememberGlassBackdrop
 import com.sztu.life.settings.FeatureSettingsCardMiuix
-import com.sztu.life.settings.WidgetAutoRevertCardMiuix
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -86,30 +85,8 @@ fun SettingPagerMiuix(
                 overscrollEffect = null,
             ) {
                 item {
-                    Card(
-                        modifier = Modifier
-                            .padding(top = 12.dp)
-                            .fillMaxWidth(),
-                    ) {
-                        GlassDropdownPreference(
-                            backdrop = LocalPageBackdrop.current,
-                            title = stringResource(id = R.string.settings_check_update),
-                            summary = stringResource(id = R.string.settings_check_update_summary),
-                            items = listOf(
-                                stringResource(R.string.update_channel_never),
-                                stringResource(R.string.update_channel_stable),
-                                stringResource(R.string.update_channel_prerelease),
-                            ),
-                            selectedIndex = uiState.updateChannel.coerceIn(0, 2),
-                            onSelectedIndexChange = actions.onSetUpdateChannel,
-                        )
-                    }
-
-                    Card(
-                        modifier = Modifier
-                            .padding(top = 12.dp)
-                            .fillMaxWidth(),
-                    ) {
+                    Spacer(Modifier.height(12.dp))
+                    Card(modifier = Modifier.fillMaxWidth()) {
                         GlassDropdownPreference(
                             backdrop = LocalPageBackdrop.current,
                             title = stringResource(id = R.string.settings_ui_mode),
@@ -126,13 +103,9 @@ fun SettingPagerMiuix(
                     }
 
                     FeatureSettingsCardMiuix()
-                    WidgetAutoRevertCardMiuix()
 
-                    Card(
-                        modifier = Modifier
-                            .padding(top = 12.dp)
-                            .fillMaxWidth(),
-                    ) {
+                    Spacer(Modifier.height(12.dp))
+                    Card(modifier = Modifier.fillMaxWidth()) {
                         val miuixContext = androidx.compose.ui.platform.LocalContext.current
                         val batteryOptimization = rememberBatteryOptimizationState()
                         ArrowPreference(
@@ -160,11 +133,20 @@ fun SettingPagerMiuix(
                         )
                     }
 
-                    Card(
-                        modifier = Modifier
-                            .padding(vertical = 12.dp)
-                            .fillMaxWidth(),
-                    ) {
+                    Spacer(Modifier.height(12.dp))
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        GlassDropdownPreference(
+                            backdrop = LocalPageBackdrop.current,
+                            title = stringResource(id = R.string.settings_check_update),
+                            summary = stringResource(id = R.string.settings_check_update_summary),
+                            items = listOf(
+                                stringResource(R.string.update_channel_never),
+                                stringResource(R.string.update_channel_stable),
+                                stringResource(R.string.update_channel_prerelease),
+                            ),
+                            selectedIndex = uiState.updateChannel.coerceIn(0, 2),
+                            onSelectedIndexChange = actions.onSetUpdateChannel,
+                        )
                         val about = stringResource(id = R.string.about)
                         val sendLogText = stringResource(id = R.string.send_log)
                         ArrowPreference(
@@ -176,6 +158,7 @@ fun SettingPagerMiuix(
                             onClick = actions.onOpenAbout,
                         )
                     }
+                    Spacer(Modifier.height(12.dp))
                     Spacer(Modifier.height(bottomInnerPadding))
                 }
             }

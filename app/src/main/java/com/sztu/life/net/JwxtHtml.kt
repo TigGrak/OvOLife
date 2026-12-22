@@ -46,7 +46,7 @@ object JwxtHtml {
         val table = document.selectFirst("table#timetable")
             ?: document.select("table").maxByOrNull { it.select("tr").size }
             ?: return emptyList()
-        return tableRows(table)
+        return tableRows(table, ::timetableCellText)
     }
 
     fun extractExamRows(html: String): List<List<String>> {
@@ -67,11 +67,28 @@ object JwxtHtml {
         )
     }
 
-    private fun tableRows(table: Element): List<List<String>> =
+    private fun tableRows(
+        table: Element,
+        extractCell: (Element) -> String = ::cellText,
+    ): List<List<String>> =
         table.select("tr").mapNotNull { row ->
-            val cells = row.children().map { cellText(it) }
+            val cells = row.children().map(extractCell)
             cells.takeIf { it.isNotEmpty() }
         }
+
+    private fun timetableCellText(cell: Element): String {
+        val views = cell.children().filter { it.normalName() == "div" && it.id().isNotEmpty() }
+        val ids = views.mapTo(hashSetOf()) { it.id() }
+        // JWXT renders a compact (-1) and detailed (-2) view in the same cell.
+        // The compact view has no teacher or period. Flattening both views can
+        // attach its last title to the first detailed course.
+        val details = views.filter {
+            val id = it.id()
+            id.endsWith("-2") && id.removeSuffix("-2") + "-1" in ids
+        }
+        return details.map(::cellText).filter { it.isNotBlank() }
+            .joinToString("\n-----\n").ifBlank { cellText(cell) }
+    }
 
     /** Emulates innerText line breaks used by the old JS extractor. */
     private fun cellText(cell: Element): String {

@@ -18,9 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.rounded.Add
+import com.sztu.life.ui.PageText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringArrayResource
@@ -56,11 +55,11 @@ fun MiniTimetablePreview(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.timetable_preview_weeks, 14), fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = onSurface)
-                Text("12.7 - 12.13", fontSize = 5.sp, lineHeight = 7.sp, color = onSurfaceVariant)
+                PageText(stringResource(R.string.timetable_preview_weeks, 14), fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = onSurface)
+                PageText("12.7 - 12.13", fontSize = 5.sp, lineHeight = 7.sp, color = onSurfaceVariant)
             }
-            Icon(
-                imageVector = Icons.Rounded.Refresh,
+            PageIcon(
+                imageVector = Icons.Rounded.Add,
                 contentDescription = null,
                 tint = onSurfaceVariant,
                 modifier = Modifier.size(9.dp),
@@ -70,7 +69,7 @@ fun MiniTimetablePreview(
         Row(modifier = Modifier.fillMaxWidth()) {
             Spacer(Modifier.width(12.dp))
             repeat(dayCount) { index ->
-                Text(
+                PageText(
                     text = dayLabels[index],
                     fontSize = 5.sp,
                     color = if (index == 2) primary else onSurfaceVariant,
@@ -94,7 +93,7 @@ fun MiniTimetablePreview(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
+                        PageText(
                             text = "${periodOrder[index]}",
                             fontSize = 5.sp,
                             lineHeight = 6.sp,

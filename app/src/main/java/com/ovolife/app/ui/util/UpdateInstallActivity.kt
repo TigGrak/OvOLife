@@ -8,9 +8,21 @@ import androidx.activity.ComponentActivity
  * installer from an Activity (user tap) avoids Android's background-activity-start restriction.
  */
 class UpdateInstallActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    private val sources = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) {
         UpdateDownloader.install(this)
         finish()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) return
+        if (packageManager.canRequestPackageInstalls()) {
+            UpdateDownloader.install(this)
+            finish()
+        } else {
+            runCatching { sources.launch(UpdateDownloader.sourcesIntent(this)) }.onFailure { finish() }
+        }
     }
 }

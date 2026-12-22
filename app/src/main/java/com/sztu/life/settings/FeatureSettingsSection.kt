@@ -16,6 +16,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Delete
@@ -34,6 +35,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -92,15 +95,6 @@ private fun rememberExactAlarmPermissionState(): ExactAlarmPermissionUiState {
         if (!ReminderAlarmPolicy.openExactAlarmSettings(context) { launcher.launch(it) }) {
             Toast.makeText(context, R.string.settings_exact_alarm_settings_unavailable, Toast.LENGTH_LONG).show()
         }
-    }
-}
-
-private fun openLiveUpdateSettings(context: android.content.Context) {
-    runCatching {
-        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
-            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
-    }.onFailure {
-        Toast.makeText(context, R.string.reminder_live_settings_unavailable, Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -199,11 +193,16 @@ fun FeatureSettingsCardMiuix() {
         stringResource(R.string.settings_auto_refresh_never)
     val reminderMinuteLabels = REMINDER_MINUTES.map { stringResource(R.string.settings_reminder_minutes, it) }
 
-    Card(
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth(),
-    ) {
+    val logout = campusLogoutAction(services)
+
+    Spacer(Modifier.height(12.dp))
+    Card(modifier = Modifier.fillMaxWidth()) {
+        ArrowPreference(
+            title = stringResource(R.string.settings_semester_start),
+            summary = features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
+                "\n" + stringResource(R.string.settings_semester_start_hint),
+            onClick = { showSemesterDialog = true },
+        )
         SwitchPreference(
             title = stringResource(R.string.settings_show_weekends),
             summary = stringResource(R.string.settings_show_weekends_summary),
@@ -220,9 +219,21 @@ fun FeatureSettingsCardMiuix() {
             onSelectedIndexChange = { index ->
                 val days = if (index >= REFRESH_DAYS.size) 0 else REFRESH_DAYS[index]
                 services.featurePreferences.update { it.copy(autoRefreshDays = days) }
-                com.sztu.life.sync.TimetableSyncScheduler.reschedule(context, days)
+                com.sztu.life.sync.TimetableSyncScheduler.reschedule(context, if (services.consent.state.value.accepted) days else 0)
             },
         )
+        WidgetAutoRevertMiuix()
+        ArrowPreference(
+            title = stringResource(R.string.timetable_refresh_action),
+            onClick = {
+                services.timetableRefreshTrigger.value = true
+                scope.launch { mainPagerState.animateToPage(0) }
+            },
+        )
+    }
+
+    Spacer(Modifier.height(12.dp))
+    Card(modifier = Modifier.fillMaxWidth()) {
         SwitchPreference(
             title = stringResource(R.string.settings_class_reminders),
             summary = stringResource(R.string.settings_class_reminders_summary),
@@ -245,13 +256,6 @@ fun FeatureSettingsCardMiuix() {
                 },
             )
         }
-        if (features.notificationsEnabled && Build.VERSION.SDK_INT >= 36) {
-            ArrowPreference(
-                title = stringResource(R.string.reminder_live_settings),
-                summary = stringResource(R.string.reminder_live_settings_summary),
-                onClick = { openLiveUpdateSettings(context) },
-            )
-        }
         // The timetable widget uses exact alarms even with class reminders disabled.
         if (ReminderAlarmPolicy.requiresExactAlarmPermission(Build.VERSION.SDK_INT)) {
             ArrowPreference(
@@ -266,6 +270,10 @@ fun FeatureSettingsCardMiuix() {
                 onClick = exactAlarm.openSettings,
             )
         }
+    }
+
+    Spacer(Modifier.height(12.dp))
+    Card(modifier = Modifier.fillMaxWidth()) {
         ArrowPreference(
             title = accountLabel(AccountKind.TIMETABLE),
             summary = timetableSessionSummary(services, features.autoRefreshDays > 0),
@@ -286,15 +294,17 @@ fun FeatureSettingsCardMiuix() {
         ArrowPreference(
             title = accountLabel(AccountKind.CAMPUS_CARD),
             summary = sessionSummary(services, AccountKind.CAMPUS_CARD, SessionKind.CAMPUS_CARD),
-            onClick = { templateApp.services.campusLoginTrigger.value++
-                scope.launch { mainPagerState.animateToPage(1) } },
+            onClick = {
+                services.campusLoginTrigger.value++
+                scope.launch { mainPagerState.animateToPage(1) }
+            },
         )
-        ArrowPreference(
-            title = stringResource(R.string.settings_semester_start),
-            summary = features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
-                "\n" + stringResource(R.string.settings_semester_start_hint),
-            onClick = { showSemesterDialog = true },
-        )
+        if (logout != null) {
+            ArrowPreference(
+                title = stringResource(R.string.campus_logout_title),
+                onClick = logout,
+            )
+        }
         ArrowPreference(
             title = stringResource(R.string.settings_clear_timetable),
             summary = stringResource(R.string.settings_clear_timetable_summary),
@@ -340,9 +350,24 @@ fun FeatureSettingsColumnMaterial() {
         stringResource(R.string.settings_auto_refresh_never)
     val reminderMinuteLabels = REMINDER_MINUTES.map { stringResource(R.string.settings_reminder_minutes, it) }
 
+    val logout = campusLogoutAction(services)
+
     SegmentedColumn(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         content = buildList {
+            add {
+                SegmentedListItem(
+                    onClick = { showSemesterDialog = true },
+                    headlineContent = { Text(stringResource(R.string.settings_semester_start)) },
+                    supportingContent = {
+                        Text(
+                            features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
+                                "\n" + stringResource(R.string.settings_semester_start_hint),
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Rounded.CalendarMonth, null) },
+                )
+            }
             add {
                 SegmentedSwitchItem(
                     icon = Icons.Rounded.CalendarMonth,
@@ -363,10 +388,27 @@ fun FeatureSettingsColumnMaterial() {
                     onItemSelected = { index ->
                         val days = if (index >= REFRESH_DAYS.size) 0 else REFRESH_DAYS[index]
                         services.featurePreferences.update { it.copy(autoRefreshDays = days) }
-                        com.sztu.life.sync.TimetableSyncScheduler.reschedule(context, days)
+                        com.sztu.life.sync.TimetableSyncScheduler.reschedule(context, if (services.consent.state.value.accepted) days else 0)
                     },
                 )
             }
+            add { WidgetAutoRevertMaterial() }
+            add {
+                SegmentedListItem(
+                    onClick = {
+                        services.timetableRefreshTrigger.value = true
+                        scope.launch { mainPagerState.animateToPage(0) }
+                    },
+                    headlineContent = { Text(stringResource(R.string.timetable_refresh_action)) },
+                    leadingContent = { Icon(Icons.Rounded.Refresh, null) },
+                )
+            }
+        },
+    )
+
+    SegmentedColumn(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        content = buildList {
             add {
                 SegmentedSwitchItem(
                     icon = Icons.Rounded.NotificationsActive,
@@ -394,14 +436,6 @@ fun FeatureSettingsColumnMaterial() {
                 )
                 }
             }
-            if (features.notificationsEnabled && Build.VERSION.SDK_INT >= 36) add {
-                SegmentedListItem(
-                    onClick = { openLiveUpdateSettings(context) },
-                    headlineContent = { Text(stringResource(R.string.reminder_live_settings)) },
-                    supportingContent = { Text(stringResource(R.string.reminder_live_settings_summary)) },
-                    leadingContent = { Icon(Icons.Rounded.NotificationsActive, null) },
-                )
-            }
             if (ReminderAlarmPolicy.requiresExactAlarmPermission(Build.VERSION.SDK_INT)) add {
                 SegmentedListItem(
                     onClick = exactAlarm.openSettings,
@@ -420,12 +454,18 @@ fun FeatureSettingsColumnMaterial() {
                     leadingContent = { Icon(Icons.Rounded.NotificationsActive, null) },
                 )
             }
+        },
+    )
+
+    SegmentedColumn(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        content = buildList {
             add {
                 SegmentedListItem(
                     onClick = {
-                templateApp.services.timetableLoginTrigger.value++
-                scope.launch { mainPagerState.animateToPage(0) }
-            },
+                        services.timetableLoginTrigger.value++
+                        scope.launch { mainPagerState.animateToPage(0) }
+                    },
                     headlineContent = { Text(accountLabel(AccountKind.TIMETABLE)) },
                     supportingContent = {
                         Text(timetableSessionSummary(services, features.autoRefreshDays > 0))
@@ -442,8 +482,10 @@ fun FeatureSettingsColumnMaterial() {
             }
             add {
                 SegmentedListItem(
-                    onClick = { templateApp.services.campusLoginTrigger.value++
-                scope.launch { mainPagerState.animateToPage(1) } },
+                    onClick = {
+                        services.campusLoginTrigger.value++
+                        scope.launch { mainPagerState.animateToPage(1) }
+                    },
                     headlineContent = { Text(accountLabel(AccountKind.CAMPUS_CARD)) },
                     supportingContent = {
                         Text(sessionSummary(services, AccountKind.CAMPUS_CARD, SessionKind.CAMPUS_CARD))
@@ -451,17 +493,11 @@ fun FeatureSettingsColumnMaterial() {
                     leadingContent = { Icon(Icons.Rounded.CreditCard, null) },
                 )
             }
-            add {
+            if (logout != null) add {
                 SegmentedListItem(
-                    onClick = { showSemesterDialog = true },
-                    headlineContent = { Text(stringResource(R.string.settings_semester_start)) },
-                    supportingContent = {
-                        Text(
-                            features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
-                                "\n" + stringResource(R.string.settings_semester_start_hint),
-                        )
-                    },
-                    leadingContent = { Icon(Icons.Rounded.CalendarMonth, null) },
+                    onClick = logout,
+                    headlineContent = { Text(stringResource(R.string.campus_logout_title)) },
+                    leadingContent = { Icon(Icons.Rounded.Logout, null) },
                 )
             }
             add {
@@ -474,6 +510,7 @@ fun FeatureSettingsColumnMaterial() {
             }
         },
     )
+
 
     SemesterStartDialog(
         show = showSemesterDialog,
@@ -518,4 +555,29 @@ private fun ConfirmDialog(
             onDismiss = onDismiss,
         )
     }
+}
+
+@Composable
+private fun campusLogoutAction(services: SztuServices): (() -> Unit)? {
+    val active by remember(services) {
+        services.sessions.observePresence(SessionKind.CAMPUS_CARD)
+    }.collectAsState(initial = false)
+    var confirm by remember(active) { mutableStateOf(false) }
+    AppDialog(
+        show = confirm,
+        title = stringResource(R.string.campus_logout_title),
+        summary = stringResource(R.string.campus_logout_summary_optional),
+        onDismissRequest = { confirm = false },
+    ) {
+        AppDialogActions(
+            confirmText = stringResource(R.string.campus_logout_confirm),
+            onConfirm = {
+                confirm = false
+                services.campusCard.logout()
+            },
+            dismissText = stringResource(R.string.dialog_cancel),
+            onDismiss = { confirm = false },
+        )
+    }
+    return if (active) ({ confirm = true }) else null
 }

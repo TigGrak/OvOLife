@@ -16,6 +16,30 @@ class SecureSessionStoreTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Test
+    fun walletCacheSurvivesCookieRotationButNotLogoutOrAccountSwitch() {
+        val store = SecureSessionStore(context)
+        val kind = SessionKind.CAMPUS_CARD
+        store.saveAuthenticated(kind, "session=synthetic")
+        val first = requireNotNull(store.walletOwner())
+        val month = """{"merchant":"食堂","amount":"-7.00"}""".repeat(500)
+        store.walletWrite(first, "month", month)
+        store.walletWrite(first, "test", "private fixture")
+        store.save(kind, "session=rotated")
+        org.junit.Assert.assertEquals("private fixture", SecureSessionStore(context).walletRead(first, "test"))
+        assertEquals(month, SecureSessionStore(context).walletRead(first, "month"))
+        store.saveAuthenticated(kind, "session=different")
+        assertNull(store.walletRead(first, "month"))
+        val next = requireNotNull(store.walletOwner())
+        org.junit.Assert.assertNotEquals(first, next)
+        org.junit.Assert.assertNull(store.walletRead(first, "test"))
+        org.junit.Assert.assertNull(store.walletRead(next, "test"))
+        store.clear(kind)
+        store.walletWrite(next, "test", "late response")
+        org.junit.Assert.assertNull(store.walletOwner())
+        org.junit.Assert.assertNull(store.walletRead(next, "test"))
+    }
+
     @After
     fun clean() {
         val store = SecureSessionStore(context)

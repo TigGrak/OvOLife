@@ -1,5 +1,6 @@
 package com.sztu.life.session
 
+import com.sztu.life.SnapshotCodec
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.Dispatchers
@@ -36,14 +37,13 @@ enum class SessionKind(val key: String, val baseUrl: String, val cookieUrl: Stri
     ),
 }
 
-data class TimetableSessionScope(val fingerprint: String = "", val allowLegacy: Boolean = false)
 
 interface SessionPersistence {
     fun load(kind: SessionKind): String?
     fun save(kind: SessionKind, cookieHeader: String)
     fun clear(kind: SessionKind)
     fun has(kind: SessionKind): Boolean = !load(kind).isNullOrBlank()
-    fun timetableScope(): TimetableSessionScope = TimetableSessionScope()
+    fun timetableScope(): String = ""
 }
 
 /** Cookie header codec, independent of Android so it can be unit tested. */
@@ -106,7 +106,7 @@ class SecureSessionStore(context: Context) : SessionPersistence {
         return runCatching { decrypt(raw) }.getOrNull()
     }
 
-    override fun save(kind: SessionKind, cookieHeader: String) = synchronized(kind) {
+    override fun save(kind: SessionKind, cookieHeader: String): Unit = synchronized(kind) {
         if (cookieHeader.isBlank()) {
             clear(kind)
             return
@@ -117,47 +117,64 @@ class SecureSessionStore(context: Context) : SessionPersistence {
 
     /** Called by successful WebView capture, not by HTTP cookie rotation. */
     fun saveAuthenticated(kind: SessionKind, cookieHeader: String, verifiedLoginName: String? = null) = synchronized(kind) {
+        if (kind == SessionKind.CAMPUS_CARD && cookieHeader.isNotBlank()) {
+            prefs.edit().resetWallet().putString(kind.key, encrypt(cookieHeader))
+                .putString(WALLET_OWNER, UUID.randomUUID().toString()).apply()
+            return@synchronized
+        }
         if (kind != SessionKind.TIMETABLE || cookieHeader.isBlank()) {
             save(kind, cookieHeader)
             return@synchronized
         }
-        val unchanged = cookieHeader == load(kind)
-        val current = prefs.getString(KEY_SCOPE, null)
         val login = verifiedLoginName?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
+        val current = prefs.getString(KEY_SCOPE, null)
         val fingerprint = if (login != null) {
             val salt = prefs.getString(KEY_SCOPE_SALT, null) ?: UUID.randomUUID().toString().also {
                 prefs.edit().putString(KEY_SCOPE_SALT, it).apply()
             }
             "u:" + MessageDigest.getInstance("SHA-256")
                 .digest("$salt|$login".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-        } else if (unchanged && current != null) {
+        } else if (current != null && cookieHeader == load(kind)) {
             current
         } else {
             "s:" + UUID.randomUUID().toString()
         }
-        val allowLegacy = unchanged && (current == null ||
-            (current == fingerprint && prefs.getBoolean(KEY_LEGACY_SCOPE, false)))
-        prefs.edit().putString(kind.key, encrypt(cookieHeader)).putString(KEY_SCOPE, fingerprint)
-            .putBoolean(KEY_LEGACY_SCOPE, allowLegacy).apply()
+        prefs.edit().putString(kind.key, encrypt(cookieHeader)).putString(KEY_SCOPE, fingerprint).apply()
     }
 
-    override fun timetableScope(): TimetableSessionScope = synchronized(SessionKind.TIMETABLE) {
-        if (load(SessionKind.TIMETABLE).isNullOrBlank()) return@synchronized TimetableSessionScope()
-        val stored = prefs.getString(KEY_SCOPE, null)
-        if (stored != null) {
-            TimetableSessionScope(stored, prefs.getBoolean(KEY_LEGACY_SCOPE, false))
-        } else {
-            // A pre-upgrade existing authenticated session may still own v1 local overrides.
-            val scope = "s:" + UUID.randomUUID().toString()
-            prefs.edit().putString(KEY_SCOPE, scope).putBoolean(KEY_LEGACY_SCOPE, true).apply()
-            TimetableSessionScope(scope, true)
-        }
+    override fun timetableScope(): String = synchronized(SessionKind.TIMETABLE) {
+        prefs.getString(KEY_SCOPE, null).orEmpty()
     }
 
     override fun clear(kind: SessionKind) = synchronized(kind) {
         prefs.edit().remove(kind.key).apply {
-            if (kind == SessionKind.TIMETABLE) remove(KEY_SCOPE).remove(KEY_LEGACY_SCOPE)
+            if (kind == SessionKind.CAMPUS_CARD) resetWallet()
+            if (kind == SessionKind.TIMETABLE) remove(KEY_SCOPE)
         }.apply()
+    }
+
+    // Rotate on interactive sign-in, but keep the same scope during ordinary Cookie rotation.
+    private fun android.content.SharedPreferences.Editor.resetWallet() = apply {
+        prefs.all.keys.filter { it.startsWith("wallet.") }.forEach { remove(it) }
+    }
+
+    internal fun walletOwner(): String? = synchronized(SessionKind.CAMPUS_CARD) {
+        if (!prefs.contains(SessionKind.CAMPUS_CARD.key)) return@synchronized null
+        prefs.getString(WALLET_OWNER, null) ?: UUID.randomUUID().toString().also {
+            prefs.edit().putString(WALLET_OWNER, it).apply()
+        }
+    }
+
+    internal fun walletRead(owner: String, key: String): String? {
+        if (owner != walletOwner()) return null
+        return prefs.getString("wallet.$owner.$key", null)?.let { SnapshotCodec.decode(decryptBytes(it)) }
+    }
+
+    internal fun walletWrite(owner: String, key: String, value: String) {
+        val encrypted = encryptBytes(SnapshotCodec.encode(value))
+        synchronized(SessionKind.CAMPUS_CARD) {
+            if (owner == walletOwner()) prefs.edit().putString("wallet.$owner.$key", encrypted).apply()
+        }
     }
 
     private fun secretKey(): SecretKey = synchronized(SecureSessionStore::class.java) {
@@ -176,27 +193,31 @@ class SecureSessionStore(context: Context) : SessionPersistence {
         return generator.generateKey()
     }
 
-    private fun encrypt(plain: String): String {
+    private fun encrypt(plain: String) = encryptBytes(plain.toByteArray(Charsets.UTF_8))
+
+    private fun encryptBytes(plain: ByteArray): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val body = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        val body = cipher.doFinal(plain)
         return Base64.encodeToString(cipher.iv + body, Base64.NO_WRAP)
     }
 
-    private fun decrypt(encoded: String): String {
+    private fun decrypt(encoded: String) = String(decryptBytes(encoded), Charsets.UTF_8)
+
+    private fun decryptBytes(encoded: String): ByteArray {
         val bytes = Base64.decode(encoded, Base64.NO_WRAP)
         val iv = bytes.copyOfRange(0, IV_LENGTH)
         val body = bytes.copyOfRange(IV_LENGTH, bytes.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
-        return String(cipher.doFinal(body), Charsets.UTF_8)
+        return cipher.doFinal(body)
     }
 
     private companion object {
         const val PREFS = "sztu_sessions"
+        const val WALLET_OWNER = "wallet.owner"
         const val KEY_SCOPE = "timetable_scope"
         const val KEY_SCOPE_SALT = "timetable_scope_salt"
-        const val KEY_LEGACY_SCOPE = "timetable_scope_legacy"
         const val KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "sztu_session_key_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

@@ -27,6 +27,7 @@ data class CampusCardData(
     val qrPayload: String? = null,
     val refreshing: Boolean = false,
     val updatedAtElapsedMs: Long? = null,
+    val refreshFailed: Boolean = false,
 ) {
     internal fun freshAt(now: Long): Boolean = updatedAtElapsedMs?.let {
         now - it in 0 until CAMPUS_QR_VALID_MS
@@ -52,9 +53,9 @@ class CampusCardController internal constructor(
     internal val elapsedMs: () -> Long,
     private val reportError: (Exception) -> Unit,
 ) {
-    constructor(accountStore: SecureAccountStore, sessions: SessionPersistence, scope: CoroutineScope) : this(
+    constructor(accountStore: SecureAccountStore, sessions: SessionPersistence, scope: CoroutineScope, allowed: () -> Boolean) : this(
         scope,
-        { sessions.has(SessionKind.CAMPUS_CARD) },
+        { allowed() && sessions.has(SessionKind.CAMPUS_CARD) },
         { cache ->
             val jar = SessionCookieJar(sessions, SessionKind.CAMPUS_CARD)
             val client = HttpClients.base().newBuilder().cookieJar(jar).build()
@@ -76,6 +77,7 @@ class CampusCardController internal constructor(
     private var request: Job? = null
     private var timer: Job? = null
     private var activated = false
+    private var foreground = true
 
     /** Preserve the existing startup prefetch, but don't poll for someone who never opens the card. */
     @Synchronized fun restoreSession() {
@@ -87,8 +89,22 @@ class CampusCardController internal constructor(
         requestLocked(force = false)
     }
 
+    // Finish a current fetch, but do not keep a minute timer running behind a stopped UI.
+    @Synchronized fun onAppStopped() {
+        foreground = false
+        timer?.cancel()
+        timer = null
+    }
+
     @Synchronized fun onAppResumed() {
+        foreground = true
         if (activated) requestLocked(force = false)
+    }
+
+    @Synchronized fun onLoginSuccess() {
+        // Discard any previous account's in-flight request and code cache before fetching.
+        stopLocked(CampusCardState.Loading)
+        refresh()
     }
 
     @Synchronized fun refresh() {
@@ -111,7 +127,7 @@ class CampusCardController internal constructor(
         val id = ++generation
         val cache = codeCache // an old request must never replenish the next session's queue
         if (data != null) {
-            _state.value = CampusCardState.Ready(data.copy(refreshing = true))
+            _state.value = CampusCardState.Ready(data.copy(refreshing = true, refreshFailed = false))
         }
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -148,7 +164,7 @@ class CampusCardController internal constructor(
                     reportError(error)
                     val time = elapsedMs()
                     val previous = (_state.value as? CampusCardState.Ready)?.data
-                    val valid = previous?.withoutExpiredQr(time)?.copy(refreshing = false)
+                    val valid = previous?.withoutExpiredQr(time)?.copy(refreshing = false, refreshFailed = true)
                     _state.value = valid?.let { CampusCardState.Ready(it) } ?: CampusCardState.Failed
                     request = null
                     // A failed refresh neither extends an old code's lifetime nor spins in a retry loop.
@@ -162,6 +178,7 @@ class CampusCardController internal constructor(
     }
 
     private fun scheduleLocked(afterMs: Long) {
+        if (!foreground) return
         timer?.cancel()
         val id = generation
         timer = scope.launch {
@@ -175,7 +192,7 @@ class CampusCardController internal constructor(
         }
     }
 
-    private fun stopLocked() {
+    private fun stopLocked(nextState: CampusCardState = CampusCardState.LoggedOut) {
         ++generation
         activated = false
         timer?.cancel()
@@ -184,7 +201,7 @@ class CampusCardController internal constructor(
         request = null
         codeCache.clear()
         codeCache = CampusCardCodeCache()
-        _state.value = CampusCardState.LoggedOut
+        _state.value = nextState
     }
 
     @Synchronized fun logout() {

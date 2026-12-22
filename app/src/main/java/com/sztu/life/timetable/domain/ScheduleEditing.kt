@@ -15,11 +15,7 @@ internal fun PersonalSchedule.editEvent(
     val key = ScheduleColors.key(name)
     val colors = ScheduleColors.forSchedule(source, this)
     val color = colors[key] ?: ScheduleColors.assign(listOf(name), colors).getValue(key)
-    val old = events.find { it.id == id }
-    // Preserve legacy first-week exceptions when only editing text.
-    val event = if (old != null && old.editorPlan(window) == plan) {
-        old.copy(name = name, room = form.room.trim(), note = form.note.trim())
-    } else PersonalEvent(
+    val event = PersonalEvent(
         id, name, plan.firstDate(window).toString(), plan.slots.minBy { it.weekday }.time,
         form.note.trim(), form.room.trim(), plan = plan,
     )
@@ -130,17 +126,9 @@ internal fun PersonalSchedule.editGroup(
         if (!reset && plan == row.plan && room == row.room && note == row.note) continue
         fun belongs(key: CourseOccurrenceKey) = ScheduleResolver.boundCourse(source, window, key, key.week) == course
         val otherPlans = result.coursePlans.filterNot { belongs(it.key) }
-        val legacyNotes = reset && !notesChanged && result.overrides.any { belongs(it.key) && it.note != null }
-        val remaining = result.overrides.mapNotNull {
-            when {
-                !belongs(it.key) -> it
-                legacyNotes && it.note != null -> it.copy(time = null, room = null)
-                else -> null
-            }
-        }
         val change = CoursePlan(row.key, plan, room.takeUnless { it == course.room }, note, followsSource = plan == official)
-        val useOfficial = change.followsSource && change.room == null && (note.isEmpty() || legacyNotes)
-        result = result.copy(coursePlans = if (useOfficial) otherPlans else otherPlans + change, overrides = remaining)
+        val useOfficial = change.followsSource && change.room == null && note.isEmpty()
+        result = result.copy(coursePlans = if (useOfficial) otherPlans else otherPlans + change)
     }
     if (!reset) return result
     val resetEdits = result.occurrenceEdits.mapNotNull { patch ->

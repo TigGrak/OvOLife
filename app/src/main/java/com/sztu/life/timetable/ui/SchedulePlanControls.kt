@@ -1,5 +1,6 @@
 package com.sztu.life.timetable.ui
 
+import com.ovolife.app.ui.component.dialog.MiuixDialogGroup
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
@@ -75,18 +76,23 @@ internal fun WeekSelection(count: Int, selected: Set<Int>, enabled: Boolean, upd
         val all = remember(count) { (1..count).toSet() }
         val allowDrag = scroll.maxValue == 0
         Column(Modifier.weight(1f, fill = false).teachingWeekScroll(scroll)) {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-                WeekPreset(stringResource(R.string.schedule_odd_weeks), enabled) {
-                    pending = (1..count step 2).toList().toIntArray()
-                }
-                WeekPreset(stringResource(R.string.schedule_even_weeks), enabled && count >= 2) {
-                    pending = (2..count step 2).toList().toIntArray()
-                }
-                val allSelected = pending.size == count
-                WeekPreset(stringResource(if (allSelected) R.string.schedule_clear else R.string.schedule_select_all), enabled) {
-                    pending = if (allSelected) intArrayOf() else all.toIntArray()
+            val presets = @Composable {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+                    WeekPreset(stringResource(R.string.schedule_odd_weeks), enabled) {
+                        pending = (1..count step 2).toList().toIntArray()
+                    }
+                    WeekPreset(stringResource(R.string.schedule_even_weeks), enabled && count >= 2) {
+                        pending = (2..count step 2).toList().toIntArray()
+                    }
+                    val allSelected = pending.size == count
+                    WeekPreset(stringResource(if (allSelected) R.string.schedule_clear else R.string.schedule_select_all), enabled) {
+                        pending = if (allSelected) intArrayOf() else all.toIntArray()
+                    }
                 }
             }
+            if (LocalUiMode.current == UiMode.Miuix) {
+                MiuixDialogGroup { presets() }
+            } else presets()
             if (allowDrag) {
                 EditorHint(stringResource(R.string.schedule_drag))
                 Spacer(Modifier.height(4.dp))

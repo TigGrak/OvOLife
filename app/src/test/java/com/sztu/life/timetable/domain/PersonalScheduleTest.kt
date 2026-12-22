@@ -46,14 +46,13 @@ class PersonalScheduleTest {
 
     @Test
     fun courseOverrideRoundTripChangesOnlyOneWeekAndKeepsSourceNoteUntouched() {
-        val key = ScheduleResolver.key(source, window, 2, original)
-        val local = PersonalSchedule(overrides = listOf(CourseOverride(key, ScheduleTime(600, 660), "personal")))
+        val local = PersonalSchedule(occurrenceEdits = listOf(source.patchFor(window, 2, original, ScheduleTime(600, 660), "personal")))
         val restored = Json.decodeFromString(PersonalSchedule.serializer(), Json.encodeToString(PersonalSchedule.serializer(), local))
         assertEquals(local, restored)
         val edited = ScheduleResolver.week(source, restored, window, 2).single()
         assertEquals(ScheduleTime(600, 660), edited.time)
         assertEquals("personal", edited.note)
-        assertEquals("source", edited.course!!.note)
+        assertEquals("source", edited.course!!.sourceLabel)
         assertEquals(ScheduleResolver.originalTime(original), ScheduleResolver.week(source, restored, window, 1).single().time)
         assertEquals(ScheduleResolver.originalTime(original), ScheduleResolver.week(source, PersonalSchedule(), window, 2).single().time)
         assertEquals(weekTwoMonday, edited.date)
@@ -61,8 +60,7 @@ class PersonalScheduleTest {
 
     @Test
     fun refreshMatchesIdenticalOriginalSlotButDoesNotGuessNewOrAmbiguousSlots() {
-        val key = ScheduleResolver.key(source, window, 2, original)
-        val local = PersonalSchedule(overrides = listOf(CourseOverride(key, ScheduleTime(600, 660), "mine")))
+        val local = PersonalSchedule(occurrenceEdits = listOf(source.patchFor(window, 2, original, ScheduleTime(600, 660), "mine")))
         val sameSlot = original.copy(id = "new-id", weeks = listOf(WeekRange(2, 3)))
         assertTrue(ScheduleResolver.week(source.copy(courses = listOf(sameSlot), revision = 3), local, window, 2).single().isEdited)
         assertFalse(ScheduleResolver.week(source.copy(courses = listOf(sameSlot.copy(startPeriod = 2))), local, window, 2).single().isEdited)

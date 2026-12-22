@@ -41,7 +41,12 @@ private val planSaver = Saver<SchedulePlan, String>(
 fun ScheduleEditorPage(services: SztuServices, route: Route.ScheduleEditor, predictiveBack: Boolean) {
     val navigator = LocalNavigator.current
     val reviewHost = LocalScheduleReviewHost.current
-    DisposableEffect(reviewHost, route) { onDispose { reviewHost.detach(route) } }
+    DisposableEffect(reviewHost, route) {
+        onDispose {
+            reviewHost.detach(route)
+            if (route !in navigator.backStack) reviewHost.forget(route)
+        }
+    }
     val store = services.personalScheduleStore
     // Freeze the source while editing. Revalidate it inside the atomic write.
     val source = remember(route) { services.timetableStore.timetable.value }
@@ -78,8 +83,9 @@ fun ScheduleEditorPage(services: SztuServices, route: Route.ScheduleEditor, pred
             targetOccurrence?.current?.note ?: item?.note ?: event?.note.orEmpty(), plan)
     }
     val initial = draft ?: original
-    var name by rememberSaveable(route) { mutableStateOf(initial.name) }
-    var note by rememberSaveable(route) { mutableStateOf(initial.note) }
+    val restored = remember(route) { reviewHost.resume(route, source.accountScope, initial) }
+    var name by rememberSaveable(route) { mutableStateOf(restored.name) }
+    var note by rememberSaveable(route) { mutableStateOf(restored.note) }
     var textEntry by rememberSaveable(route) { mutableStateOf(TextEntry.Name) }
     var showingTextEntry by rememberSaveable(route) { mutableStateOf(false) }
     val textInput = rememberTextFieldState()
@@ -91,7 +97,7 @@ fun ScheduleEditorPage(services: SztuServices, route: Route.ScheduleEditor, pred
         textEntry = entry
         showingTextEntry = true
     }
-    var plan by rememberSaveable(route, stateSaver = planSaver) { mutableStateOf(initial.plan) }
+    var plan by rememberSaveable(route, stateSaver = planSaver) { mutableStateOf(restored.plan) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
@@ -100,6 +106,7 @@ fun ScheduleEditorPage(services: SztuServices, route: Route.ScheduleEditor, pred
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val form = EventDraft(eventId, name, initial.room, note, plan)
+    SideEffect { reviewHost.track(route, source.accountScope, initial, form) }
     val dirty = !form.sameEditorContent(initial)
     val noteChanged = form.note.trim() != initial.note.trim()
     val exclusivelyNote = targetOccurrence != null && noteChanged && form.copy(note = initial.note).sameEditorContent(initial)
@@ -416,7 +423,7 @@ internal fun ScheduleOccurrencesPage(services: SztuServices, route: Route.Schedu
     val window = remember(route) {
         ScheduleWindow.of(source, services.featurePreferences.values.value.semesterStart, local, WeekMath.today())
     }
-    val family = remember(route, local.events, local.coursePlans, local.overrides) {
+    val family = remember(route, local.events, local.coursePlans) {
         scheduleFamily(source, local, window, route.editor, local.events.find { it.id == route.editor.eventId })
     }
     val eventIds = remember(family.events) { family.events.mapTo(mutableSetOf()) { it.id } }

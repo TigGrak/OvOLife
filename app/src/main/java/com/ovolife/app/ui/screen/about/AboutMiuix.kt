@@ -422,9 +422,7 @@ private fun AboutContent(
                         state.links.forEach {
                             ArrowPreference(
                                 title = it.fullText,
-                                onClick = {
-                                    actions.onOpenLink(it.url)
-                                }
+                                onClick = it.open,
                             )
                         }
                     }

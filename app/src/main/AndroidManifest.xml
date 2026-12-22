@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -67,6 +68,11 @@
             android:name="com.ovolife.app.ui.util.UpdateInstallActivity"
             android:exported="false"
             android:theme="@style/Theme.OvOLife" />
+
+        <service
+            android:name="com.sztu.life.sync.PeriodicMaintenanceJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name="com.sztu.life.notification.ReminderBackupJob"

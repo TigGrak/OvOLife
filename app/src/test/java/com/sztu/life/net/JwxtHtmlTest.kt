@@ -52,6 +52,39 @@ class JwxtHtmlTest {
     }
 
     @Test
+    fun keepsCoursesSeparateWhenCompactAndDetailedViewsShareACell() {
+        val html = """
+            <table id="timetable">
+              <tr><th>节次</th><th>星期一</th><th>星期二</th><th>星期三</th></tr>
+              <tr><th>第1-2节<br>08:30-09:55</th><td></td><td></td><td>
+                <div id="slot-3-1">
+                  复变函数<br>17(周)<br>C-201<br>---------------------<br>
+                  数字电路逻辑<br>1-16(周)<br>C-202
+                </div>
+                <div id="slot-3-2">
+                  复变函数<br>教师甲<br>17(周)[01-02节]<br>【教学楼】<br>C-201<br>
+                  ---------------------<br>
+                  数字电路逻辑<br>教师乙<br>1-16(周)[01-02节]<br>【教学楼】<br>C-202
+                </div>
+                <div id="slot-3-4"></div>
+              </td></tr>
+            </table>
+        """.trimIndent()
+        val courses = requireNotNull(JwxtHtml.parseTimetable(html)).courses
+        assertEquals(2, courses.size)
+        val week17 = courses.single { course -> course.weeks.any { 17 in it.start..it.end } }
+        assertEquals("复变函数", week17.name)
+        assertEquals("教师甲", week17.teacher)
+        assertEquals("C-201", week17.room)
+        assertEquals(3, week17.weekday)
+        assertEquals(1, week17.startPeriod)
+        val week16 = courses.single { course -> course.weeks.any { 16 in it.start..it.end } }
+        assertEquals("数字电路逻辑", week16.name)
+        assertEquals("教师乙", week16.teacher)
+        assertEquals("C-202", week16.room)
+    }
+
+    @Test
     fun extractsExamRowsFromDataList() {
         val html = """
             <table id="dataList">

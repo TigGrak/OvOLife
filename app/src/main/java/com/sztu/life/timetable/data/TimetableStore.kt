@@ -16,7 +16,6 @@ class TimetableStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val json = Json {
         ignoreUnknownKeys = true
-        encodeDefaults = true
         explicitNulls = false
     }
 
@@ -54,7 +53,7 @@ class TimetableStore(context: Context) {
     private fun saveLocked(value: Timetable) {
         val before = read()
         generation++
-        val incoming = normalizeTerm(TimetableMerge.normalizeImportMetadata(value))
+        val incoming = normalizeTerm(value)
         val merged = TimetableMerge.mergeExams(before, TimetableMerge.retainCourseIds(before, incoming))
         val stamped = merged.copy(
             revision = TimetableCodec.nextRevision(before.revision, value.revision),
@@ -64,7 +63,7 @@ class TimetableStore(context: Context) {
         ReminderScheduler.save(appContext) {
             check(prefs.edit().apply {
                 if (previousRaw != null) putString(KEY_BACKUP, previousRaw)
-                putString(KEY_TIMETABLE, json.encodeToString(Timetable.serializer(), stamped))
+                putString(KEY_TIMETABLE, TimetableCodec.encode(stamped, json))
             }.commit())
         }
         _timetable.value = stamped

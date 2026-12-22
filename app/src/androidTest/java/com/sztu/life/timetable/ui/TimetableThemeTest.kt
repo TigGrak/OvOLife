@@ -89,7 +89,6 @@ class TimetableThemeTest {
                                 preferences = FeaturePreferences(),
                                 colors = rememberPageColors(),
                                 onImport = {},
-                                onRefresh = {},
                                 refreshing = false,
                                 contentBottomPadding = 0.dp,
                                 modifier = Modifier.testTag("timetable"),

@@ -153,7 +153,6 @@ class TimetableEdgeHapticTest {
                             preferences = FeaturePreferences(),
                             colors = rememberPageColors(),
                             onImport = {},
-                            onRefresh = {},
                             refreshing = false,
                             contentBottomPadding = 0.dp,
                             modifier = Modifier.fillMaxSize().testTag("timetable-body"),

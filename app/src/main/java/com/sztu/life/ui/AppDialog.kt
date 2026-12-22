@@ -217,8 +217,11 @@ fun AppTextField(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
-                    IconButton(onClick = { visible = !visible }) {
-                        Icon(
+                    top.yukonga.miuix.kmp.basic.IconButton(
+                        onClick = { visible = !visible },
+                        modifier = Modifier.padding(end = 8.dp),
+                    ) {
+                        top.yukonga.miuix.kmp.basic.Icon(
                             imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                             contentDescription = stringResource(
                                 if (visible) com.ovolife.app.R.string.password_hide else com.ovolife.app.R.string.password_show,
@@ -283,8 +286,8 @@ fun AppTextField(
                     outputTransformation = if (password && !visible) PasswordMask else null,
                     trailingIcon = if (password) {
                     {
-                        IconButton(onClick = { visible = !visible }) {
-                            Icon(
+                        top.yukonga.miuix.kmp.basic.IconButton(onClick = { visible = !visible }) {
+                            top.yukonga.miuix.kmp.basic.Icon(
                                 imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                 contentDescription = if (visible) "隐藏密码" else "显示密码",
                                 tint = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackgroundVariant,

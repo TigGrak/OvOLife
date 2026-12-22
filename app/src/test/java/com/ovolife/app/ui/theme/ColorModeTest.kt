@@ -7,8 +7,8 @@ import org.junit.Test
 
 class ColorModeTest {
     @Test
-    fun legacyAmoledValueMigratesToDark() {
-        assertEquals(ColorMode.DARK, ColorMode.fromValue(6))
+    fun unknownModeUsesSystemDefault() {
+        assertEquals(ColorMode.SYSTEM, ColorMode.fromValue(6))
         assertTrue(ColorMode.DARK.isDark)
         assertFalse("AMOLED is no longer a selectable mode", ColorMode.entries.any { it.value == 6 })
         assertFalse(ColorMode.DARK.isMonet)

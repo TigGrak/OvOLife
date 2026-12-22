@@ -138,8 +138,12 @@ private const val UPDATE_DIALOG_EXIT_MILLIS = 320L
 
 class MainActivity : ComponentActivity() {
 
-    private val intentState = MutableStateFlow(0)
     private val pendingPage = MutableStateFlow(-1)
+
+    override fun onStop() {
+        super.onStop()
+        com.ovolife.app.templateApp.services.campusCard.onAppStopped()
+    }
 
     override fun onResume() {
         super.onResume()
@@ -150,39 +154,32 @@ class MainActivity : ComponentActivity() {
         ) {
             preferences.update { it.copy(notificationsEnabled = false) }
         }
-        com.sztu.life.notification.ReminderScheduler.reschedule(this)
-        runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(this) }
-        val updatePrefs = getSharedPreferences("ovolife_update", MODE_PRIVATE)
-        if (updatePrefs.getBoolean("pending_install", false)) {
-            updatePrefs.edit().putBoolean("pending_install", false).apply()
-            // Only retry automatically when permission is already granted; otherwise the user
-            // would be bounced back to the system settings screen on every resume.
-            if (packageManager.canRequestPackageInstalls()) {
-                com.ovolife.app.ui.util.UpdateDownloader.install(this)
-            }
-        }
+        com.ovolife.app.templateApp.services.refreshOnResume()
         if (!com.ovolife.app.templateApp.services.updateCheckDone) {
             // Silent retry: only increments after a failed previous check; success sets done.
             com.ovolife.app.templateApp.services.updateCheckTrigger.value -= 1
         }
-        val pendingUrl = updatePrefs.getString("pending_download_url", null)
-        val pendingAt = updatePrefs.getLong("pending_download_time", 0L)
-        val pendingSha = updatePrefs.getString("pending_download_sha256", null)
-        if (!pendingUrl.isNullOrBlank() && System.currentTimeMillis() - pendingAt < 5 * 60_000L &&
-            packageManager.canRequestPackageInstalls()
-        ) {
-            updatePrefs.edit()
-                .remove("pending_download_url")
-                .remove("pending_download_sha256")
-                .remove("pending_download_time")
-                .apply()
-            com.ovolife.app.ui.util.UpdateDownloader.start(this, pendingUrl, pendingSha)
-        }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        UpdateDownloader.onResumed(this)
+    }
+
+    override fun onPause() {
+        UpdateDownloader.onPaused(this)
+        super.onPause()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingPage.value = widgetPageOnEntry(intent, com.ovolife.app.templateApp.services.campusCard)
+        savedInstanceState?.getString("pendingConsentLogin")?.let { saved ->
+            com.sztu.life.session.SessionKind.entries.firstOrNull { it.name == saved }?.let {
+                templateApp.services.consent.request(it)
+            }
+        }
+        pendingPage.value = savedInstanceState?.getInt("pendingPage", -1)
+            ?: widgetPageOnEntry(intent, templateApp.services.campusCard)
 
         setContent {
             val viewModel = viewModel<MainActivityViewModel>()
@@ -213,6 +210,16 @@ class MainActivity : ComponentActivity() {
             }
 
             val scheduleReviews = remember { ScheduleReviewHost() }
+            // MainScreen may be detached while a secondary destination is visible.
+            // Unwind here, before the pager gets to consume the QR request.
+            LaunchedEffect(navigator) {
+                pendingPage.collect { page ->
+                    if (page == 1 && navigator.current() != Route.Main) {
+                        scheduleReviews.interruptForCard()
+                        navigator.popUntil { it == Route.Main }
+                    }
+                }
+            }
             CompositionLocalProvider(
                 LocalScheduleReviewHost provides scheduleReviews,
                 LocalDialogTransitions provides remember { DialogTransitions() },
@@ -253,6 +260,18 @@ class MainActivity : ComponentActivity() {
                             },
                         ) {
                             entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
+                            entry<Route.Wallet>(swipeDismiss = scheduleSwipe) {
+                                com.sztu.life.campuscard.WalletPage(templateApp.services.wallet)
+                            }
+                            entry<Route.Terms>(swipeDismiss = swipeDismiss) {
+                                com.ovolife.app.ui.screen.about.LegalPage(terms = true)
+                            }
+                            entry<Route.OpenSource>(swipeDismiss = swipeDismiss) {
+                                com.ovolife.app.ui.screen.about.LegalPage(terms = false)
+                            }
+                            entry<Route.License>(swipeDismiss = swipeDismiss) {
+                                com.ovolife.app.ui.screen.about.LegalPage(terms = false, license = true)
+                            }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen() }
                             entry<Route.ScheduleEditor>(swipeDismiss = scheduleSwipe) { route ->
@@ -263,6 +282,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         ScheduleReviewOverlay(scheduleReviews)
+                        com.ovolife.app.ui.screen.about.ConsentHost()
                     }
 
                     // Page top bars already apply their own status-bar insets. Keep the outer
@@ -294,13 +314,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("pendingPage", pendingPage.value)
+        outState.putString("pendingConsentLogin", templateApp.services.consent.state.value.pending?.name)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         val page = widgetPageOnEntry(intent, com.ovolife.app.templateApp.services.campusCard)
         if (page in 0..2) pendingPage.value = page
-        // Increment intentState to trigger LaunchedEffect re-execution
-        intentState.value += 1
     }
 }
 
@@ -322,16 +346,40 @@ fun MainScreen(
     val updateCheckFailedText = stringResource(R.string.update_check_failed)
     var updateInfo by remember { mutableStateOf<LatestVersionInfo?>(null) }
     var updateDialogVisible by remember { mutableStateOf(false) }
-    var pendingUpdateDownload by remember { mutableStateOf<LatestVersionInfo?>(null) }
     val checkScope = rememberCoroutineScope()
+    // Keep just the user-approved asset across permission dialogs and activity recreation.
+    var pendingUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingSha by rememberSaveable { mutableStateOf<String?>(null) }
+    fun clearPending() {
+        pendingUrl = null
+        pendingSha = null
+    }
+    fun startPending() {
+        val url = pendingUrl ?: return
+        val digest = pendingSha
+        clearPending()
+        UpdateDownloader.start(context, url, digest)
+    }
+    val sourcesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (context.packageManager.canRequestPackageInstalls()) startPending() else clearPending()
+    }
+    fun requestInstallAccess() {
+        if (pendingUrl == null) return
+        if (context.packageManager.canRequestPackageInstalls()) {
+            startPending()
+        } else {
+            android.widget.Toast.makeText(context, R.string.update_allow_unknown_sources_continue, android.widget.Toast.LENGTH_LONG).show()
+            runCatching { sourcesLauncher.launch(UpdateDownloader.sourcesIntent(context)) }.onFailure {
+                clearPending()
+                android.widget.Toast.makeText(context, R.string.update_installer_unavailable, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        val pending = pendingUpdateDownload
-        pendingUpdateDownload = null
-        if (granted && pending != null) {
-            UpdateDownloader.start(context, pending.downloadUrl, pending.sha256)
-        } else if (!granted) {
+        if (granted) requestInstallAccess() else {
+            clearPending()
             android.widget.Toast.makeText(context, notificationPermissionRequiredText, android.widget.Toast.LENGTH_LONG).show()
         }
     }
@@ -355,7 +403,9 @@ fun MainScreen(
         }
     }
     val updateTrigger by featureServices.updateCheckTrigger.collectAsState()
-    LaunchedEffect(updateTrigger) {
+    val access by featureServices.consent.state.collectAsState()
+    LaunchedEffect(updateTrigger, access.accepted) {
+        if (updateTrigger < 0 && !access.accepted) return@LaunchedEffect
         if (updateTrigger == 0) return@LaunchedEffect
         val silent = updateTrigger < 0
         featureServices.updateCheckTrigger.value = 0
@@ -391,7 +441,8 @@ fun MainScreen(
     }
     val campusLoginTrigger by featureServices.campusLoginTrigger.collectAsState()
     val timetableLoginTrigger by featureServices.timetableLoginTrigger.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    LaunchedEffect(access.card, access.accepted) {
+        if (!access.allows(com.sztu.life.session.SessionKind.CAMPUS_CARD)) return@LaunchedEffect
         if (featureServices.campusStartupRefreshDone) return@LaunchedEffect
         featureServices.campusStartupRefreshDone = true
         // Native HTTP refresh only; no hidden WebView and no password auto-login.
@@ -477,7 +528,7 @@ fun MainScreen(
     }
     val update = updateInfo
     AppDialog(
-        show = updateDialogVisible && update != null,
+        show = updateDialogVisible && update != null && access.step == null && access.pending == null,
         title = stringResource(R.string.update_new_version_title),
         summary = null,
         onDismissRequest = { updateDialogVisible = false },
@@ -500,16 +551,17 @@ fun MainScreen(
                 confirmText = stringResource(R.string.update),
                 onConfirm = {
                     updateDialogVisible = false
+                    pendingUrl = update.downloadUrl
+                    pendingSha = update.sha256
                     val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         androidx.core.content.ContextCompat.checkSelfPermission(
                             context,
                             android.Manifest.permission.POST_NOTIFICATIONS,
                         ) != android.content.pm.PackageManager.PERMISSION_GRANTED
                     if (needsPermission) {
-                        pendingUpdateDownload = update
                         notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     } else {
-                        UpdateDownloader.start(context, update.downloadUrl, update.sha256)
+                        requestInstallAccess()
                     }
                 },
                 dismissText = stringResource(R.string.dialog_later),
@@ -560,10 +612,12 @@ fun MainScreen(
     LaunchedEffect(mainPagerState) {
         snapshotFlow { pagerState.currentPage }.collect { mainPagerState.syncPage() }
     }
-    LaunchedEffect(pending) {
-        if (pending in 0 until MainPagerConfig.PAGE_COUNT) {
+    val ready = pending != 1 || navController.current() == Route.Main
+    LaunchedEffect(pending, ready) {
+        if (ready && pending in 0 until MainPagerConfig.PAGE_COUNT) {
             pagerState.scrollToPage(pending)
-            pendingPage.value = -1
+            mainPagerState.syncPage()
+            pendingPage.compareAndSet(pending, -1)
         }
     }
     MainScreenBackHandler(mainPagerState, navController)
@@ -589,9 +643,10 @@ fun MainScreen(
                 ) { page ->
                     if (contentReady || page == pagerState.settledPage) {
                         when (page) {
-                            TIMETABLE_TAB -> TimetablePager(templateApp.services, timetableLoginTrigger, bottomInnerPadding)
+                            TIMETABLE_TAB -> TimetablePager(templateApp.services, timetableLoginTrigger, bottomInnerPadding, active = pagerState.settledPage == TIMETABLE_TAB)
                             1 -> CampusCardPager(
                                 controller = featureServices.campusCard,
+                                onBalance = { navController.push(Route.Wallet) },
                                 loginTrigger = campusLoginTrigger,
                                 active = pagerState.settledPage == 1,
                                 contentBottomPadding = bottomInnerPadding,

@@ -7,6 +7,7 @@
     <string name="settings_theme_pure_black_summary">Use a pure black background in dark mode</string>
     <string name="app_name" translatable="false">OvOLife</string>
     <string name="about_source_link">View source on %1$s</string>
+    <string name="about_user_guide">User guide</string>
     <string name="home">Home</string>
     <string name="confirm">Confirm</string>
     <string name="search">Search</string>
@@ -187,7 +188,7 @@
     <string name="timetable_refresh_removed">Updated: %1$d courses removed</string>
     <string name="timetable_refresh_added_removed">Updated: %1$d added, %2$d removed</string>
     <string name="timetable_refresh_failed">Timetable refresh failed</string>
-    <string name="timetable_manual_import_action">Import from web page</string>
+    <string name="timetable_manual_import_action">Import manually</string>
     <string name="timetable_week_number">Week %1$d</string>
     <string name="timetable_jump_current_week">Back to this week</string>
     <string name="timetable_refresh_action">Refresh timetable</string>
@@ -280,7 +281,6 @@
     <string name="widget_toggle_day">Switch between today and tomorrow</string>
     <string name="widget_open_campus_code">Open campus code</string>
     <string name="widget_no_classes">No classes</string>
-    <string name="login_timetable_save_notice">After sign-in, your academic account and password are encrypted and saved on this device.</string>
     <string name="login_remember_failed">Signed in, but sign-in details could not be saved</string>
     <string name="login_forget_failed">Could not remove saved sign-in details</string>
     <string name="settings_forget_timetable_login">Forget saved academic sign-in</string>
@@ -368,12 +368,51 @@
     <string name="schedule_hour">Hour</string>
     <string name="schedule_minute">Minute</string>
     <string name="reminder_live_time">Starts at %1$s</string>
-    <string name="reminder_live_settings">Live Updates system settings</string>
-    <string name="reminder_live_settings_unavailable">Live Updates settings are unavailable on this device</string>
     <string name="reminder_live_close">Dismiss reminder</string>
     <string name="reminder_live_countdown">%1$d min</string>
     <string name="reminder_live_started">Started</string>
-    <string name="reminder_live_settings_summary">Reminders request Live Updates automatically when allowed.</string>
+    <string name="campus_auto_refreshing">Refreshing campus code…</string>
+    <string name="wallet_pull">Pull down to refresh</string>
+    <string name="wallet_release">Release to refresh</string>
+    <string name="wallet_refreshing">Refreshing…</string>
+    <string name="wallet_refresh_failed">Refresh failed</string>
+    <string name="wallet_refreshed">Refreshed</string>
+    <string name="wallet_title">Transactions</string>
+    <string name="wallet_detail">Payment details</string>
+    <string name="wallet_income">Income</string>
+    <string name="wallet_expense">Spending</string>
+    <string name="wallet_month">Select month</string>
+    <string name="wallet_empty">No transactions this month</string>
+    <string name="wallet_expired">Sign in to your campus card again</string>
+    <string name="wallet_failed">Update failed</string>
+    <string name="wallet_sync">Sync all months</string>
+    <string name="wallet_stop">Stop syncing</string>
+    <string name="wallet_unit">Merchant</string>
+    <string name="wallet_time">Payment time</string>
+    <string name="wallet_order">Order number</string>
+    <string name="wallet_serial">Wallet reference</string>
+    <string name="wallet_status">Status</string>
+    <string name="wallet_balance">Balance after transaction (CNY)</string>
+    <string name="wallet_missing">Additional details unavailable</string>
+    <string name="wallet_sync_failed">Some months could not be synced</string>
+    <string name="wallet_done">Sync complete</string>
+    <string name="wallet_unknown">Other transaction</string>
+    <string name="legal_terms">Terms of use</string>
+    <string name="legal_source">Open source</string>
+    <string name="legal_welcome">Welcome to OvOLife</string>
+    <string name="legal_summary">OvOLife is a free, open-source tool independent of SZTU. It has no official affiliation or endorsement.\n\nYour device signs in directly with the school. After a successful import via the academic login card, credentials are encrypted and stored locally. The developer does not collect campus credentials, schedules or transactions.\n\nProvided as is. Check official records for classes, exams and payments.</string>
+    <string name="legal_choice">Accept the terms and privacy statement to sign in. Local features remain available if you decline.</string>
+    <string name="legal_accept">Agree and continue</string>
+    <string name="legal_decline">Decline</string>
+    <string name="legal_card_title">Campus card access</string>
+    <string name="legal_card_summary">To display your campus code, balance and transactions, this device contacts the campus card platform directly. Recent transactions are fetched after sign-in. Lists and monthly totals are encrypted locally. Individual details are fetched on demand and not cached.\n\nTransactions may reveal spending habits. Protect your device and active code against unauthorized use.</string>
+    <string name="legal_card_choice">Declining only disables campus card access.</string>
+    <string name="legal_inactive">Consent not granted</string>
+    <string name="legal_manage">Consent</string>
+    <string name="legal_withdraw">Withdraw consent</string>
+    <string name="legal_withdraw_detail">Sign out of both campus systems, remove stored credentials and transaction caches, and stop campus sync. Imported classes and personal events are kept.</string>
+    <string name="legal_license">Project license</string>
+    <string name="legal_license_read">Read the full license offline</string>
 </resources>
 
 

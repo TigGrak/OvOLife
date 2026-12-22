@@ -1,5 +1,6 @@
 package com.sztu.life.timetable.data
 
+import com.sztu.life.SnapshotCodec
 import android.content.Context
 import android.util.AtomicFile
 import com.sztu.life.notification.ReminderScheduler
@@ -26,7 +27,7 @@ class PersonalScheduleStore(context: Context) {
                     val current = read(file)
                     val next = transform(current)
                     if (next != current) ReminderScheduler.save(app) {
-                        val bytes = json.encodeToString(PersonalSchedule.serializer(), next).toByteArray(Charsets.UTF_8)
+                        val bytes = SnapshotCodec.encode(json.encodeToString(PersonalSchedule.serializer(), next))
                         val output = file.startWrite()
                         try {
                             output.write(bytes)
@@ -57,7 +58,7 @@ class PersonalScheduleStore(context: Context) {
                 if (file.baseFile.exists()) throw missing
                 return PersonalSchedule()
             }
-            val state = json.decodeFromString(PersonalSchedule.serializer(), raw.toString(Charsets.UTF_8))
+            val state = json.decodeFromString(PersonalSchedule.serializer(), SnapshotCodec.decode(raw))
             check(state.version == 1)
             return state
         }

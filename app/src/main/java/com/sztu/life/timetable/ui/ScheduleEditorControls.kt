@@ -1,5 +1,6 @@
 package com.sztu.life.timetable.ui
 
+import com.ovolife.app.ui.component.dialog.MiuixDialogGroup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -119,7 +120,6 @@ internal fun ScheduleFormPage(
     onSave: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val wide = isWideThemeWindow()
     val save = @Composable {
         AnimatedVisibility(visible = canSave) {
             val label = stringResource(R.string.dialog_save)
@@ -131,6 +131,25 @@ internal fun ScheduleFormPage(
             }
         }
     }
+    DetailPageScaffold(title, onBack, save) { modifier, inner, _ ->
+        if (LocalUiMode.current == UiMode.Miuix) {
+            Column(modifier.verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .padding(inner).padding(bottom = 12.dp), content = content)
+        } else {
+            Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        }
+    }
+}
+
+@Composable
+internal fun DetailPageScaffold(
+    title: String,
+    onBack: () -> Unit,
+    action: @Composable () -> Unit,
+    content: @Composable (Modifier, PaddingValues, top.yukonga.miuix.kmp.basic.ScrollBehavior?) -> Unit,
+) {
+    val wide = isWideThemeWindow()
     val safe = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     when (LocalUiMode.current) {
         UiMode.Miuix -> {
@@ -148,7 +167,7 @@ internal fun ScheduleFormPage(
                             // Keep the compact title's measured insets symmetric, even when
                             // Save is hidden. The toolbar applies its native compact ellipsis.
                             Box(Modifier.width(GlassTopAppBarDefaults.ButtonSize), contentAlignment = Alignment.Center) {
-                                save()
+                                action()
                             }
                         },
                         navigationIcon = {
@@ -170,13 +189,8 @@ internal fun ScheduleFormPage(
             ) { inner ->
                 Box(Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
                     contentAlignment = Alignment.TopCenter) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().navigationBarsPadding().imePadding()
-                            .scrollEndHaptic().overScrollTopAppBar(scroll).nestedScroll(scroll.nestedScrollConnection)
-                            .verticalScroll(rememberScrollState(), overscrollEffect = null)
-                            .padding(inner).padding(bottom = 12.dp),
-                        content = content,
-                    )
+                    content(Modifier.fillMaxSize().navigationBarsPadding().imePadding()
+                            .scrollEndHaptic().overScrollTopAppBar(scroll).nestedScroll(scroll.nestedScrollConnection), inner, scroll)
                 }
             }
         }
@@ -192,7 +206,7 @@ internal fun ScheduleFormPage(
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                             }
                         },
-                        actions = { save() },
+                        actions = { action() },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surface,
                             scrolledContainerColor = MaterialTheme.colorScheme.surface,
@@ -203,12 +217,8 @@ internal fun ScheduleFormPage(
                 contentWindowInsets = safe,
             ) { inner ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(inner).navigationBarsPadding().imePadding()
-                            .nestedScroll(scroll.nestedScrollConnection).verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
-                    )
+                    content(Modifier.fillMaxSize().padding(inner).navigationBarsPadding().imePadding()
+                            .nestedScroll(scroll.nestedScrollConnection), PaddingValues(0.dp), null)
                 }
             }
         }
@@ -245,6 +255,12 @@ private val scheduleRowShape = RoundedCornerShape(0.dp)
 private val scheduleRowShapes = ListItemShapes(
     scheduleRowShape, scheduleRowShape, scheduleRowShape, scheduleRowShape, scheduleRowShape, scheduleRowShape,
 )
+
+@Composable
+internal fun ScheduleDialogRows(content: @Composable ColumnScope.() -> Unit) {
+    if (LocalUiMode.current == UiMode.Miuix) MiuixDialogGroup(content = content)
+    else ScheduleRowGroup(content)
+}
 
 @Composable
 internal fun ScheduleRowGroup(content: @Composable ColumnScope.() -> Unit) {
@@ -286,17 +302,19 @@ internal fun ScheduleMaterialRow(content: @Composable (ListItemColors) -> Unit) 
 
 @Composable
 internal fun EditorRow(label: String, value: String, action: (() -> Unit)? = null) {
+    // An empty subtitle still reserves a second line in Miuix.
+    val summary = value.takeIf { it.isNotBlank() }
     if (LocalUiMode.current == UiMode.Miuix) {
         if (action != null) {
-            ArrowPreference(title = label, summary = value, onClick = action)
+            ArrowPreference(title = label, summary = summary, onClick = action)
         } else {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 MiuixText(label)
-                if (value.isNotBlank()) MiuixText(value, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                if (summary != null) MiuixText(summary, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             }
         }
     } else ScheduleMaterialRow { colors ->
-        val supporting = value.takeIf { it.isNotEmpty() }?.let { text -> @Composable { Text(text) } }
+        val supporting = summary?.let { text -> @Composable { Text(text) } }
         if (action != null) {
             SegmentedListItem(
                 onClick = action, colors = colors, headlineContent = { Text(label) },
@@ -390,7 +408,7 @@ internal fun EditorAction(label: String, restore: Boolean, enabled: Boolean, onC
 }
 
 @Composable
-internal fun ConflictNotice(message: String) {
+internal fun ConflictNotice(message: String, inset: Boolean = true, miuixContainer: Color? = null) {
     val miuix = LocalUiMode.current == UiMode.Miuix
     val accent = if (miuix) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer
     val modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
@@ -406,18 +424,30 @@ internal fun ConflictNotice(message: String) {
             }
         }
     }
-    if (miuix) MiuixCard(modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { row() }
-    else TonalCard(modifier, containerColor = MaterialTheme.colorScheme.secondaryContainer) { row() }
+    if (miuix) {
+        MiuixCard(
+            modifier = if (inset) modifier.padding(horizontal = 12.dp, vertical = 4.dp) else modifier,
+            colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(
+                color = miuixContainer ?: MiuixTheme.colorScheme.surfaceContainer,
+            ),
+        ) { row() }
+    } else {
+        TonalCard(modifier, containerColor = MaterialTheme.colorScheme.secondaryContainer) { row() }
+    }
 }
 
 @Composable
 internal fun EditorHint(value: String, error: Boolean = false) {
+    if (error) {
+        ConflictNotice(value)
+        return
+    }
     if (LocalUiMode.current == UiMode.Miuix) {
-        MiuixText(value, Modifier.padding(horizontal = 12.dp), color = if (error) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        MiuixText(value, Modifier.padding(horizontal = 12.dp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             style = MiuixTheme.textStyles.body2)
     } else {
         Text(value, Modifier.padding(horizontal = 12.dp),
-            color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall)
     }
 }

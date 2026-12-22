@@ -1,5 +1,6 @@
 package com.ovolife.app.ui.component.miuix
 
+import com.ovolife.app.ui.component.dialog.MiuixDialogGroup
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -8,9 +9,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Share
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
+import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -80,66 +82,68 @@ fun SendLogDialog(
                 textAlign = TextAlign.Center,
                 color = colorScheme.onSurface
             )
-            ArrowPreference(
-                title = stringResource(id = R.string.save_log),
-                startAction = {
-                    Icon(
-                        Icons.Rounded.Save,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 16.dp),
-                        tint = colorScheme.onSurface
-                    )
-                },
-                onClick = {
-                    val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH_mm")
-                    val current = LocalDateTime.now().format(formatter)
-                    exportBugreportLauncher.launch("OvOLife_bugreport_${current}.txt.gz")
-                    onDismissRequest()
-                },
-                insideMargin = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
-            )
-            ArrowPreference(
-                title = stringResource(id = R.string.send_log),
-                startAction = {
-                    Icon(
-                        Icons.Rounded.Share,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 16.dp),
-                        tint = colorScheme.onSurface
-                    )
-                },
-                onClick = {
-                    scope.launch {
-                        onDismissRequest()
-                        val bugreport = loadingDialog.withLoading {
-                            withContext(Dispatchers.IO) {
-                                getBugreportFile(context)
-                            }
-                        }
-
-                        val uri: Uri =
-                            FileProvider.getUriForFile(
-                                context,
-                                "${BuildConfig.APPLICATION_ID}.fileprovider",
-                                bugreport
-                            )
-
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            setDataAndType(uri, "application/gzip")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-
-                        context.startActivity(
-                            Intent.createChooser(
-                                shareIntent,
-                                sendLogText
-                            )
+            MiuixDialogGroup(Modifier.padding(horizontal = 24.dp)) {
+                ArrowPreference(
+                    title = stringResource(id = R.string.save_log),
+                    startAction = {
+                        Icon(
+                            MiuixIcons.Symbol.ArrowDown.toImageVector(),
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 4.dp),
+                            tint = colorScheme.onSurface
                         )
-                    }
-                },
-                insideMargin = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
-            )
+                    },
+                    onClick = {
+                        val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH_mm")
+                        val current = LocalDateTime.now().format(formatter)
+                        exportBugreportLauncher.launch("OvOLife_bugreport_${current}.txt.gz")
+                        onDismissRequest()
+                    },
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                )
+                ArrowPreference(
+                    title = stringResource(id = R.string.send_log),
+                    startAction = {
+                        Icon(
+                            MiuixIcons.Symbol.SystemUpdate.toImageVector(),
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 4.dp),
+                            tint = colorScheme.onSurface
+                        )
+                    },
+                    onClick = {
+                        scope.launch {
+                            onDismissRequest()
+                            val bugreport = loadingDialog.withLoading {
+                                withContext(Dispatchers.IO) {
+                                    getBugreportFile(context)
+                                }
+                            }
+
+                            val uri: Uri =
+                                FileProvider.getUriForFile(
+                                    context,
+                                    "${BuildConfig.APPLICATION_ID}.fileprovider",
+                                    bugreport
+                                )
+
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                setDataAndType(uri, "application/gzip")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+
+                            context.startActivity(
+                                Intent.createChooser(
+                                    shareIntent,
+                                    sendLogText
+                                )
+                            )
+                        }
+                    },
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
             GlassDialogButton(
                 onClick = onDismissRequest,
                 modifier = Modifier

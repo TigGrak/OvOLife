@@ -1,6 +1,8 @@
 package com.sztu.life.timetable.ui
 
 import com.ovolife.app.ui.navigation3.Route
+import com.sztu.life.timetable.domain.EventDraft
+import com.sztu.life.timetable.domain.SchedulePlan
 import com.sztu.life.timetable.domain.PersonalSchedule
 import org.junit.Assert.*
 import org.junit.Test
@@ -67,5 +69,25 @@ class ScheduleReviewHostTest {
         session.commit()
         assertEquals(2, commits)
         assertFalse(session.failed)
+    }
+
+    @Test fun widgetDismissesReviewAndOnlyRestoresMatchingEditsOnce() {
+        val host = ScheduleReviewHost()
+        val initial = EventDraft("", "Study", "", "", SchedulePlan(emptySet(), emptyList()))
+        val edited = initial.copy(note = "uncommitted")
+        host.present(review())
+        host.track(route, "a", initial, edited)
+        host.interruptForCard()
+        host.forget(route)
+        assertNull(host.active)
+        assertEquals(edited, host.resume(route, "a", initial))
+        assertEquals(initial, host.resume(route, "a", initial))
+        host.track(route, "a", initial, edited)
+        host.interruptForCard()
+        assertEquals(initial, host.resume(route, "b", initial))
+        host.track(route, "a", initial, edited)
+        host.interruptForCard()
+        val changed = initial.copy(name = "New")
+        assertEquals(changed, host.resume(route, "a", changed))
     }
 }

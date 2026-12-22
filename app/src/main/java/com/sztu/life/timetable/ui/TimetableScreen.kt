@@ -1,6 +1,11 @@
 package com.sztu.life.timetable.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -51,15 +56,13 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.progressSemantics
+import com.sztu.life.ui.SignInPrompt
+import com.sztu.life.ui.PageText
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton as MaterialThemeButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -103,7 +106,6 @@ import com.sztu.life.timetable.domain.WeekMath
 import com.sztu.life.timetable.model.Course
 import com.sztu.life.timetable.model.Timetable
 import com.sztu.life.ui.KitTopBarIconButton
-import com.sztu.life.ui.KitTopBarRefreshButton
 import com.sztu.life.ui.PageColors
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -139,13 +141,15 @@ private fun rememberTimetableClock(): kotlinx.datetime.LocalDateTime {
     val snapshot = remember {
         mutableStateOf(WeekMath.localDateTime())
     }
-    DisposableEffect(app) {
+    LifecycleStartEffect(app) {
+        snapshot.value = WeekMath.localDateTime()
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
                 snapshot.value = WeekMath.localDateTime()
             }
         }
         val timeChanges = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_TIME_TICK)
             addAction(android.content.Intent.ACTION_TIME_CHANGED)
             addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED)
             addAction(android.content.Intent.ACTION_DATE_CHANGED)
@@ -153,15 +157,7 @@ private fun rememberTimetableClock(): kotlinx.datetime.LocalDateTime {
         androidx.core.content.ContextCompat.registerReceiver(
             app, receiver, timeChanges, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        onDispose { app.unregisterReceiver(receiver) }
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            // Align to the next wall-clock minute, including midnight. Date and
-            // time are sampled together so the marker can't jump onto yesterday.
-            kotlinx.coroutines.delay(60_000L - Math.floorMod(System.currentTimeMillis(), 60_000L))
-            snapshot.value = WeekMath.localDateTime()
-        }
+        onStopOrDispose { app.unregisterReceiver(receiver) }
     }
     return snapshot.value
 }
@@ -172,7 +168,6 @@ fun TimetableContent(
     preferences: FeaturePreferences,
     colors: PageColors,
     onImport: () -> Unit,
-    onRefresh: () -> Unit,
     refreshing: Boolean,
     contentBottomPadding: Dp,
     modifier: Modifier = Modifier,
@@ -185,7 +180,9 @@ fun TimetableContent(
     val timetableClock = rememberTimetableClock()
     val today = timetableClock.date
     val nowTime = timetableClock.time
-    val window = ScheduleWindow.of(timetable, preferences.semesterStart, local, today)
+    val window = remember(timetable, preferences.semesterStart, local, today) {
+        ScheduleWindow.of(timetable, preferences.semesterStart, local, today)
+    }
     val firstMonday = window.firstMonday
     val maxWeek = window.maxWeek
     val scheduleByWeek = remember(timetable, local, window) {
@@ -225,14 +222,25 @@ fun TimetableContent(
     LaunchedEffect(firstMonday, today, todayPage, savedDate) {
         val todayKey = "$firstMonday|$today|$todayPage"
         val saved = WeekMath.parseDate(savedDate)?.takeIf(window::includes)
-        if (saved != null) {
-            weekPagerState.scrollToPage(window.weekOf(saved) - 1)
-            selectedDay = saved.dayOfWeek.ordinal + 1
-        } else if (lastTodayKey.isNotEmpty() && lastTodayKey != todayKey) {
-            weekPagerState.scrollToPage(todayPage)
+        val target = when {
+            saved != null -> window.weekOf(saved) - 1
+            lastTodayKey.isNotEmpty() && lastTodayKey != todayKey -> todayPage
+            else -> null
         }
         lastTodayKey = todayKey
+        if (saved != null) selectedDay = saved.dayOfWeek.ordinal + 1
         if (savedDate.isNotEmpty()) onSavedDateConsumed()
+        // Consuming the editor result recomposes this effect. Let the pager own the
+        // movement so a new gesture can cancel it without replaying the saved date.
+        if (target != null && target != weekPagerState.currentPage) {
+            scope.launch {
+                if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    weekPagerState.animateScrollToPage(target)
+                } else {
+                    weekPagerState.scrollToPage(target)
+                }
+            }
+        }
     }
 
     val isMaterial = LocalUiMode.current == UiMode.Material
@@ -329,9 +337,7 @@ fun TimetableContent(
                     colors = colors,
                     isCurrentWeek = week == currentWeek,
                     hasTimetable = hasSchedule,
-                    refreshing = refreshing,
                     onWeekClick = { showWeekPicker = true },
-                    onRefresh = onRefresh,
                     onAdd = onAdd?.let { add -> { add(dates[selectedDay.coerceIn(1, visibleDays) - 1]) } },
                     onJumpToCurrentWeek = onJumpToCurrentWeek,
                 )
@@ -343,17 +349,16 @@ fun TimetableContent(
                     colors = colors,
                     isCurrentWeek = week == currentWeek,
                     hasTimetable = hasSchedule,
-                    refreshing = refreshing,
                     scrolled = sharedGridScroll.canScrollBackward,
                     backdrop = headerBackdrop,
                     onWeekClick = { showWeekPicker = true },
-                    onRefresh = onRefresh,
                     onAdd = onAdd?.let { add -> { add(dates[selectedDay.coerceIn(1, visibleDays) - 1]) } },
                     onJumpToCurrentWeek = onJumpToCurrentWeek,
                     weekdayStrip = weekdayStrip,
                 )
             }
         }
+        RefreshProgress(refreshing, Modifier.offset(y = headerInset))
     }
 
     WeekPickerDialog(
@@ -375,7 +380,7 @@ fun TimetableContent(
         onDismissRequest = { choosing = false },
     ) {
         Column(Modifier.fillMaxWidth().heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-            ScheduleRowGroup {
+            ScheduleDialogRows {
                 candidates.forEachIndexed { index, candidate ->
                     if (index > 0) ScheduleRowDivider()
                     val detail = listOf(candidate.time.label(), candidate.room, candidate.course?.teacher.orEmpty())
@@ -407,11 +412,9 @@ private fun MiuixTimetableHeader(
     colors: PageColors,
     isCurrentWeek: Boolean,
     hasTimetable: Boolean,
-    refreshing: Boolean,
     scrolled: Boolean,
     backdrop: LayerBackdrop?,
     onWeekClick: () -> Unit,
-    onRefresh: () -> Unit,
     onAdd: (() -> Unit)?,
     onJumpToCurrentWeek: () -> Unit,
     weekdayStrip: @Composable () -> Unit,
@@ -448,7 +451,7 @@ private fun MiuixTimetableHeader(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
-                            Icon(
+                            top.yukonga.miuix.kmp.basic.Icon(
                                 imageVector = Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = null,
                                 tint = colors.onSurfaceVariant,
@@ -486,12 +489,6 @@ private fun MiuixTimetableHeader(
                             )
                         }
                         if (onAdd != null) ScheduleAddButton(onAdd, glass = true)
-                        KitTopBarRefreshButton(
-                            refreshing = refreshing,
-                            contentDescription = stringResource(R.string.timetable_refresh_action),
-                            onRefresh = onRefresh,
-                            roundFeedback = true,
-                        )
                     }
                 }
             },
@@ -522,6 +519,8 @@ private fun WeekGrid(
         ScheduleResolver.layoutDay(day)
     } }
     val hourCount = 24
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val hourLabels = remember(locale) { List(hourCount) { "%02d:00".format(locale, it) } }
     val axisWidth = 26.dp
     val gridRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val clickItems by rememberUpdatedState(onItemClick)
@@ -534,20 +533,18 @@ private fun WeekGrid(
             val density = androidx.compose.ui.platform.LocalDensity.current
             LaunchedEffect(viewport, hourCount) {
                 if (com.ovolife.app.templateApp.services.timetableAutoCentered) return@LaunchedEffect
-                val position = (WeekMath.now().hour * 60 + WeekMath.now().minute) / 60f
-                if (position != null) {
-                    val target = with(density) {
-                        (topInset + hourHeight * position - (viewport - bottomInset) / 2).toPx()
-                    }
-                    val maxScroll = with(density) {
-                        (topInset + hourHeight * hourCount + bottomInset - viewport).toPx()
-                    }
-                    gridScroll.animateScrollTo(
-                        target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)),
-                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 550),
-                    )
-                    com.ovolife.app.templateApp.services.timetableAutoCentered = true
+                val position = WeekMath.now().let { (it.hour * 60 + it.minute) / 60f }
+                val target = with(density) {
+                    (topInset + hourHeight * position - (viewport - bottomInset) / 2).toPx()
                 }
+                val maxScroll = with(density) {
+                    (topInset + hourHeight * hourCount + bottomInset - viewport).toPx()
+                }
+                gridScroll.animateScrollTo(
+                    target.toInt().coerceIn(0, maxScroll.toInt().coerceAtLeast(0)),
+                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 550),
+                )
+                com.ovolife.app.templateApp.services.timetableAutoCentered = true
             }
             Box(
                 modifier = Modifier
@@ -584,31 +581,32 @@ private fun WeekGrid(
                 ) {
                     val columnWidth = (maxWidth - axisWidth) / days.size
             val todayIndex = days.indexOfFirst { dates[it - 1] == today }
-            val isCurrentWeek = today in dates
-            val nowMinutes = nowTime.hour * 60 + nowTime.minute
-            val timePosition = nowMinutes / 60f
-            val selectedIndex = days.indexOf(selectedDay)
-            if (selectedIndex >= 0 && selectedIndex != todayIndex) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = axisWidth + columnWidth * selectedIndex, y = topInset)
-                        .width(columnWidth)
-                        .height(hourHeight * hourCount)
-                        .background(colors.primary.copy(alpha = 0.06f)),
-                )
-            }
-            if (todayIndex >= 0) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = axisWidth + columnWidth * todayIndex, y = topInset)
-                        .width(columnWidth)
-                        .height(hourHeight * hourCount)
-                        .background(colors.primary.copy(alpha = 0.12f)),
+            val highlights = days.mapIndexed { index, day ->
+                animateFloatAsState(
+                    when {
+                        index == todayIndex -> .12f
+                        day == selectedDay -> .06f
+                        else -> 0f
+                    },
+                    tween(highlightDuration()), label = "Day column highlight",
                 )
             }
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val axisPx = axisWidth.toPx()
                 val hourPx = hourHeight.toPx()
+                highlights.forEachIndexed { index, opacity ->
+                    if (opacity.value > 0f) {
+                        val column = columnWidth.toPx()
+                        val x = axisWidth.toPx() + column * index
+                        drawRect(
+                            colors.primary.copy(alpha = opacity.value),
+                            topLeft = androidx.compose.ui.geometry.Offset(
+                                if (gridRtl) size.width - x - column else x, topInset.toPx(),
+                            ),
+                            size = androidx.compose.ui.geometry.Size(column, hourPx * hourCount),
+                        )
+                    }
+                }
                 val lineColor = colors.outline.copy(alpha = if (isMaterial) 0.16f else 0.26f)
                 val stroke = (if (isMaterial) 0.5.dp else 0.7.dp).toPx()
                 for (hour in 0..hourCount) {
@@ -644,8 +642,8 @@ private fun WeekGrid(
                         .width(axisWidth),
                     contentAlignment = Alignment.TopCenter,
                 ) {
-                    Text(
-                        text = if (hour == hourCount) "24:00" else "%02d:00".format(hour),
+                    PageText(
+                        text = if (hour == hourCount) "24:00" else hourLabels[hour],
                         fontSize = 5.sp,
                         lineHeight = 7.sp,
                         color = colors.onSurfaceVariant.copy(alpha = 0.7f),
@@ -687,7 +685,7 @@ private fun WeekGrid(
                             .padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 3.dp),
                     ) {
                         if (compact && labeled) {
-                            Text(item.name, Modifier.align(Alignment.CenterStart), color = colors.onBackground,
+                            PageText(item.name, Modifier.align(Alignment.CenterStart), color = colors.onBackground,
                                 fontSize = 8.sp, lineHeight = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         } else if (!compact) BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val lineHeightDp = 10.dp
@@ -700,7 +698,7 @@ private fun WeekGrid(
                                 ).toInt().coerceIn(2, 12)
                             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                                 if (startTime.isNotBlank()) {
-                                    Text(
+                                    PageText(
                                         text = startTime,
                                         fontSize = 6.5.sp,
                                         lineHeight = 7.sp,
@@ -708,7 +706,7 @@ private fun WeekGrid(
                                         maxLines = 1,
                                     )
                                 }
-                                Text(
+                                PageText(
                                     text = item.name,
                                     fontSize = 9.sp,
                                     lineHeight = 10.sp,
@@ -719,7 +717,7 @@ private fun WeekGrid(
                                 )
                                 val meta = item.room
                                 if (meta.isNotBlank()) {
-                                    Text(
+                                    PageText(
                                         text = meta,
                                         fontSize = 6.5.sp,
                                         lineHeight = 7.sp,
@@ -733,87 +731,102 @@ private fun WeekGrid(
                     }
                 }
 
-            if (timePosition >= 0f) {
-                val lineY = hourHeight * timePosition
-                if (todayIndex >= 0) {
-                    val strokeHeight = minOf(2.dp, lineY)
-                    Box(
-                        modifier = Modifier
-                            .offset(x = axisWidth + columnWidth * todayIndex, y = topInset + lineY - strokeHeight)
-                            .width(columnWidth)
-                            .height(strokeHeight)
-                            .background(colors.primary),
-                    )
-                }
-                if (isCurrentWeek) {
-                    Box(
-                        modifier = Modifier
-                            .offset(x = 4.dp, y = topInset + lineY - 4.dp)
-                            .width(18.dp)
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(colors.primary),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = buildString {
-                                append(nowTime.hour.toString().padStart(2, '0'))
-                                append(":")
-                                append(nowTime.minute.toString().padStart(2, '0'))
-                            },
-                            fontSize = 5.sp,
-                            lineHeight = 7.sp,
-                            color = colors.onPrimary,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }            }
+            TimeMarker(
+                day = today.takeIf { it in dates },
+                minutes = nowTime.hour * 60 + nowTime.minute,
+                lineX = if (todayIndex >= 0) axisWidth + columnWidth * todayIndex else null,
+                columnWidth = columnWidth,
+                hourHeight = hourHeight,
+                colors = colors,
+                modifier = Modifier.offset(y = topInset),
+            )
+            }
                 }
             }
         }
     }
 }
 
+private fun highlightDuration() = if (android.animation.ValueAnimator.areAnimatorsEnabled()) 180 else 0
+
+private data class TimeMark(val day: LocalDate, val minutes: Int, val lineX: Dp?)
+
+// Fade between dates rather than travelling backwards through the entire timetable.
+// Within a date both marks ride the same subpixel layer.
 @Composable
-fun TimetableEmptyState(colors: PageColors, onImport: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(colors.pageBackground)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(60.dp)
-                    .clip(CircleShape)
-                    .background(colors.primaryContainer.copy(alpha = 0.5f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.FileDownload,
-                    contentDescription = null,
-                    tint = colors.primary,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(stringResource(R.string.timetable_empty_title), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.timetable_empty_subtitle),
-                fontSize = 13.sp,
-                color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(10.dp))
-            TextButton(onClick = onImport) {
-                Text(stringResource(R.string.timetable_empty_action), color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+internal fun TimeMarker(
+    day: LocalDate?,
+    minutes: Int,
+    lineX: Dp?,
+    columnWidth: Dp,
+    hourHeight: Dp,
+    colors: PageColors,
+    modifier: Modifier = Modifier,
+) {
+    val target = day?.let { TimeMark(it, minutes, lineX) }
+    var displayed by remember { mutableStateOf(target) }
+    val position = remember { Animatable(minutes.toFloat()) }
+    val opacity = remember { Animatable(if (day == null) 0f else 1f) }
+    LaunchedEffect(target) {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            displayed = target
+            if (target != null) position.snapTo(target.minutes.toFloat())
+            opacity.snapTo(if (target == null) 0f else 1f)
+            return@LaunchedEffect
+        }
+        if (target?.day != displayed?.day) {
+            if (displayed != null) opacity.animateTo(0f, tween(140))
+            if (target != null) position.snapTo(target.minutes.toFloat())
+        }
+        displayed = target
+        if (target != null) {
+            if (opacity.value < 1f) opacity.animateTo(1f, tween(180))
+            if (position.value != target.minutes.toFloat()) {
+                position.animateTo(target.minutes.toFloat(), tween(420))
             }
         }
     }
+    val marker = displayed ?: return
+    Box(modifier.fillMaxWidth().height(10.dp).graphicsLayer {
+        // Anchor the measured center of both marks to the exact minute on the grid.
+        translationY = hourHeight.toPx() * position.value / 60f - size.height / 2f
+        alpha = opacity.value
+    }) {
+        marker.lineX?.let { x ->
+            Canvas(Modifier.offset(x = x).width(columnWidth).fillMaxHeight()) {
+                drawLine(
+                    color = colors.primary,
+                    start = androidx.compose.ui.geometry.Offset(0f, center.y),
+                    end = androidx.compose.ui.geometry.Offset(size.width, center.y),
+                    strokeWidth = 2.dp.toPx(),
+                )
+            }
+        }
+        Box(
+            Modifier.offset(x = 4.dp).width(18.dp).height(10.dp)
+                .clip(RoundedCornerShape(5.dp)).background(colors.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            PageText(
+                text = (marker.minutes / 60).toString().padStart(2, '0') + ":" +
+                    (marker.minutes % 60).toString().padStart(2, '0'),
+                fontSize = 5.sp, lineHeight = 7.sp, color = colors.onPrimary, maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+fun TimetableEmptyState(colors: PageColors, onImport: () -> Unit, modifier: Modifier = Modifier) {
+    SignInPrompt(
+        colors = colors,
+        icon = Icons.Rounded.FileDownload,
+        title = stringResource(R.string.timetable_empty_title),
+        subtitle = stringResource(R.string.timetable_empty_subtitle),
+        action = stringResource(R.string.timetable_empty_action),
+        onClick = onImport,
+        modifier = modifier.padding(horizontal = 12.dp),
+    )
 }
 
 @Composable
@@ -992,6 +1005,14 @@ private fun WeekdayHeader(
         days.forEachIndexed { index, d ->
             val date = dates[d - 1]
             val isToday = date == today
+            val highlight = animateFloatAsState(
+                when {
+                    d == selectedDay -> .12f
+                    isToday -> .18f
+                    else -> 0f
+                },
+                tween(highlightDuration()), label = "Weekday highlight",
+            )
             Column(
                 modifier = Modifier
                     .offset(x = axis + column * index)
@@ -1004,25 +1025,19 @@ private fun WeekdayHeader(
                         color = if (isToday) colors.primary.copy(alpha = 0.60f) else Color.Transparent,
                         shape = if (isMaterial) CircleShape else RoundedCornerShape(9.dp),
                     )
-                    .background(
-                        when {
-                            d == selectedDay -> colors.primary.copy(alpha = 0.12f)
-                            isToday -> colors.primary.copy(alpha = 0.18f)
-                            else -> Color.Transparent
-                        },
-                    )
+                    .drawBehind { drawRect(colors.primary.copy(alpha = highlight.value)) }
                     .clickable { onSelectDay(d) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(
+                PageText(
                     text = weekdayShortLabels[d - 1],
                     fontSize = 11.sp,
                     lineHeight = 13.sp,
                     fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
                     color = if (isToday) colors.primary else colors.onSurfaceVariant,
                 )
-                Text(
+                PageText(
                     text = WeekMath.shortDate(date),
                     fontSize = 9.sp,
                     lineHeight = 11.sp,
@@ -1048,9 +1063,7 @@ private fun MaterialTimetableHeader(
     colors: PageColors,
     isCurrentWeek: Boolean,
     hasTimetable: Boolean,
-    refreshing: Boolean,
     onWeekClick: () -> Unit,
-    onRefresh: () -> Unit,
     onAdd: (() -> Unit)?,
     onJumpToCurrentWeek: () -> Unit,
 ) {
@@ -1093,24 +1106,6 @@ private fun MaterialTimetableHeader(
                 )
             }
             if (onAdd != null) ScheduleAddButton(onAdd)
-            if (hasTimetable) {
-                if (refreshing) {
-                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = colors.onSurfaceVariant,
-                            strokeWidth = 2.dp,
-                        )
-                    }
-                } else {
-                    com.sztu.life.ui.KitTopBarIconButton(
-                        icon = Icons.Rounded.Refresh,
-                        contentDescription = stringResource(R.string.timetable_refresh_action),
-                        onClick = onRefresh,
-                        roundFeedback = true,
-                    )
-                }
-            }
         },
         colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
             containerColor = colors.pageBackground,
@@ -1123,12 +1118,29 @@ private fun MaterialTimetableHeader(
     )
 }
 
-
-
-
-
-
-
+@Composable
+internal fun RefreshProgress(visible: Boolean, modifier: Modifier = Modifier) {
+    // Keep quick refreshes invisible and leave the header and grid measurements unchanged.
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) {
+        if (visible) kotlinx.coroutines.delay(160)
+        shown = visible
+    }
+    AnimatedVisibility(
+        visible = shown,
+        modifier = modifier,
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
+        val miuix = LocalUiMode.current == UiMode.Miuix
+        val bar = Modifier.fillMaxWidth().height(if (miuix) 2.dp else 4.dp)
+        if (miuix) {
+            top.yukonga.miuix.kmp.basic.LinearProgressIndicator(bar.progressSemantics(), height = 2.dp)
+        } else {
+            androidx.compose.material3.LinearProgressIndicator(bar)
+        }
+    }
+}
 
 @Composable
 private fun ScheduleAddButton(onAdd: () -> Unit, glass: Boolean = false) {

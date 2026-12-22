@@ -24,6 +24,7 @@ class CampusCardWidgetEntryTest {
         val intent = TodayTimetableWidgetProvider.campusCardWidgetIntent(context)
         assertEquals(MainActivity::class.java.name, intent.component?.className)
         assertEquals(Intent.FLAG_ACTIVITY_SINGLE_TOP, intent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        assertEquals(Intent.FLAG_ACTIVITY_CLEAR_TOP, intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val calls = AtomicInteger()
         val replacement = CompletableDeferred<Unit>()
