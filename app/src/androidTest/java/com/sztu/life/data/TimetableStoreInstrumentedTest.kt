@@ -68,6 +68,30 @@ class TimetableStoreInstrumentedTest {
         val courses = store.timetable.value.courses
         assertEquals("exam must survive a timetable-only import", 1, courses.count(com.sztu.life.timetable.data.TimetableMerge::isExam))
         assertEquals("C-202", courses.first { it.id == "normal" }.room)
+        val saved = requireNotNull(store.saveIfCurrent(
+            Timetable(term = "2026-2027-1", courses = listOf(normal)),
+            store.generation(),
+            examsConfirmed = true,
+        ))
+        assertTrue(saved.before.courses.any { it.exam })
+        assertEquals(listOf("高数"), saved.changes.examRemoved)
+        assertEquals(saved.saved, store.timetable.value)
+        assertTrue(store.timetable.value.courses.none { it.exam })
+        store.close()
+    }
+
+    @Test
+    fun savingAfterRecoveryPreservesTheLastDecodableBackup() {
+        val store = TimetableStore(context)
+        store.save(Timetable(term = "2026-2027-1"))
+        store.save(Timetable(term = "2026-2027-2"))
+        prefs.edit().putString("snapshot", "invalid").commit()
+        store.reload()
+        assertEquals("2026-2027-1", store.timetable.value.term)
+        store.save(Timetable(term = "2027-2028-1"))
+        prefs.edit().putString("snapshot", "invalid again").commit()
+        store.reload()
+        assertEquals("2026-2027-1", store.timetable.value.term)
         store.close()
     }
 
@@ -111,10 +135,10 @@ class TimetableStoreInstrumentedTest {
         val worker = TimetableStore(context)
         val token = worker.generation()
         first.save(Timetable(term = "first"))
-        assertEquals(false, worker.saveIfCurrent(Timetable(term = "stale"), token))
+        assertEquals(null, worker.saveIfCurrent(Timetable(term = "stale"), token))
         val next = worker.generation()
         first.clear()
-        assertEquals(false, worker.saveIfCurrent(Timetable(term = "late"), next))
+        assertEquals(null, worker.saveIfCurrent(Timetable(term = "late"), next))
         assertEquals(null, prefs.getString("snapshot", null))
         worker.close()
         first.close()

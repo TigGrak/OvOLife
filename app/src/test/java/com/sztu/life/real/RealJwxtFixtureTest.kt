@@ -3,6 +3,8 @@ package com.sztu.life.real
 import com.sztu.life.net.JwxtHtml
 import com.sztu.life.timetable.importer.SztuExamImporter
 import com.sztu.life.timetable.importer.SztuTimetableTablesParser
+import com.sztu.life.timetable.domain.ScheduleResolver
+import com.sztu.life.timetable.domain.ScheduleTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -52,5 +54,10 @@ class RealJwxtFixtureTest {
         assertTrue(exams.all { it.room.isNotBlank() })
         assertTrue(exams.all { it.weeks.isNotEmpty() })
         assertEquals(exams.size, exams.map { it.id }.distinct().size)
+        val confirmed = SztuExamImporter.parseConfirmedRows(JwxtHtml.extractExamRows(html, requireExamTable = true), "2026-08-31")
+        assertEquals(exams, confirmed)
+        val times = exams.map(ScheduleResolver::originalTime)
+        assertTrue(ScheduleTime(9 * 60, 11 * 60) in times)
+        assertTrue(ScheduleTime(14 * 60 + 30, 16 * 60 + 30) in times)
     }
 }

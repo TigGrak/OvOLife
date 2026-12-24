@@ -158,6 +158,7 @@
     <string name="settings_semester_date_day">日</string>
     <string name="settings_semester_start_unset">未設定（依課表推算）</string>
     <string name="settings_clear_timetable">清除課表</string>
+    <string name="settings_clear_timetable_failed">清除課表失敗</string>
     <string name="settings_clear_timetable_summary">刪除課表、已儲存的教務登入和提醒</string>
     <string name="settings_clear_timetable_confirm_message">將刪除課表、已儲存的教務登入和提醒，此操作無法復原。</string>
     <string name="settings_clear_timetable_confirm">清除</string>
@@ -282,8 +283,9 @@
     <string name="widget_no_classes">沒有課程</string>
     <string name="login_remember_failed">已登入，但無法儲存帳號和密碼</string>
     <string name="login_forget_failed">無法移除已儲存的帳號和密碼</string>
-    <string name="settings_forget_timetable_login">忘記已儲存的教務帳號和密碼</string>
-    <string name="settings_forget_timetable_login_summary">保留課表，下次登入不再自動填寫</string>
+    <string name="settings_forget_timetable_login">忘記教務登入</string>
+    <string name="settings_timetable_logout_title">登出教務系統？</string>
+    <string name="settings_forget_timetable_login_summary">登出並刪除已儲存的帳號和密碼，保留本機課表</string>
     <string name="settings_timetable_auto_refresh_paused">自動重新整理已暫停，請重新登入</string>
     <string name="settings_timetable_relogin_needed">請重新登入</string>
     <string name="schedule_add">新增日程</string>

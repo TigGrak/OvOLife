@@ -21,6 +21,11 @@ import kotlinx.coroutines.launch
 
 internal const val CAMPUS_QR_VALID_MS = 60_000L
 
+private val campusPollingBase by lazy(HttpClients::base)
+
+internal fun campusPollingClient(sessions: SessionPersistence) =
+    campusPollingBase.newBuilder().cookieJar(SessionCookieJar(sessions, SessionKind.CAMPUS_CARD)).build()
+
 data class CampusCardData(
     val balance: String,
     val qrImageBase64: String,
@@ -57,9 +62,7 @@ class CampusCardController internal constructor(
         scope,
         { allowed() && sessions.has(SessionKind.CAMPUS_CARD) },
         { cache ->
-            val jar = SessionCookieJar(sessions, SessionKind.CAMPUS_CARD)
-            val client = HttpClients.base().newBuilder().cookieJar(jar).build()
-            CampusCardHttpClient(client, codeCache = cache).fetch()
+            CampusCardHttpClient(campusPollingClient(sessions), codeCache = cache).fetch()
         },
         {
             sessions.clear(SessionKind.CAMPUS_CARD)

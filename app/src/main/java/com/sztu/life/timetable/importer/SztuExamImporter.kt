@@ -9,21 +9,32 @@ import org.json.JSONArray
 /** Maps the exam schedule table to exam courses in the same snapshot as normal classes. */
 object SztuExamImporter {
 
-    fun parseRows(rows: List<List<String>>, firstMonday: String): List<Course> {
-        if (rows.size < 2) return emptyList()
+    fun parseRows(rows: List<List<String>>, firstMonday: String): List<Course> =
+        parse(rows, firstMonday, requireComplete = false).orEmpty()
+
+    /** Null means the response could not establish a complete exam list. */
+    internal fun parseConfirmedRows(rows: List<List<String>>, firstMonday: String): List<Course>? =
+        parse(rows, firstMonday, requireComplete = true)
+
+    private fun parse(rows: List<List<String>>, firstMonday: String, requireComplete: Boolean): List<Course>? {
+        if (rows.isEmpty()) return null
         val header = rows[0].map { it.trim() }
         val nameIndex = header.indexOfFirst { it.contains("课程名称") || it == "课程" }
-        if (nameIndex < 0) return emptyList()
         val timeIndex = header.indexOfFirst { it.contains("考试时间") || it == "时间" }
         val roomIndex = header.indexOfFirst { it.contains("考场") || it.contains("地点") }
+        if (nameIndex < 0 || timeIndex < 0) return null
         val baseline = runCatching { LocalDate.parse(firstMonday) }.getOrNull()
 
         return buildList {
             for (row in rows.drop(1)) {
                 val name = row.getOrNull(nameIndex)?.trim().orEmpty()
-                if (name.isBlank() || name.contains("未查询")) continue
-                val timeText = if (timeIndex >= 0) row.getOrNull(timeIndex)?.trim().orEmpty() else ""
-                val parsed = parseTime(timeText) ?: continue
+                val nonBlank = row.map(String::trim).filter(String::isNotEmpty)
+                if (nonBlank.isEmpty() || nonBlank.singleOrNull() in emptyMessages) continue
+                val parsed = parseTime(row.getOrNull(timeIndex).orEmpty(), requireComplete)
+                if (name.isBlank() || parsed == null) {
+                    if (requireComplete) return null
+                    continue
+                }
                 val weekday = parsed.date.dayOfWeek.ordinal + 1
                 val week = baseline?.let {
                     val days = parsed.date.toEpochDays() - it.toEpochDays()
@@ -33,7 +44,7 @@ object SztuExamImporter {
                 val end = periodFor(parsed.endMinutes) ?: start
                 add(
                     Course(
-                        id = "exam-${parsed.date}-${name.hashCode()}-$start",
+                        id = "exam-${parsed.date}-${name.hashCode()}-${parsed.startMinutes}",
                         name = "[考试]$name",
                         teacher = "",
                         room = if (roomIndex >= 0) row.getOrNull(roomIndex)?.trim().orEmpty() else "",
@@ -43,6 +54,9 @@ object SztuExamImporter {
                         weeks = listOf(WeekRange(week.coerceAtLeast(1), week.coerceAtLeast(1))),
                         colorIndex = 0,
                         exam = true,
+                        examStartMinute = parsed.startMinutes,
+                        examEndMinute = parsed.endMinutes,
+                        examDate = parsed.date.toString(),
                     ),
                 )
             }
@@ -65,7 +79,9 @@ object SztuExamImporter {
         val endMinutes: Int,
     )
 
-    private fun parseTime(text: String): ParsedTime? {
+    private val emptyMessages = setOf("未查询到相关数据", "未查询到数据", "暂无数据", "暂无考试安排", "没有查询到数据")
+
+    private fun parseTime(text: String, requireEnd: Boolean): ParsedTime? {
         val dateMatch = Regex("(\\d{4})[-/年](\\d{1,2})[-/月](\\d{1,2})").find(text) ?: return null
         val date = runCatching {
             LocalDate(
@@ -74,11 +90,15 @@ object SztuExamImporter {
                 dateMatch.groupValues[3].toInt(),
             )
         }.getOrNull() ?: return null
-        val times = Regex("(\\d{1,2}):(\\d{2})").findAll(text).map {
-            it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt()
-        }.toList()
+        val times = Regex("(\\d{1,2}):(\\d{2})").findAll(text).toList().map {
+            val hour = it.groupValues[1].toInt()
+            val minute = it.groupValues[2].toInt()
+            if (minute >= 60 || hour > 24 || (hour == 24 && minute != 0)) return null
+            hour * 60 + minute
+        }
         val start = times.getOrNull(0) ?: return null
-        val end = times.getOrNull(1) ?: (start + 90)
+        val end = times.getOrNull(1) ?: if (requireEnd) return null else (start + 90).coerceAtMost(1440)
+        if (start !in 0 until end || end > 1440) return null
         return ParsedTime(date, start, end)
     }
 

@@ -35,7 +35,7 @@ object UpdateDownloader {
         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName),
     )
 
-    fun start(context: Context, url: String, sha256: String? = null) {
+    fun start(context: Context, url: String, sha256: String? = null, versionCode: Int = 0) {
         if (!UpdateDownloadValidation.validDigest(sha256)) {
             Toast.makeText(context, R.string.update_package_verification_failed, Toast.LENGTH_LONG).show()
             return
@@ -50,7 +50,7 @@ object UpdateDownloader {
             return
         }
         if (!context.packageManager.canRequestPackageInstalls()) return
-        UpdateDownloadService.start(context, url, sha256)
+        UpdateDownloadService.start(context, url, sha256, versionCode)
         Toast.makeText(context, context.getString(R.string.update_download_started), Toast.LENGTH_SHORT).show()
     }
 

@@ -50,6 +50,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONTokener
 
+internal val LocalLoginConsent = androidx.compose.runtime.staticCompositionLocalOf { com.ovolife.app.templateApp.services.consent }
+
 @Composable
 internal fun LoginEntry(
     kind: SessionKind,
@@ -57,7 +59,7 @@ internal fun LoginEntry(
     onRememberCandidate: (TimetableCredential, Long) -> Unit = { _, _ -> },
     onSuccess: () -> Unit,
 ): () -> Unit {
-    val consent = com.ovolife.app.templateApp.services.consent
+    val consent = LocalLoginConsent.current
     val access by consent.state.collectAsState()
     var request by rememberSaveable { mutableStateOf<Long?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -96,13 +98,24 @@ internal fun LoginCard(
     val busy by rememberUpdatedState(onBusyChange)
     val candidate by rememberUpdatedState(onRememberCandidate)
     var manual by rememberSaveable { mutableStateOf(false) }
+    val manualRequest = rememberSaveable { java.util.UUID.randomUUID().toString() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        result(it.resultCode == Activity.RESULT_OK)
+        val submission = ManualTimetableLoginHandoff.take(manualRequest)
+        val loggedIn = it.resultCode == Activity.RESULT_OK
+        if (loggedIn && submission != null) candidate(submission.credential, submission.revision)
+        result(loggedIn)
+    }
+    DisposableEffect(manualRequest) {
+        onDispose { ManualTimetableLoginHandoff.clear(manualRequest) }
     }
     if (manual) return
     val scope = rememberCoroutineScope()
     val session = remember(activity, kind, scope) {
         LoginSession(activity, kind, scope, { result(it) }, { busy(it) }, { value, revision -> candidate(value, revision) }) { intent ->
+            if (kind == SessionKind.TIMETABLE) {
+                ManualTimetableLoginHandoff.begin(manualRequest)
+                intent.putExtra(WebLoginActivity.EXTRA_MANUAL_LOGIN, manualRequest)
+            }
             manual = true
             launcher.launch(intent)
         }
@@ -137,6 +150,7 @@ private class LoginSession(
     private var autoFilled = false
     private var prefillTried = false
     private var pendingRemember: Pair<TimetableCredential, Long>? = null
+    private var academicForm: ManualTimetableForm? = null
     private val credentialStore get() = templateApp.services.timetableCredential
     private var captcha by mutableStateOf("")
     private var submitted = false
@@ -166,6 +180,7 @@ private class LoginSession(
     fun pause() = webView?.onPause()
 
     fun back() {
+        academicForm?.discard()
         val view = webView
         if (webShown && view?.canGoBack() == true) view.goBack() else cancelLogin()
     }
@@ -198,12 +213,19 @@ private class LoginSession(
             setAcceptThirdPartyCookies(view, false)
         }
         WebView.setWebContentsDebuggingEnabled(false)
+        if (kind == SessionKind.TIMETABLE) {
+            academicForm = ManualTimetableForm(view, credentialStore, scope, observeAtDocumentStart = false) {
+                webShown && view === webView && !destroyed && !closing &&
+                    templateApp.services.consent.allows(kind)
+            }
+        }
         view.webViewClient = object : WebViewClient() {
             private var mainFrameFailed = false
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 mainFrameFailed = false
+                academicForm?.pageStarted()
                 pageToken++
                 if (!submitted) {
                     discardPreFill()
@@ -222,7 +244,9 @@ private class LoginSession(
                 super.onPageFinished(view, url)
                 if (destroyed || isFinishing || webView !== view || view.url != url) return
                 // WebView also finishes the local error page at the requested campus URL.
-                if (mainFrameFailed || maybeLoggedIn(view, url)) return
+                if (mainFrameFailed) return
+                academicForm?.pageReady(url)
+                if (maybeLoggedIn(view, url)) return
                 if (submitted) return
                 if (!SztuUrls.isAllowedLoginUrl(url)) return
                 val token = pageToken
@@ -247,7 +271,10 @@ private class LoginSession(
                 error: WebResourceError,
             ) {
                 super.onReceivedError(view, request, error)
-                if (request.isForMainFrame) mainFrameFailed = true
+                if (request.isForMainFrame) {
+                    mainFrameFailed = true
+                    academicForm?.discard()
+                }
                 if (request.isForMainFrame && !submitted && !ui.pageReady) {
                     stopPageWork()
                     ui = ui.copy(
@@ -449,7 +476,9 @@ private class LoginSession(
     private fun finishWithSession() {
         stopPageWork()
         if (destroyed || closing || isFinishing || manualPending) return
-        val verifiedLogin = username.takeIf { kind == SessionKind.TIMETABLE && submitted && !webShown }
+        val manualSubmission = academicForm?.take()
+        val verifiedLogin = manualSubmission?.credential?.username
+            ?: username.takeIf { kind == SessionKind.TIMETABLE && submitted && !webShown }
         if (!LoginSessionCapture.captureAndSave(activity, kind, verifiedLogin)) {
             submitted = false
             reportBusy(false)
@@ -457,7 +486,9 @@ private class LoginSession(
             showWebView()
             return
         }
-        pendingRemember?.let { (credentials, revision) -> onRememberCandidate(credentials, revision) }
+        if (manualSubmission != null) {
+            onRememberCandidate(manualSubmission.credential, manualSubmission.revision)
+        } else pendingRemember?.let { (credentials, revision) -> onRememberCandidate(credentials, revision) }
         complete(true)
     }
 
@@ -537,6 +568,7 @@ private class LoginSession(
         view.requestLayout()
         view.requestFocus()
         webShown = true
+        view.url?.let { academicForm?.pageReady(it) }
         Toast.makeText(activity, getString(R.string.login_form_web_verification), Toast.LENGTH_LONG).show()
     }
 
@@ -589,6 +621,8 @@ private class LoginSession(
     }
 
     private fun destroyWebView() {
+        academicForm?.close()
+        academicForm = null
         pageToken++
         webView?.let { view ->
             runCatching {

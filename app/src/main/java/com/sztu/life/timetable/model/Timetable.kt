@@ -25,6 +25,9 @@ data class Course(
     val colorIndex: Int,
     val sourceLabel: String = "",
     val exam: Boolean = false,
+    val examStartMinute: Int? = null,
+    val examEndMinute: Int? = null,
+    val examDate: String? = null,
 ) {
     fun activeIn(week: Int): Boolean = weeks.any { it.contains(week) }
 

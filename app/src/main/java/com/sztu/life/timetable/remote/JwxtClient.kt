@@ -8,6 +8,7 @@ import com.sztu.life.timetable.importer.SztuExamImporter
 import com.sztu.life.timetable.model.Course
 import com.sztu.life.timetable.model.Timetable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -16,24 +17,27 @@ import okhttp3.Request
 import java.io.IOException
 
 /** Fetches the timetable and exam pages with the session cookie extracted from the visible login. */
-class JwxtClient(
+internal class JwxtClient(
     private val client: OkHttpClient,
     private val baseUrl: String = SztuUrls.JWXT_BASE,
 ) {
+    data class Result(val timetable: Timetable, val examsConfirmed: Boolean)
 
     suspend fun fetch(
         firstMondayFallback: String = "",
         termHint: String = "",
-    ): Timetable = withContext(Dispatchers.IO) {
+    ): Result = withContext(Dispatchers.IO) {
         val timetable = fetchTimetable(termHint, firstMondayFallback)
         val exams = try {
             fetchExams(timetable.term, firstMondayFallback.ifBlank { timetable.firstMonday })
         } catch (e: SessionExpiredException) {
             throw e
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
-            emptyList()
+            null
         }
-        if (exams.isEmpty()) timetable else timetable.copy(courses = timetable.courses + exams)
+        Result(timetable.copy(courses = timetable.courses + exams.orEmpty()), examsConfirmed = exams != null)
     }
 
     private fun fetchTimetable(termHint: String, firstMondayFallback: String): Timetable {
@@ -48,8 +52,8 @@ class JwxtClient(
             ?: throw PageParseException("教务页面没有解析到课程，请确认已登录并打开课表页")
     }
 
-    private fun fetchExams(term: String, firstMonday: String): List<Course> {
-        if (term.isBlank()) return emptyList()
+    private fun fetchExams(term: String, firstMonday: String): List<Course>? {
+        if (term.isBlank()) return null
         val body = FormBody.Builder()
             .add("xqlbmc", "")
             .add("sxxnxq", "")
@@ -66,8 +70,7 @@ class JwxtClient(
             .build()
         val (finalUrl, html) = execute(post)
         if (JwxtHtml.isLoginPage(finalUrl, html)) throw SessionExpiredException()
-        var exams = SztuExamImporter.parseRows(JwxtHtml.extractExamRows(html), firstMonday)
-        if (exams.isEmpty()) {
+        return parseExams(html, firstMonday) ?: run {
             val queryUrl = SztuUrls.JWXT_EXAMS.toHttpUrl().newBuilder()
                 .addQueryParameter("xnxqid", term)
                 .build()
@@ -77,10 +80,12 @@ class JwxtClient(
                 .build()
             val (queryFinalUrl, queryHtml) = execute(query)
             if (JwxtHtml.isLoginPage(queryFinalUrl, queryHtml)) throw SessionExpiredException()
-            exams = SztuExamImporter.parseRows(JwxtHtml.extractExamRows(queryHtml), firstMonday)
+            parseExams(queryHtml, firstMonday)
         }
-        return exams
     }
+
+    private fun parseExams(html: String, firstMonday: String): List<Course>? =
+        SztuExamImporter.parseConfirmedRows(JwxtHtml.extractExamRows(html, requireExamTable = true), firstMonday)
 
     private fun execute(request: Request): Pair<String, String> {
         client.newCall(request).execute().use { response ->

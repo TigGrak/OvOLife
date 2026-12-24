@@ -1,5 +1,6 @@
 package com.sztu.life.timetable.data
 
+import com.sztu.life.timetable.domain.ScheduleResolver
 import com.sztu.life.timetable.model.Course
 import com.sztu.life.timetable.model.Timetable
 
@@ -40,37 +41,21 @@ object TimetableDiff {
         val weekChanged = mutableListOf<String>()
         val teacherChanged = mutableListOf<String>()
 
-        for (name in oldByName.keys intersect newByName.keys) {
-            val before: List<Course> = oldByName[name].orEmpty()
-            val after: List<Course> = newByName[name].orEmpty()
-            val beforeTimes = before.map { it.describeTime() }.toSet()
-            val afterTimes = after.map { it.describeTime() }.toSet()
-            if (beforeTimes != afterTimes) {
-                timeChanged += "$name：" + beforeTimes.joinToString("、") + " → " +
-                    afterTimes.joinToString("、")
-            }
-            val beforeRooms = before.map { it.room }.filter { it.isNotBlank() }.toSet()
-            val afterRooms = after.map { it.room }.filter { it.isNotBlank() }.toSet()
-            if (beforeRooms != afterRooms) {
-                roomChanged += "$name：" + beforeRooms.joinToString("、") + " → " +
-                    afterRooms.joinToString("、")
-            }
-            val beforeWeeks = before.map { it.describeWeeks() }.toSet()
-            val afterWeeks = after.map { it.describeWeeks() }.toSet()
-            if (beforeWeeks != afterWeeks) {
-                weekChanged += "$name：" + beforeWeeks.joinToString("、") + " → " +
-                    afterWeeks.joinToString("、")
-            }
-            val beforeTeachers = before.map { it.teacher }.filter { it.isNotBlank() }.toSet()
-            val afterTeachers = after.map { it.teacher }.filter { it.isNotBlank() }.toSet()
-            if (beforeTeachers != afterTeachers) {
-                teacherChanged += "$name：" + beforeTeachers.joinToString("、") + " → " +
-                    afterTeachers.joinToString("、")
-            }
+        val oldGroups = oldCourses.groupBy { it.exam to it.name }
+        val newGroups = newCourses.groupBy { it.exam to it.name }
+        for (key in oldGroups.keys intersect newGroups.keys) {
+            val name = key.second
+            val before = oldGroups.getValue(key)
+            val after = newGroups.getValue(key)
+            val matched = matchCourses(before, after)
+            change(name, before, after, matched, { it.describeTime() })?.let(timeChanged::add)
+            change(name, before, after, matched, Course::room)?.let(roomChanged::add)
+            change(name, before, after, matched, { it.describeWeeks() })?.let(weekChanged::add)
+            change(name, before, after, matched, Course::teacher)?.let(teacherChanged::add)
         }
 
-        val oldExamNames = oldExams.map { it.examName() }.toSet()
-        val newExamNames = newExams.map { it.examName() }.toSet()
+        val oldExamCounts = oldExams.groupingBy { it.examName() }.eachCount()
+        val newExamCounts = newExams.groupingBy { it.examName() }.eachCount()
 
         return TimetableChanges(
             added = added.sorted(),
@@ -79,12 +64,54 @@ object TimetableDiff {
             timeChanged = timeChanged.sorted(),
             weekChanged = weekChanged.sorted(),
             teacherChanged = teacherChanged.sorted(),
-            examAdded = (newExamNames - oldExamNames).sorted(),
-            examRemoved = (oldExamNames - newExamNames).sorted(),
+            examAdded = examCountIncrease(oldExamCounts, newExamCounts),
+            examRemoved = examCountIncrease(newExamCounts, oldExamCounts),
         )
     }
 
+    private fun matchCourses(before: List<Course>, after: List<Course>): List<Pair<Course, Course>> {
+        val old = before.toMutableList()
+        val new = after.toMutableList()
+        return buildList {
+            fun <T> matchUnique(key: (Course) -> T) {
+                val left = old.groupBy(key)
+                val right = new.groupBy(key)
+                for ((value, courses) in left) {
+                    val a = courses.singleOrNull() ?: continue
+                    val b = right[value]?.singleOrNull() ?: continue
+                    add(a to b)
+                    old.remove(a)
+                    new.remove(b)
+                }
+            }
+            matchUnique(Course::id)
+            matchUnique { it.describeTime() to it.describeWeeks() }
+            matchUnique { it.describeTime() }
+            if (old.size == 1 && new.size == 1) add(old.single() to new.single())
+        }
+    }
+
+    private fun change(
+        name: String, before: List<Course>, after: List<Course>, matched: List<Pair<Course, Course>>,
+        value: (Course) -> String,
+    ): String? {
+        val changed = matched.filter { (a, b) -> value(a) != value(b) }
+        val oldValues = before.map(value).filter(String::isNotBlank).toSet()
+        val newValues = after.map(value).filter(String::isNotBlank).toSet()
+        if (changed.isNotEmpty()) return "$name：" + changed.joinToString("；") { (a, b) ->
+            val context = if (before.size > 1 || after.size > 1) "${a.describeTime()} " else ""
+            context + "${value(a).ifBlank { "—" }} → ${value(b).ifBlank { "—" }}"
+        }
+        if (oldValues == newValues) return null
+        return "$name：" + oldValues.joinToString("、") + " → " + newValues.joinToString("、")
+    }
+
     private fun Course.examName(): String = name.removePrefix("[考试]")
+
+    private fun examCountIncrease(before: Map<String, Int>, after: Map<String, Int>): List<String> =
+        after.keys.sorted().flatMap { name ->
+            List((after.getValue(name) - before.getOrDefault(name, 0)).coerceAtLeast(0)) { name }
+        }
 
     private fun Course.describeTime(): String {
         val day = when (weekday) {
@@ -96,7 +123,8 @@ object TimetableDiff {
             6 -> "周六"
             else -> "周日"
         }
-        return "$day $startPeriod-$endPeriod 节"
+        return if (exam) "${ScheduleResolver.examDate(this) ?: day} ${ScheduleResolver.originalTime(this).label()}"
+            else "$day $startPeriod-$endPeriod 节"
     }
 
     private fun Course.describeWeeks(): String =

@@ -94,12 +94,14 @@ private fun TimetableHost(
     var refreshTick by remember { mutableIntStateOf(0) }
     var fallbackDialogVisible by remember { mutableStateOf(false) }
     var loginBusy by remember { mutableStateOf(false) }
-    var rememberCandidate by remember { mutableStateOf<Pair<TimetableCredential, Long>?>(null) }
+    var rememberCandidate by remember { mutableStateOf<Triple<TimetableCredential, Long, String>?>(null) }
 
     val startLogin = LoginEntry(
         kind = SessionKind.TIMETABLE,
         onBusyChange = { loginBusy = it },
-        onRememberCandidate = { value, revision -> rememberCandidate = value to revision },
+        onRememberCandidate = { value, revision ->
+            rememberCandidate = Triple(value, revision, services.sessions.timetableScope())
+        },
     ) {
         refreshing = true
         refreshTick++
@@ -129,17 +131,17 @@ private fun TimetableHost(
         refreshing = true
         val candidate = rememberCandidate
         rememberCandidate = null
-        val before = services.timetableStore.timetable.value.courses.map { it.name }.toSet()
         when (val result = services.timetableImporter.refresh()) {
             is TimetableRefreshResult.Success -> {
                 services.setTimetableLoginRequired(false)
                 // A cookie name or a redirect alone does not prove the password worked. Only
                 // persist after the authenticated timetable can actually be read.
-                candidate?.let { (value, revision) ->
+                candidate?.takeIf { it.third == result.timetable.accountScope }?.let { (value, revision) ->
                     services.saveTimetableCredential(value, revision) {
                         Toast.makeText(context, R.string.login_remember_failed, Toast.LENGTH_SHORT).show()
                     }
                 }
+                val before = result.previous.courses.map { it.name }.toSet()
                 val after = result.timetable.courses.map { it.name }.toSet()
                 val added = after - before
                 val removed = before - after

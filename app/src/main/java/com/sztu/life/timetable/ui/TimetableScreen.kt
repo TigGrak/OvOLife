@@ -886,7 +886,7 @@ private fun ScheduleDetailDialog(
             if (course != null) {
                 if (item.time != ScheduleResolver.originalTime(course)) {
                     DetailRow(stringResource(R.string.schedule_source_time), ScheduleResolver.originalTime(course).label(), colors)
-                } else {
+                } else if (!course.exam) {
                     DetailRow(
                         stringResource(R.string.schedule_source_time),
                         stringResource(R.string.course_detail_time_period_line, weekdays[course.weekday - 1], course.startPeriod, course.endPeriod),

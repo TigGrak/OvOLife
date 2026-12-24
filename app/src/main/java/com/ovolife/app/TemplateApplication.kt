@@ -8,7 +8,7 @@ import android.os.Build
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import com.sztu.life.SztuServices
-import com.sztu.life.widget.TodayTimetableWidgetProvider
+import com.sztu.life.widget.requestTimetableWidgetRefresh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -60,7 +60,7 @@ class TemplateApplication : Application(), ViewModelStoreOwner {
     private val widgetSettings = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == "color_mode" || key == "key_color" ||
             key == "semester_start" || key == "show_weekends"
-        ) TodayTimetableWidgetProvider.refreshAll(this)
+        ) requestTimetableWidgetRefresh(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -68,7 +68,7 @@ class TemplateApplication : Application(), ViewModelStoreOwner {
         val night = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (night != widgetNight) {
             widgetNight = night
-            TodayTimetableWidgetProvider.refreshAll(this)
+            requestTimetableWidgetRefresh(this)
         }
     }
 

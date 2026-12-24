@@ -34,6 +34,7 @@ private data class SemesterDto(
 
 /** Validates the semesters.json contract before the client trusts it. */
 object SemesterCalendar {
+    internal data class ResolvedResponse(val current: SemesterInfo?, val cacheResponse: Boolean)
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -57,6 +58,15 @@ object SemesterCalendar {
 
     fun current(body: String, today: LocalDate): SemesterInfo? =
         parse(body)?.firstOrNull { today >= it.startDate && today <= it.endDate }
+
+    internal fun resolveResponse(body: String?, cached: String?, today: LocalDate): ResolvedResponse {
+        val calendars = body?.let(::parse)?.takeIf { it.isNotEmpty() }
+        if (calendars == null) return ResolvedResponse(cached?.let { current(it, today) }, cacheResponse = false)
+        return ResolvedResponse(
+            calendars.firstOrNull { today >= it.startDate && today <= it.endDate },
+            cacheResponse = true,
+        )
+    }
 
     private fun date(value: String): LocalDate? =
         runCatching { LocalDate.parse(value.trim()) }.getOrNull()

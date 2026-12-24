@@ -41,11 +41,11 @@ object TimetableMerge {
     }
 
     /**
-     * A timetable fetched from xskb_list.do never contains exam entries. Keep exams that
-     * already exist locally unless the incoming snapshot actually carries exam data.
+     * A course-only import or failed exam lookup leaves existing exams intact. A complete
+     * exam response can replace them with an empty list.
      */
-    fun mergeExams(existing: Timetable, incoming: Timetable): Timetable {
-        if (incoming.courses.any(::isExam)) return incoming
+    fun mergeExams(existing: Timetable, incoming: Timetable, examsConfirmed: Boolean = false): Timetable {
+        if (examsConfirmed || incoming.courses.any(::isExam)) return incoming
         if (existing.term != incoming.term || existing.accountScope != incoming.accountScope) return incoming
         val existingExams = existing.courses.filter(::isExam)
         if (existingExams.isEmpty()) return incoming
@@ -70,6 +70,6 @@ object TimetableCodec {
         return null
     }
 
-    private fun decodeOrNull(raw: String, json: Json): Timetable? =
+    internal fun decodeOrNull(raw: String, json: Json): Timetable? =
         runCatching { json.decodeFromString(Timetable.serializer(), SnapshotCodec.unpack(raw)) }.getOrNull()
 }

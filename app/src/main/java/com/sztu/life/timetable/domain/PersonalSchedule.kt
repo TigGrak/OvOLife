@@ -142,9 +142,13 @@ data class ScheduleWindow(val firstMonday: LocalDate, val maxWeek: Int) {
                 ?: WeekMath.parseDate(timetable.firstMonday)
                 ?: WeekMath.parseDate(local.standaloneFirstMonday)
                 ?: today
-            val maxWeek = timetable.courses.asSequence().flatMap { it.weeks.asSequence() }
-                .maxOfOrNull { it.end }?.coerceAtLeast(1) ?: 16
-            return ScheduleWindow(WeekMath.weekStart(anchor), maxWeek)
+            val monday = WeekMath.weekStart(anchor)
+            val legacyWeek = timetable.courses.asSequence().filter { ScheduleResolver.examDate(it) == null }
+                .flatMap { it.weeks.asSequence() }
+                .maxOfOrNull { it.end }?.coerceAtLeast(1) ?: 0
+            val examWeek = timetable.courses.mapNotNull(ScheduleResolver::examDate)
+                .maxOfOrNull { WeekMath.weekNumber(monday, it) } ?: 0
+            return ScheduleWindow(monday, maxOf(legacyWeek, examWeek).takeIf { it > 0 } ?: 16)
         }
 
         fun hasOfficialAnchor(timetable: Timetable, semesterStart: String): Boolean =
@@ -167,6 +171,25 @@ data class ScheduleItem(
 )
 
 object ScheduleResolver {
+    private data class ResolvedSchedule(
+        val timetable: Timetable,
+        val local: PersonalSchedule,
+        val window: ScheduleWindow,
+        val weeks: Map<Int, List<ScheduleItem>>,
+    )
+
+    // Keep one bounded snapshot per process for reminders and widgets. Only resolution is shared;
+    // notification delivery and widget completion still use the current time.
+    @Volatile private var lastResolved: ResolvedSchedule? = null
+
+    internal fun invalidateCache() { lastResolved = null }
+
+    fun examDate(course: Course): LocalDate? = if (course.exam) WeekMath.parseDate(course.examDate.orEmpty()) else null
+
+    internal fun datedExams(timetable: Timetable): List<ScheduleItem> = timetable.courses.mapNotNull {
+        val date = examDate(it) ?: return@mapNotNull null
+        ScheduleItem(it.name, date, originalTime(it), course = it)
+    }
     fun key(timetable: Timetable, window: ScheduleWindow, week: Int, course: Course): CourseOccurrenceKey =
         CourseOccurrenceKey(
             timetable.term.ifBlank { window.firstMonday.toString() }, week,
@@ -194,24 +217,37 @@ object ScheduleResolver {
     )
 
     fun originalTime(course: Course): ScheduleTime {
+        if (course.exam && course.examStartMinute != null && course.examEndMinute != null) {
+            ScheduleTime(course.examStartMinute, course.examEndMinute).takeIf { it.isValid }?.let { return it }
+        }
         val start = WeekMath.period(course.startPeriod)?.start?.let(::parseScheduleMinute) ?: 0
         val end = WeekMath.period(course.endPeriod)?.end?.let(::parseScheduleMinute)
         return ScheduleTime(start, end?.takeIf { it > start } ?: (start + 45).coerceAtMost(MINUTES_PER_DAY))
     }
 
     fun week(timetable: Timetable, local: PersonalSchedule, window: ScheduleWindow, week: Int): List<ScheduleItem> {
+        cachedWeeks(timetable, local, window)?.let { return it[week].orEmpty() }
         if (local.occurrenceEdits.isEmpty()) return sourceWeek(timetable, local, window, week)
         return schedule(timetable, local, window)[week].orEmpty()
     }
 
+    private fun cachedWeeks(timetable: Timetable, local: PersonalSchedule, window: ScheduleWindow) =
+        lastResolved?.takeIf { it.window == window && it.timetable == timetable && it.local == local }?.weeks
+
     internal fun schedule(timetable: Timetable, local: PersonalSchedule, window: ScheduleWindow): Map<Int, List<ScheduleItem>> {
+        cachedWeeks(timetable, local, window)?.let { return it }
         val weeks = (1..window.maxWeek).associateWith { sourceWeek(timetable, local, window, it) }
-        if (local.occurrenceEdits.isEmpty()) return weeks
-        val effective = OccurrenceLedger(timetable, window, weeks.values.flatten(), local.occurrenceEdits)
-            .visible.groupBy { window.weekOf(it.date) }
-        return weeks.mapValues { (week, _) ->
-            effective[week].orEmpty().sortedWith(compareBy({ it.date }, { it.time.start }, { it.time.end }, { it.name }))
+        val resolved = if (local.occurrenceEdits.isEmpty()) weeks else {
+            val effective = OccurrenceLedger(timetable, window, weeks.values.flatten(), local.occurrenceEdits)
+                .visible.groupBy { window.weekOf(it.date) }
+            weeks.mapValues { (week, _) ->
+                effective[week].orEmpty().sortedWith(compareBy({ it.date }, { it.time.start }, { it.time.end }, { it.name }))
+            }
         }
+        lastResolved = if (resolved.size <= 52 && resolved.values.sumOf { it.size } <= 512) {
+            ResolvedSchedule(timetable, local, window, resolved)
+        } else null
+        return resolved
     }
 
     internal fun sourceWeek(timetable: Timetable, local: PersonalSchedule, window: ScheduleWindow, week: Int): List<ScheduleItem> {
@@ -235,18 +271,21 @@ object ScheduleResolver {
             }
         }
         val imported = timetable.courses.filter {
-            it.weekday in 1..7 && it.activeIn(week) && it !in plans
+            val date = examDate(it)
+            if (date != null) date in dates
+            else it.weekday in 1..7 && it.activeIn(week) && it !in plans
         }.map { course ->
             val courseKey = key(timetable, window, week, course)
-            val date = dates[course.weekday - 1]
+            val date = examDate(course) ?: dates[course.weekday - 1]
             val validKey = courseKey.takeIf { boundCourse(timetable, window, it, week) == course }
+            val time = originalTime(course)
             ScheduleItem(
                 name = course.name,
                 date = date,
-                time = originalTime(course),
+                time = time,
                 course = course,
                 courseKey = validKey,
-                occurrence = validKey?.let { OccurrenceRef.school(course, it, "default", date, originalTime(course)) },
+                occurrence = validKey?.let { OccurrenceRef.school(course, it, "default", date, time) },
             )
         }
         val personal = local.events.flatMap { event ->

@@ -26,12 +26,14 @@ import java.time.ZonedDateTime
 class TodayTimetableWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        refreshAll(context)
+        dispatchWidgetUpdate(context, ::refreshAll)
     }
 
     override fun onDisabled(context: Context) {
-        cancelRevert(context)
-        context.getSystemService(AlarmManager::class.java)?.cancel(refreshIntent(context))
+        dispatchWidgetUpdate(context) {
+            cancelRevert(it)
+            it.getSystemService(AlarmManager::class.java)?.cancel(refreshIntent(it))
+        }
     }
 
     internal fun buildViews(
@@ -130,7 +132,7 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
         )
 
         @Synchronized
-        fun refreshAll(context: Context) {
+        internal fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, TodayTimetableWidgetProvider::class.java)
             val ids = manager.getAppWidgetIds(component)
@@ -157,15 +159,26 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             )
         }
 
-        fun normalizeTomorrow(context: Context) {
+        @Synchronized
+        fun normalizeTomorrow(context: Context): Boolean {
             val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
-            if (!prefs.getBoolean("show_tomorrow", false)) return
+            if (!prefs.getBoolean("show_tomorrow", false)) return false
             val until = prefs.getLong("show_tomorrow_until", 0L)
             if (until in 1..System.currentTimeMillis()) {
                 prefs.edit().putBoolean("show_tomorrow", false).putLong("show_tomorrow_until", 0L).apply()
+                return true
             }
+            return false
         }
 
+        @Synchronized
+        internal fun toggleTomorrow(context: Context) {
+            val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
+            prefs.edit().putBoolean("show_tomorrow", !prefs.getBoolean("show_tomorrow", false)).apply()
+            syncAutoRevert(context)
+        }
+
+        @Synchronized
         fun syncAutoRevert(context: Context) {
             val prefs = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
             val tomorrow = prefs.getBoolean("show_tomorrow", false)

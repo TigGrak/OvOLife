@@ -1,6 +1,8 @@
 package com.sztu.life
 
 import android.content.Context
+import android.widget.Toast
+import com.ovolife.app.R
 import com.sztu.life.account.AccountKind
 import com.sztu.life.account.SecureAccountStore
 import com.sztu.life.account.TimetableCredential
@@ -14,8 +16,10 @@ import com.sztu.life.timetable.data.FeaturePreferencesStore
 import com.sztu.life.timetable.data.PersonalScheduleStore
 import com.sztu.life.timetable.data.TimetableStore
 import com.sztu.life.timetable.remote.TimetableImporter
+import com.sztu.life.widget.requestTimetableWidgetRefresh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -100,26 +104,52 @@ class SztuServices(
             try {
                 com.sztu.life.notification.ReminderScheduler.reschedule(appContext)
             } finally {
-                runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext) }
+                requestTimetableWidgetRefresh(appContext)
             }
         }
     }
 
     /** The store reconciles reminders on commit. Refresh the widget from that same file. */
     internal fun refreshPersonalScheduleSurfaces() {
-        scope.launch(Dispatchers.IO) {
-            runCatching { com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(appContext) }
-        }
+        requestTimetableWidgetRefresh(appContext)
+    }
+
+    /** Sign out and forget this account while preserving the imported timetable. */
+    internal suspend fun forgetTimetableLogin(): Boolean = withContext(Dispatchers.IO) {
+        if (!timetableCredential.clear()) return@withContext false
+        sessions.clear(SessionKind.TIMETABLE)
+        accounts.clear(AccountKind.TIMETABLE)
+        WebCookieCleaner.clear(SessionKind.TIMETABLE)
+        setTimetableLoginRequired(false)
+        true
     }
 
     /** Clear imported timetable and auth; personal schedule entries are stored separately. */
+    private var clearTimetableJob: Job? = null
+
     fun clearTimetableData() {
-        sessions.clear(SessionKind.TIMETABLE)
-        timetableStore.clear()
-        pendingTimetableChanges.value = null
-        accounts.clear(AccountKind.TIMETABLE)
-        timetableCredential.clear()
-        setTimetableLoginRequired(false)
-        WebCookieCleaner.clear(SessionKind.TIMETABLE)
+        if (clearTimetableJob?.isActive == true) return
+        clearTimetableJob = scope.launch(Dispatchers.IO) {
+            val cleared = runCatching {
+                synchronized(SessionKind.TIMETABLE) {
+                    sessions.clear(SessionKind.TIMETABLE)
+                    timetableStore.clear()
+                    pendingTimetableChanges.value = null
+                    accounts.clear(AccountKind.TIMETABLE)
+                    check(timetableCredential.clear())
+                    setTimetableLoginRequired(false)
+                    WebCookieCleaner.clear(SessionKind.TIMETABLE)
+                }
+            }.isSuccess
+            if (!cleared) withContext(Dispatchers.Main) {
+                Toast.makeText(appContext, R.string.settings_clear_timetable_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    internal fun syncTimetableBaseline() {
+        scope.launch(Dispatchers.IO) {
+            runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(this@SztuServices) }
+        }
     }
 }

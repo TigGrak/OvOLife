@@ -35,7 +35,7 @@ class FeaturePreferencesStore(context: Context) {
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
 
-    fun update(transform: (FeaturePreferences) -> FeaturePreferences) {
+    fun update(transform: (FeaturePreferences) -> FeaturePreferences) = synchronized(ReminderScheduler) {
         val previous = read()
         val next = transform(previous)
         val editor = prefs.edit()

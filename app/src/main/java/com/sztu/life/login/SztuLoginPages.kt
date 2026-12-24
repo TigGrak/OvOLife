@@ -24,7 +24,7 @@ object SztuLoginPages {
     }
 
     /** A generic school subdomain is not enough for saved academic credentials. */
-    private const val REMEMBERED_ORIGIN = "https://auth.sztu.edu.cn"
+    internal const val REMEMBERED_ORIGIN = "https://auth.sztu.edu.cn"
     private const val REMEMBERED_PATH = "/idp/authcenter/ActionAuthChain"
 
     internal fun canUseRememberedTimetableLogin(url: String?): Boolean {
@@ -34,22 +34,62 @@ object SztuLoginPages {
     }
 
     private val rememberedTimetableForm = """
-        function safeRememberedForm(u, p, button) {
+        function safeRememberedForm(u, p, button, submitting, submitter) {
           if (window.top !== window || location.origin !== ${jsString(REMEMBERED_ORIGIN)} ||
               location.pathname !== ${jsString(REMEMBERED_PATH)}) return false;
-          if (!u || !p || !button || u.disabled || p.disabled || button.disabled ||
+          if (!u || !p || !button || u.disabled || p.disabled || (!submitting && button.disabled) ||
               p.type !== 'password' || !p.form || u.form !== p.form) return false;
           var form = p.form;
           if (button.form !== form && !form.contains(button)) return false;
-          var target = button.getAttribute('formtarget') || form.getAttribute('target') || '_self';
-          var method = button.getAttribute('formmethod') || form.method;
-          var rawAction = button.getAttribute('formaction') || form.getAttribute('action') || location.href;
+          var control = submitting ? submitter : button;
+          if (control && control.form !== form && !form.contains(control)) return false;
+          var target = (control && control.getAttribute('formtarget')) || form.getAttribute('target') || '_self';
+          var method = (control && control.getAttribute('formmethod')) || form.method;
+          var rawAction = (control && control.getAttribute('formaction')) || form.getAttribute('action') || location.href;
           var action;
           try { action = new URL(rawAction, location.href); } catch (_) { return false; }
           return target.toLowerCase() === '_self' && method.toLowerCase() === 'post' &&
               action.origin === ${jsString(REMEMBERED_ORIGIN)} && !action.username && !action.password &&
               action.pathname === ${jsString(REMEMBERED_PATH)};
         }
+    """.trimIndent()
+
+    internal fun rememberManualSubmissionScript(bridge: String) = """
+        (function() {
+          if (window.top !== window || location.origin !== ${jsString(REMEMBERED_ORIGIN)} ||
+              location.pathname !== ${jsString(REMEMBERED_PATH)} || window.__ovoManualLoginObserved) return;
+          var receiver = window[${jsString(bridge)}];
+          if (!receiver || typeof receiver.postMessage !== 'function') return;
+          window.__ovoManualLoginObserved = true;
+          ${prelude(SessionKind.TIMETABLE)}
+          $rememberedTimetableForm
+          function report(form, submitter) {
+            var u = findVisible('#j_username'), p = findVisible('#j_password'), button = findVisible('#loginButton');
+            if (!p || p.form !== form || !safeRememberedForm(u, p, button, true, submitter)) return;
+            receiver.postMessage(JSON.stringify({url: location.href, username: u.value, password: p.value}));
+          }
+          // Observe both native submits and the site's form.submit() handler.
+          window.addEventListener('submit', function(event) {
+            if (!event.defaultPrevented) report(event.target, event.submitter);
+          });
+          var submit = HTMLFormElement.prototype.submit;
+          HTMLFormElement.prototype.submit = function() {
+            report(this, null);
+            return submit.apply(this, arguments);
+          };
+        })()
+    """.trimIndent()
+
+    internal fun fillManualTimetableForm(username: String, password: String) = """
+        (function() {
+          ${prelude(SessionKind.TIMETABLE)}
+          $rememberedTimetableForm
+          var u = findVisible('#j_username'), p = findVisible('#j_password'), button = findVisible('#loginButton');
+          if (!safeRememberedForm(u, p, button) || u.value || p.value) return false;
+          setValue(u, ${jsString(username)});
+          setValue(p, ${jsString(password)});
+          return true;
+        })()
     """.trimIndent()
 
     private fun prelude(kind: SessionKind) = """

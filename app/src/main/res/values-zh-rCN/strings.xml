@@ -158,6 +158,7 @@
     <string name="settings_semester_date_day">日</string>
     <string name="settings_semester_start_unset">未设置（按课表推算）</string>
     <string name="settings_clear_timetable">清除课表</string>
+    <string name="settings_clear_timetable_failed">清除课表失败</string>
     <string name="settings_clear_timetable_summary">删除课表、已保存的教务登录和提醒</string>
     <string name="settings_clear_timetable_confirm_message">将删除课表、已保存的教务登录和提醒，此操作不可撤销。</string>
     <string name="settings_clear_timetable_confirm">清除</string>
@@ -282,8 +283,9 @@
     <string name="widget_no_classes">没有课程</string>
     <string name="login_remember_failed">已登录，但未能保存账号和密码</string>
     <string name="login_forget_failed">未能删除保存的账号和密码</string>
-    <string name="settings_forget_timetable_login">忘记已保存的教务账号和密码</string>
-    <string name="settings_forget_timetable_login_summary">保留课表，下次登录不再自动填写</string>
+    <string name="settings_forget_timetable_login">忘记教务登录</string>
+    <string name="settings_timetable_logout_title">退出教务登录？</string>
+    <string name="settings_forget_timetable_login_summary">退出登录并删除已保存的账号和密码，保留本机课表</string>
     <string name="settings_timetable_auto_refresh_paused">自动刷新已暂停，请重新登录</string>
     <string name="settings_timetable_relogin_needed">请重新登录</string>
     <string name="schedule_add">添加日程</string>

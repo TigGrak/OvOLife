@@ -25,6 +25,20 @@ class OccurrenceLedgerTest {
     private fun PersonalSchedule.roundTrip() = Json.decodeFromString(PersonalSchedule.serializer(),
         Json.encodeToString(PersonalSchedule.serializer(), this))
 
+    @Test fun resolvedScheduleIsReusedOnlyForTheSameSnapshotsAndWindow() {
+        val original = ScheduleResolver.schedule(source, local, window)
+        assertSame(original, ScheduleResolver.schedule(source.copy(), local.roundTrip(), window.copy()))
+        assertSame(original.getValue(1), ScheduleResolver.week(source, local, window, 1))
+        val ref = requireNotNull(original.getValue(1).first { it.eventId == "e" }.occurrence)
+        val edited = local.copy(occurrenceEdits = listOf(OccurrenceEdit(ref, room = "Changed")))
+        val updated = ScheduleResolver.schedule(source, edited, window)
+        assertEquals("Changed", updated.getValue(1).first { it.eventId == "e" }.room)
+        val renamedSource = source.copy(courses = listOf(a.copy(name = "New title"), b))
+        assertTrue(ScheduleResolver.schedule(renamedSource, edited, window).getValue(1).any { it.name == "New title" })
+        val longerWindow = window.copy(maxWeek = 9)
+        assertTrue(9 in ScheduleResolver.schedule(source, edited, longerWindow))
+    }
+
     @Test fun independentSparseRulesDoNotCrossProductWhenWeeksOverlap() {
         assertTrue(plan.validFor(window))
         fun rooms(week: Int) = ScheduleResolver.week(source, local.roundTrip(), window, week)

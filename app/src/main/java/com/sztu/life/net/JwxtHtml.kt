@@ -13,6 +13,23 @@ import java.util.Locale
 
 /** Pure HTML extraction helpers for the JWXT pages, unit-testable without a WebView. */
 object JwxtHtml {
+    private val semesterId = Regex("20\\d{2}-20\\d{2}-[12]")
+    private const val semesterSelect = "select[name=xnxqid], select[id=xnxqid], select[name=xnxq], select[id=xnxq]"
+
+    internal val timetablePageHtml = """
+        (function() {
+          var root = document.documentElement;
+          var copy = root.cloneNode(true);
+          var live = root.querySelectorAll('$semesterSelect');
+          var cloned = copy.querySelectorAll('$semesterSelect');
+          for (var i = 0; i < live.length; i++) {
+            for (var j = 0; j < live[i].options.length; j++) {
+              cloned[i].options[j].toggleAttribute('selected', live[i].options[j].selected);
+            }
+          }
+          return copy.outerHTML;
+        })()
+    """.trimIndent()
 
     fun isLoginPage(finalUrl: String?, html: String): Boolean {
         val url = finalUrl.orEmpty().lowercase(Locale.ROOT)
@@ -28,7 +45,19 @@ object JwxtHtml {
     fun extractTerm(
         html: String,
         today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()),
-    ): String {
+    ): String = extractTerm(Jsoup.parse(html), html, today)
+
+    private fun extractTerm(document: Element, html: String, today: LocalDate): String {
+        val selectors = document.select(semesterSelect)
+        val selected = selectors.asSequence().flatMap { it.select("option[selected]").asSequence() }
+            .map(::optionValue).firstOrNull(semesterId::matches)
+        if (selected != null) return selected
+        val defaultSelection = selectors.asSequence().mapNotNull { it.selectFirst("option:not([disabled])") }
+            .map(::optionValue).firstOrNull(semesterId::matches)
+        if (defaultSelection != null) return defaultSelection
+        val hidden = document.select("input[type=hidden][name=xnxqid], input[type=hidden][id=xnxqid]")
+            .asSequence().map { it.attr("value").trim() }.firstOrNull(semesterId::matches)
+        if (hidden != null) return hidden
         val y = today.year
         val m = today.monthNumber
         val base = if (m == 1) y - 1 else y
@@ -37,30 +66,35 @@ object JwxtHtml {
         } else {
             "${y - 1}-$y-2"
         }
-        val match = Regex("20\\d{2}-20\\d{2}-[12]").find(html)?.value
+        val match = semesterId.find(html)?.value
         return if (html.contains(expected)) expected else match ?: expected
     }
 
-    fun extractTimetableRows(html: String): List<List<String>> {
-        val document = Jsoup.parse(html)
+    private fun optionValue(option: Element): String =
+        (if (option.hasAttr("value")) option.attr("value") else option.text()).trim()
+
+    fun extractTimetableRows(html: String): List<List<String>> = extractTimetableRows(Jsoup.parse(html))
+
+    private fun extractTimetableRows(document: Element): List<List<String>> {
         val table = document.selectFirst("table#timetable")
             ?: document.select("table").maxByOrNull { it.select("tr").size }
             ?: return emptyList()
         return tableRows(table, ::timetableCellText)
     }
 
-    fun extractExamRows(html: String): List<List<String>> {
+    fun extractExamRows(html: String, requireExamTable: Boolean = false): List<List<String>> {
         val document = Jsoup.parse(html)
         val table = document.getElementById("dataList")
-            ?: document.select("table").maxByOrNull { it.select("tr").size }
+            ?: (if (requireExamTable) null else document.select("table").maxByOrNull { it.select("tr").size })
             ?: return emptyList()
         return tableRows(table)
     }
 
     fun parseTimetable(html: String, firstMondayFallback: String = "", termHint: String = ""): Timetable? {
-        val rows = extractTimetableRows(html)
+        val document = Jsoup.parse(html)
+        val rows = extractTimetableRows(document)
         if (rows.isEmpty()) return null
-        val term = extractTerm(html).ifBlank { termHint }
+        val term = extractTerm(document, html, Clock.System.todayIn(TimeZone.currentSystemDefault())).ifBlank { termHint }
         val parsed = SztuTimetableTablesParser.parse(rows, term) ?: return null
         return parsed.copy(
             firstMonday = parsed.firstMonday.ifBlank { firstMondayFallback },

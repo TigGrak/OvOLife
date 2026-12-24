@@ -159,6 +159,7 @@
     <string name="settings_semester_date_day">Day</string>
     <string name="settings_semester_start_unset">Not set (inferred from timetable)</string>
     <string name="settings_clear_timetable">Clear timetable</string>
+    <string name="settings_clear_timetable_failed">Could not clear the timetable</string>
     <string name="settings_clear_timetable_summary">Delete the timetable, saved academic login, and reminders</string>
     <string name="settings_clear_timetable_confirm_message">This will delete the timetable, saved academic login, and reminders. This cannot be undone.</string>
     <string name="settings_clear_timetable_confirm">Clear</string>
@@ -283,8 +284,9 @@
     <string name="widget_no_classes">No classes</string>
     <string name="login_remember_failed">Signed in, but sign-in details could not be saved</string>
     <string name="login_forget_failed">Could not remove saved sign-in details</string>
-    <string name="settings_forget_timetable_login">Forget saved academic sign-in</string>
-    <string name="settings_forget_timetable_login_summary">Keep the timetable and stop filling in your sign-in details</string>
+    <string name="settings_forget_timetable_login">Forget academic login</string>
+    <string name="settings_timetable_logout_title">Sign out of academic services?</string>
+    <string name="settings_forget_timetable_login_summary">Sign out and remove saved sign-in details. Your timetable stays on this device</string>
     <string name="settings_timetable_auto_refresh_paused">Auto refresh paused. Sign in again</string>
     <string name="settings_timetable_relogin_needed">Sign in again</string>
     <string name="schedule_add">Add event</string>

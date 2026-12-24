@@ -1,18 +1,30 @@
 package com.sztu.life.login
 
 import android.os.SystemClock
+import android.util.AtomicFile
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.webkit.WebViewFeature
+import com.sztu.life.account.AndroidTimetableCredentialKeys
+import com.sztu.life.account.TimetableCredential
+import com.sztu.life.account.TimetableCredentialSave
+import com.sztu.life.account.TimetableCredentialStore
 import com.sztu.life.session.SessionKind
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -23,6 +35,7 @@ class LoginInjectionInstrumentedTest {
     val activityRule = ActivityScenarioRule(ComponentActivity::class.java)
 
     private lateinit var activity: ComponentActivity
+    private val authFormUrl = "https://auth.sztu.edu.cn/idp/authcenter/ActionAuthChain"
 
     @Before
     fun captureActivity() {
@@ -142,21 +155,30 @@ class LoginInjectionInstrumentedTest {
         </form>
     """.trimIndent()
 
-    private fun loadPage(html: String, baseUrl: String): WebView {
+    private fun loadPage(
+        html: String, baseUrl: String, interceptDocument: Boolean = false, prepare: (WebView) -> Unit = {},
+    ): WebView {
         val loaded = AtomicBoolean(false)
         var viewRef: WebView? = null
         onMain {
             val view = WebView(activity).apply {
                 settings.javaScriptEnabled = true
                 webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                        if (interceptDocument && request.isForMainFrame && request.url.toString() == baseUrl) {
+                            WebResourceResponse("text/html", "UTF-8", html.byteInputStream())
+                        } else null
+
                     override fun onPageFinished(view: WebView, url: String) {
                         loaded.set(true)
                     }
                 }
             }
             viewRef = view
+            prepare(view)
             activity.setContentView(view)
-            view.loadDataWithBaseURL(baseUrl, html, "text/html", "utf-8", null)
+            if (interceptDocument) view.loadUrl(baseUrl)
+            else view.loadDataWithBaseURL(baseUrl, html, "text/html", "utf-8", null)
         }
         await { loaded.get() }
         // Allow the WebView to complete its first layout so visibility checks pass.
@@ -196,6 +218,74 @@ class LoginInjectionInstrumentedTest {
 
     private fun onMain(block: () -> Unit) {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+    }
+
+    @Test
+    fun manualSubmissionIsStagedOnlyAndResetOnRetryOrCancel() {
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+        withManualStore { store ->
+            lateinit var form: ManualTimetableForm
+            val view = loadPage(verifiedFixture(), authFormUrl, interceptDocument = true) {
+                form = ManualTimetableForm(it, store, activity.lifecycleScope) { true }
+            }
+            try {
+                onMain { form.pageReady(authFormUrl) }
+                evaluate(view, """
+                    document.getElementById('j_username').value='fixture';
+                    document.getElementById('j_password').value='synthetic';
+                    document.getElementById('loginButton').click();
+                """.trimIndent())
+                onMain { assertNull(form.take()) } // This fixture prevents the first submit.
+                val submit = """
+                    var form = document.querySelector('form');
+                    form.removeAttribute('onsubmit');
+                    form.dispatchEvent(new SubmitEvent('submit', {bubbles:true, cancelable:true}));
+                """.trimIndent()
+                evaluate(view, submit)
+                var captured: ManualTimetableSubmission? = null
+                await { onMain { captured = form.take() }; captured != null }
+                assertEquals("fixture", captured?.credential?.username)
+                assertEquals("synthetic", captured?.credential?.password)
+                assertNull(store.load())
+                evaluate(view, submit)
+                onMain { form.pageReady(authFormUrl); assertNull(form.take()) }
+                evaluate(view, submit)
+                onMain { form.close(); assertNull(form.take()) }
+                assertNull(store.load())
+            } finally {
+                onMain { form.close() }
+            }
+        }
+    }
+
+    @Test
+    fun manualPrefillOnlyFillsEmptyVerifiedFormAndDoesNotSubmit() {
+        withManualStore { store ->
+            assertEquals(TimetableCredentialSave.Stored,
+                store.saveIfCurrent(TimetableCredential("fixture", "synthetic"), store.revision()))
+            lateinit var form: ManualTimetableForm
+            val view = loadPage(verifiedFixture(), authFormUrl, interceptDocument = true) {
+                form = ManualTimetableForm(it, store, activity.lifecycleScope) { true }
+            }
+            try {
+                onMain { form.pageReady(authFormUrl) }
+                await { evaluate(view, "document.getElementById('j_username').value") == "\"fixture\"" }
+                assertEquals("\"synthetic\"", evaluate(view, "document.getElementById('j_password').value"))
+                assertEquals("0", evaluate(view, "window.__submitted || 0"))
+                onMain { assertNull(form.take()) }
+                val other = loadPage(verifiedFixture(), "https://auth.sztu.edu.cn/idp/unrelated")
+                assertEquals("false", evaluate(other, SztuLoginPages.fillManualTimetableForm("fixture", "synthetic")))
+            } finally {
+                onMain { form.close() }
+            }
+        }
+    }
+
+    private fun withManualStore(test: (TimetableCredentialStore) -> Unit) {
+        val id = java.util.UUID.randomUUID().toString()
+        val file = File(activity.cacheDir, "academic-fixture-$id")
+        val store = TimetableCredentialStore(activity, AtomicFile(file), AndroidTimetableCredentialKeys(id))
+        try { test(store) } finally { store.clear() }
     }
 
     @Test

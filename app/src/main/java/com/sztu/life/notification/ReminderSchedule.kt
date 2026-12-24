@@ -29,16 +29,20 @@ internal class ReminderSchedule(
     private val anchored = ScheduleWindow.hasOfficialAnchor(timetable, preferences.semesterStart) ||
         WeekMath.parseDate(local.standaloneFirstMonday) != null
     private val resolved by lazy { ScheduleResolver.schedule(timetable, local, window) }
+    private val datedOutsideResolved by lazy {
+        ScheduleResolver.datedExams(timetable).filter { !anchored || !window.includes(it.date) }
+    }
 
     fun on(date: LocalDate): List<PlannedReminder> {
         val effective = resolved[window.weekOf(date)].orEmpty().filter { it.date == date }
         val items = if (anchored) effective else effective.filter { it.eventId != null } + weeklySource(date)
-        return items.mapNotNull(::plan).distinctBy { it.identity }
+        return (items + datedOutsideResolved.filter { it.date == date }).mapNotNull(::plan).distinctBy { it.identity }
     }
 
     // Preserve the legacy weekly behavior for imports with no semester date.
     private fun weeklySource(date: LocalDate): List<ScheduleItem> =
-        timetable.courses.filter { it.weekday == date.dayOfWeek.ordinal + 1 && WeekMath.period(it.startPeriod) != null }
+        timetable.courses.filter { ScheduleResolver.examDate(it) == null &&
+            it.weekday == date.dayOfWeek.ordinal + 1 && WeekMath.period(it.startPeriod) != null }
             .map { ScheduleItem(it.name, date, ScheduleResolver.originalTime(it), course = it) }
 
     private fun plan(item: ScheduleItem) =
@@ -47,7 +51,7 @@ internal class ReminderSchedule(
     fun candidates(today: LocalDate): List<PlannedReminder> {
         val anchoredItems = resolved.values.flatten().filter { anchored || it.eventId != null }
         val weekly = if (anchored) emptyList() else (-1..7).flatMap { weeklySource(today.plus(it, DateTimeUnit.DAY)) }
-        return (anchoredItems + weekly).mapNotNull(::plan).distinctBy { it.identity }
+        return (anchoredItems + weekly + datedOutsideResolved).mapNotNull(::plan).distinctBy { it.identity }
     }
 
     companion object {

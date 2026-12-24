@@ -40,12 +40,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import com.ovolife.app.R
 import com.ovolife.app.templateApp
+import com.sztu.life.login.ManualTimetableForm
 import com.sztu.life.net.JwxtHtml
 import com.sztu.life.net.SztuUrls
-import com.sztu.life.session.SecureSessionStore
 import com.sztu.life.session.SessionKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONTokener
 
 /**
@@ -55,7 +57,10 @@ import org.json.JSONTokener
 class WebImportActivity : ComponentActivity() {
 
     private var webView: WebView? = null
+    private var academicForm: ManualTimetableForm? = null
     private var address by mutableStateOf(DEFAULT_URL)
+    private var importing by mutableStateOf(false)
+    private var pageRevision = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,11 +74,16 @@ class WebImportActivity : ComponentActivity() {
                 WebImportScreen(
                     address = address,
                     onAddressChange = { address = it },
-                    onBack = { if (webView?.canGoBack() == true) webView?.goBack() else finish() },
-                    onRefresh = { webView?.reload() },
+                    onBack = {
+                        academicForm?.discard()
+                        if (webView?.canGoBack() == true) webView?.goBack() else finish()
+                    },
+                    onRefresh = { academicForm?.discard(); webView?.reload() },
                     onImport = { importCurrentPage() },
+                    importEnabled = !importing,
                     onGo = {
                         if (SztuUrls.isAllowedLoginUrl(address.trim())) {
+                            academicForm?.discard()
                             webView?.loadUrl(address.trim())
                         } else {
                             Toast.makeText(this@WebImportActivity, getString(R.string.web_import_https_only), Toast.LENGTH_SHORT).show()
@@ -88,10 +98,30 @@ class WebImportActivity : ComponentActivity() {
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            academicForm = ManualTimetableForm(this, templateApp.services.timetableCredential, lifecycleScope) {
+                                this === webView && !isFinishing && !isDestroyed &&
+                                    templateApp.services.consent.allows(SessionKind.TIMETABLE)
+                            }
                             webViewClient = object : WebViewClient() {
+                                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                                    pageRevision++
+                                    academicForm?.pageStarted()
+                                }
+
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     super.onPageFinished(view, url)
-                                    if (!url.isNullOrBlank()) address = url
+                                    if (!url.isNullOrBlank() && view === webView && view?.url == url) {
+                                        address = url
+                                        academicForm?.pageReady(url)
+                                    }
+                                }
+
+                                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                                    if (request.isForMainFrame) academicForm?.discard()
+                                }
+
+                                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                                    if (request.isForMainFrame) academicForm?.discard()
                                 }
 
                                 override fun shouldOverrideUrlLoading(
@@ -105,6 +135,7 @@ class WebImportActivity : ComponentActivity() {
                                         return true
                                     }
                                     if (SztuUrls.isAllowedLoginUrl(target)) return false
+                                    if (request?.isForMainFrame == true) academicForm?.discard()
                                     Toast.makeText(
                                         this@WebImportActivity,
                                         getString(R.string.web_navigation_external_blocked),
@@ -119,6 +150,8 @@ class WebImportActivity : ComponentActivity() {
                                 ): Boolean {
                                     webView?.destroy()
                                     webView = null
+                                    academicForm?.close()
+                                    academicForm = null
                                     Toast.makeText(
                                         this@WebImportActivity,
                                         getString(R.string.web_import_render_process_gone),
@@ -145,48 +178,80 @@ class WebImportActivity : ComponentActivity() {
     }
 
     private fun importCurrentPage() {
+        if (importing) return
         val view = webView ?: return
         val origin = view.url ?: return
         if (!SztuUrls.isAllowedLoginUrl(origin)) return
-        view.evaluateJavascript("document.documentElement.outerHTML") { raw ->
-            if (isFinishing || isDestroyed || webView !== view || view.url != origin) return@evaluateJavascript
-            val html = runCatching {
-                (JSONTokener(raw).nextValue() as? String).orEmpty()
-            }.getOrDefault("")
-            if (html.isBlank()) {
-                Toast.makeText(this, getString(R.string.web_import_read_page_failed), Toast.LENGTH_SHORT).show()
+        importing = true
+        val revision = pageRevision
+        fun isCurrent() = !isFinishing && !isDestroyed && webView === view && view.url == origin && pageRevision == revision
+        view.evaluateJavascript(JwxtHtml.timetablePageHtml) { raw ->
+            if (!isCurrent()) {
+                importing = false
                 return@evaluateJavascript
             }
-            val prefs = templateApp.services.featurePreferences.values.value
-            val parsed = JwxtHtml.parseTimetable(
-                html = html,
-                firstMondayFallback = prefs.semesterStart,
-            ) ?: TimetableHtmlParser.parse(html).getOrNull()
-            if (parsed == null || parsed.isEmpty) {
-                Toast.makeText(
-                    this,
-                    getString(R.string.web_import_failed),
-                    Toast.LENGTH_LONG,
-                ).show()
-                return@evaluateJavascript
+            lifecycleScope.launch {
+                try {
+                    val services = templateApp.services
+                    val semesterStart = services.featurePreferences.values.value.semesterStart
+                    val page = withContext(Dispatchers.Default) {
+                        val html = runCatching { (JSONTokener(raw).nextValue() as? String).orEmpty() }.getOrDefault("")
+                        if (html.isBlank()) null else {
+                            val academic = JwxtHtml.parseTimetable(html, firstMondayFallback = semesterStart)
+                            val parsed = academic ?: TimetableHtmlParser.parse(html, term = JwxtHtml.extractTerm(html)).getOrNull()
+                            (academic != null) to parsed
+                        }
+                    }
+                    if (!isCurrent()) return@launch
+                    if (page == null) {
+                        Toast.makeText(this@WebImportActivity, R.string.web_import_read_page_failed, Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                    val (academic, parsed) = page
+                    if (parsed == null || parsed.isEmpty) {
+                        Toast.makeText(this@WebImportActivity, R.string.web_import_failed, Toast.LENGTH_LONG).show()
+                        return@launch
+                    }
+                    val cookie = CookieManager.getInstance().getCookie(SztuUrls.JWXT_TIMETABLE)?.takeIf { it.isNotBlank() }
+                    val submission = academicForm?.take()?.takeIf {
+                        cookie != null && academic && SztuUrls.isJwxtReadyUrl(origin)
+                    }
+                    val saved = withContext(Dispatchers.IO) {
+                        synchronized(SessionKind.TIMETABLE) {
+                            if (!services.consent.allows(SessionKind.TIMETABLE)) return@synchronized false
+                            if (cookie != null) {
+                                services.sessions.saveAuthenticated(SessionKind.TIMETABLE, cookie, submission?.credential?.username)
+                                services.setTimetableLoginRequired(false)
+                            }
+                            services.timetableStore.save(parsed.copy(accountScope = services.sessions.timetableScope()))
+                            submission?.let {
+                                services.saveTimetableCredential(it.credential, it.revision) {
+                                    Toast.makeText(applicationContext, R.string.login_remember_failed, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            services.syncTimetableBaseline()
+                            true
+                        }
+                    }
+                    if (saved && !isFinishing && !isDestroyed) {
+                        Toast.makeText(this@WebImportActivity,
+                            getString(R.string.web_import_success, parsed.courses.size), Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    if (!isFinishing) Toast.makeText(this@WebImportActivity, R.string.web_import_failed, Toast.LENGTH_LONG).show()
+                } finally {
+                    importing = false
+                }
             }
-            val sessionStore = SecureSessionStore(this)
-            CookieManager.getInstance().getCookie(SztuUrls.JWXT_TIMETABLE)
-                ?.takeIf { it.isNotBlank() }
-                ?.let { sessionStore.saveAuthenticated(SessionKind.TIMETABLE, it) }
-            val scope = sessionStore.timetableScope()
-            templateApp.services.timetableStore.save(parsed.copy(
-                accountScope = scope,
-            ))
-            lifecycleScope.launch(Dispatchers.IO) {
-                runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(templateApp.services) }
-            }
-            Toast.makeText(this, getString(R.string.web_import_success, parsed.courses.size), Toast.LENGTH_SHORT).show()
-            finish()
         }
     }
 
     override fun onDestroy() {
+        academicForm?.close()
+        academicForm = null
         webView?.destroy()
         webView = null
         super.onDestroy()
@@ -205,6 +270,7 @@ private fun WebImportScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onImport: () -> Unit,
+    importEnabled: Boolean,
     onGo: () -> Unit,
     webViewFactory: (android.content.Context) -> android.view.View,
 ) {
@@ -221,7 +287,7 @@ private fun WebImportScreen(
                     IconButton(onClick = onRefresh) {
                         Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.action_refresh))
                     }
-                    IconButton(onClick = onImport) {
+                    IconButton(onClick = onImport, enabled = importEnabled) {
                         Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.web_import_current_page))
                     }
                 },

@@ -2,6 +2,9 @@ package com.ovolife.app.ui.util
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.ovolife.app.BuildConfig
+import com.ovolife.app.R
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -30,6 +33,14 @@ class ApkVerifierTest {
         invalid.writeText("not an apk")
         assertNotNull(ApkVerifier.verify(context, invalid, requireNewer = false))
         invalid.delete()
+    }
+
+    @Test
+    fun archiveBuildMustMatchTheBuildAdvertisedByTheRelease() {
+        val installed = File(context.applicationInfo.sourceDir)
+        assertNull(ApkVerifier.verify(context, installed, requireNewer = false, expectedVersionCode = BuildConfig.VERSION_CODE))
+        assertEquals(R.string.update_package_verification_failed,
+            ApkVerifier.verify(context, installed, requireNewer = false, expectedVersionCode = BuildConfig.VERSION_CODE + 1))
     }
 
     @Test

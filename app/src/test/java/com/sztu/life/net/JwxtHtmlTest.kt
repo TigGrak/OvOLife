@@ -1,6 +1,8 @@
 package com.sztu.life.net
 
 import kotlinx.datetime.LocalDate
+import com.sztu.life.timetable.importer.SztuExamImporter
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -8,6 +10,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class JwxtHtmlTest {
+
+    @Test
+    fun distinguishesConfirmedEmptyExamsFromUnreadablePage() {
+        fun parse(html: String) = SztuExamImporter.parseConfirmedRows(
+            JwxtHtml.extractExamRows(html, requireExamTable = true), "2026-08-31",
+        )
+        val header = "<tr><th>课程名称</th><th>考试时间</th><th>考场</th></tr>"
+        assertEquals(emptyList<Any>(), parse("""<table id="dataList">$header</table>"""))
+        assertEquals(emptyList<Any>(), parse("""<table id="dataList">$header<tr><td colspan="3">暂无数据</td></tr></table>"""))
+        assertNull(parse("<table>$header</table>"))
+        assertNull(parse("""<table id="dataList">$header<tr><td>高数</td><td>待定</td></tr></table>"""))
+        assertNull(parse("""<table id="dataList">$header<tr><td>高数</td><td>2026-12-22 14:30</td></tr></table>"""))
+    }
 
     private val timetableHtml = """
         <html><body>2026-2027-1
@@ -33,6 +48,18 @@ class JwxtHtmlTest {
         assertEquals("2026-2027-1", JwxtHtml.extractTerm(timetableHtml, LocalDate(2026, 12, 14)))
         assertEquals("2026-2027-1", JwxtHtml.extractTerm("<html></html>", LocalDate(2026, 12, 14)))
         assertEquals("2026-2027-2", JwxtHtml.extractTerm("<html></html>", LocalDate(2027, 4, 1)))
+    }
+
+    @Test
+    fun selectedTermWinsOverTheCurrentTermInTheOptions() {
+        val html = """
+            <select id="xnxqid">
+              <option value="2026-2027-1">2026-2027-1</option>
+              <option value="2025-2026-2" selected>2025-2026-2</option>
+            </select>
+        """.trimIndent()
+        assertEquals("2025-2026-2", JwxtHtml.extractTerm(html, LocalDate(2026, 12, 24)))
+        assertEquals("2025-2026-2", JwxtHtml.parseTimetable(timetableHtml.replace("<body>", "<body>$html"))?.term)
     }
 
     @Test

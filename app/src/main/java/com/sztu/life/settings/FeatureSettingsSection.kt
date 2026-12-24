@@ -13,6 +13,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -47,6 +49,7 @@ import com.ovolife.app.templateApp
 import com.ovolife.app.ui.util.LocalPageBackdrop
 import com.sztu.life.SztuServices
 import com.ovolife.app.ui.component.material.SegmentedColumn
+import com.ovolife.app.ui.component.material.SegmentedItem
 import com.ovolife.app.ui.component.material.SegmentedDropdownItem
 import com.ovolife.app.ui.component.material.SegmentedListItem
 import com.ovolife.app.ui.component.material.SegmentedSwitchItem
@@ -62,11 +65,6 @@ import androidx.compose.material3.Icon
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-
-private suspend fun forgetTimetableLogin(services: SztuServices, context: android.content.Context) {
-    val cleared = withContext(Dispatchers.IO) { services.timetableCredential.clear() }
-    if (!cleared) Toast.makeText(context, R.string.login_forget_failed, Toast.LENGTH_SHORT).show()
-}
 
 private val REFRESH_DAYS = listOf(1, 3, 7, 14, 30)
 private val REMINDER_MINUTES = listOf(5, 10, 15, 30)
@@ -133,46 +131,6 @@ private fun rememberNotificationsToggle(): (Boolean) -> Unit {
     }
 }
 
-@Composable
-private fun sessionSummary(services: SztuServices, kind: AccountKind, session: SessionKind): String {
-    val status by produceState<Pair<Boolean, String?>>(false to null, services, kind, session) {
-        services.sessions.observePresence(session).collect { active ->
-            val username = if (!active && kind == AccountKind.CAMPUS_CARD) {
-                withContext(Dispatchers.IO) { services.accounts.username(kind) }
-            } else null
-            value = active to username
-        }
-    }
-    if (status.first) return stringResource(R.string.settings_session_active)
-    status.second?.let { return stringResource(R.string.account_saved_summary, it) }
-    return stringResource(
-        when (kind) {
-            AccountKind.TIMETABLE -> R.string.account_timetable_summary
-            AccountKind.CAMPUS_CARD -> R.string.account_campus_card_summary
-        },
-    )
-}
-
-@Composable
-private fun timetableSessionSummary(services: SztuServices, autoRefreshEnabled: Boolean): String {
-    val loginRequired by services.timetableLoginRequired.collectAsState()
-    if (!loginRequired) {
-        return sessionSummary(services, AccountKind.TIMETABLE, SessionKind.TIMETABLE)
-    }
-    return stringResource(
-        if (autoRefreshEnabled) R.string.settings_timetable_auto_refresh_paused
-        else R.string.settings_timetable_relogin_needed,
-    )
-}
-
-@Composable
-private fun accountLabel(kind: AccountKind): String = stringResource(
-    when (kind) {
-        AccountKind.TIMETABLE -> R.string.account_timetable_label
-        AccountKind.CAMPUS_CARD -> R.string.account_campus_card_label
-    },
-)
-
 /**
  * SztuLife rows appended to the UI Kit's own settings page — same cards and preference rows, no
  * extra section headings, so the page stays the built-in settings layout.
@@ -182,7 +140,6 @@ fun FeatureSettingsCardMiuix() {
     val services = templateApp.services
     val mainPagerState = com.ovolife.app.ui.LocalMainPagerState.current
     val features by services.featurePreferences.values.collectAsState()
-    val rememberedTimetable by services.timetableCredential.remembered.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var clearConfirm by remember { mutableStateOf(false) }
@@ -192,8 +149,6 @@ fun FeatureSettingsCardMiuix() {
     val refreshDayLabels = REFRESH_DAYS.map { stringResource(R.string.settings_auto_refresh_days, it) } +
         stringResource(R.string.settings_auto_refresh_never)
     val reminderMinuteLabels = REMINDER_MINUTES.map { stringResource(R.string.settings_reminder_minutes, it) }
-
-    val logout = campusLogoutAction(services)
 
     Spacer(Modifier.height(12.dp))
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -273,44 +228,7 @@ fun FeatureSettingsCardMiuix() {
     }
 
     Spacer(Modifier.height(12.dp))
-    Card(modifier = Modifier.fillMaxWidth()) {
-        ArrowPreference(
-            title = accountLabel(AccountKind.TIMETABLE),
-            summary = timetableSessionSummary(services, features.autoRefreshDays > 0),
-            onClick = {
-                templateApp.services.timetableLoginTrigger.value++
-                scope.launch { mainPagerState.animateToPage(0) }
-            },
-        )
-        if (rememberedTimetable) {
-            ArrowPreference(
-                title = stringResource(R.string.settings_forget_timetable_login),
-                summary = stringResource(R.string.settings_forget_timetable_login_summary),
-                onClick = {
-                    scope.launch { forgetTimetableLogin(services, context) }
-                },
-            )
-        }
-        ArrowPreference(
-            title = accountLabel(AccountKind.CAMPUS_CARD),
-            summary = sessionSummary(services, AccountKind.CAMPUS_CARD, SessionKind.CAMPUS_CARD),
-            onClick = {
-                services.campusLoginTrigger.value++
-                scope.launch { mainPagerState.animateToPage(1) }
-            },
-        )
-        if (logout != null) {
-            ArrowPreference(
-                title = stringResource(R.string.campus_logout_title),
-                onClick = logout,
-            )
-        }
-        ArrowPreference(
-            title = stringResource(R.string.settings_clear_timetable),
-            summary = stringResource(R.string.settings_clear_timetable_summary),
-            onClick = { clearConfirm = true },
-        )
-    }
+    AccountSettingsRows(services, { clearConfirm = true })
 
     SemesterStartDialog(
         show = showSemesterDialog,
@@ -339,7 +257,6 @@ fun FeatureSettingsColumnMaterial() {
     val services = templateApp.services
     val mainPagerState = com.ovolife.app.ui.LocalMainPagerState.current
     val features by services.featurePreferences.values.collectAsState()
-    val rememberedTimetable by services.timetableCredential.remembered.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var clearConfirm by remember { mutableStateOf(false) }
@@ -349,8 +266,6 @@ fun FeatureSettingsColumnMaterial() {
     val refreshDayLabels = REFRESH_DAYS.map { stringResource(R.string.settings_auto_refresh_days, it) } +
         stringResource(R.string.settings_auto_refresh_never)
     val reminderMinuteLabels = REMINDER_MINUTES.map { stringResource(R.string.settings_reminder_minutes, it) }
-
-    val logout = campusLogoutAction(services)
 
     SegmentedColumn(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -457,60 +372,7 @@ fun FeatureSettingsColumnMaterial() {
         },
     )
 
-    SegmentedColumn(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        content = buildList {
-            add {
-                SegmentedListItem(
-                    onClick = {
-                        services.timetableLoginTrigger.value++
-                        scope.launch { mainPagerState.animateToPage(0) }
-                    },
-                    headlineContent = { Text(accountLabel(AccountKind.TIMETABLE)) },
-                    supportingContent = {
-                        Text(timetableSessionSummary(services, features.autoRefreshDays > 0))
-                    },
-                    leadingContent = { Icon(Icons.Rounded.School, null) },
-                )
-            }
-            if (rememberedTimetable) add {
-                SegmentedListItem(
-                    onClick = { scope.launch { forgetTimetableLogin(services, context) } },
-                    headlineContent = { Text(stringResource(R.string.settings_forget_timetable_login)) },
-                    supportingContent = { Text(stringResource(R.string.settings_forget_timetable_login_summary)) },
-                )
-            }
-            add {
-                SegmentedListItem(
-                    onClick = {
-                        services.campusLoginTrigger.value++
-                        scope.launch { mainPagerState.animateToPage(1) }
-                    },
-                    headlineContent = { Text(accountLabel(AccountKind.CAMPUS_CARD)) },
-                    supportingContent = {
-                        Text(sessionSummary(services, AccountKind.CAMPUS_CARD, SessionKind.CAMPUS_CARD))
-                    },
-                    leadingContent = { Icon(Icons.Rounded.CreditCard, null) },
-                )
-            }
-            if (logout != null) add {
-                SegmentedListItem(
-                    onClick = logout,
-                    headlineContent = { Text(stringResource(R.string.campus_logout_title)) },
-                    leadingContent = { Icon(Icons.Rounded.Logout, null) },
-                )
-            }
-            add {
-                SegmentedListItem(
-                    onClick = { clearConfirm = true },
-                    headlineContent = { Text(stringResource(R.string.settings_clear_timetable)) },
-                    supportingContent = { Text(stringResource(R.string.settings_clear_timetable_summary)) },
-                    leadingContent = { Icon(Icons.Rounded.Delete, null) },
-                )
-            }
-        },
-    )
-
+    AccountSettingsRows(services, { clearConfirm = true })
 
     SemesterStartDialog(
         show = showSemesterDialog,
@@ -557,27 +419,142 @@ private fun ConfirmDialog(
     }
 }
 
+private data class AccountSettingsRow(
+    val title: Int,
+    val summary: String?,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val visible: Boolean,
+    val onClick: () -> Unit,
+)
+
 @Composable
-private fun campusLogoutAction(services: SztuServices): (() -> Unit)? {
-    val active by remember(services) {
+private fun AccountSettingsRows(services: SztuServices, onClearTimetable: () -> Unit) {
+    val pager = com.ovolife.app.ui.LocalMainPagerState.current
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val features by services.featurePreferences.values.collectAsState()
+    val loginRequired by services.timetableLoginRequired.collectAsState()
+    val timetablePresent by remember(services) {
+        services.sessions.observePresence(SessionKind.TIMETABLE)
+    }.collectAsState(initial = null)
+    val campusPresent by remember(services) {
         services.sessions.observePresence(SessionKind.CAMPUS_CARD)
-    }.collectAsState(initial = false)
-    var confirm by remember(active) { mutableStateOf(false) }
+    }.collectAsState(initial = null)
+    val rememberedTimetable by services.timetableCredential.remembered.collectAsState()
+    val campusUsername by produceState<String?>(null, services, campusPresent) {
+        value = if (campusPresent == false) {
+            withContext(Dispatchers.IO) { services.accounts.username(AccountKind.CAMPUS_CARD) }
+        } else null
+    }
+
+    var confirmForget by remember { mutableStateOf(false) }
+    var signOutPrompt by remember { mutableStateOf(false) }
+    var confirmCampus by remember { mutableStateOf(false) }
+    var forgetting by remember { mutableStateOf(false) }
+    val timetableActive = timetablePresent == true && !loginRequired
+    val forgetSummary = stringResource(R.string.settings_forget_timetable_login_summary)
+    val timetableSummary = stringResource(when {
+        !loginRequired -> R.string.account_timetable_summary
+        features.autoRefreshDays > 0 -> R.string.settings_timetable_auto_refresh_paused
+        else -> R.string.settings_timetable_relogin_needed
+    })
+    val campusSummary = campusUsername?.let { stringResource(R.string.account_saved_summary, it) }
+        ?: stringResource(R.string.account_campus_card_summary)
+    val rows = listOf(
+        AccountSettingsRow(R.string.account_timetable_label, timetableSummary, Icons.Rounded.School,
+            (timetablePresent == false || loginRequired) && !forgetting) {
+            services.timetableLoginTrigger.value++
+            scope.launch { pager.animateToPage(0) }
+        },
+        AccountSettingsRow(R.string.settings_forget_timetable_login, forgetSummary, Icons.Rounded.Logout,
+            rememberedTimetable || timetablePresent == true) {
+            if (!forgetting) {
+                signOutPrompt = timetableActive
+                confirmForget = true
+            }
+        },
+        AccountSettingsRow(R.string.account_campus_card_label, campusSummary, Icons.Rounded.CreditCard,
+            campusPresent == false) {
+            services.campusLoginTrigger.value++
+            scope.launch { pager.animateToPage(1) }
+        },
+        AccountSettingsRow(R.string.campus_logout_title, null, Icons.Rounded.Logout,
+            campusPresent == true) { confirmCampus = true },
+        AccountSettingsRow(R.string.settings_clear_timetable, stringResource(R.string.settings_clear_timetable_summary),
+            Icons.Rounded.Delete, true, onClearTimetable),
+    )
+
+    val miuix = com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix
+    val content: @Composable (AccountSettingsRow) -> Unit = { row ->
+        val click = { if (row.visible) row.onClick() }
+        AnimatedVisibility(
+            visible = row.visible,
+            enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(220)),
+            exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(150)),
+        ) {
+            if (miuix) {
+                ArrowPreference(title = stringResource(row.title), summary = row.summary, onClick = click)
+            } else {
+                SegmentedListItem(
+                    onClick = click,
+                    headlineContent = { Text(stringResource(row.title)) },
+                    supportingContent = row.summary?.let { summary -> { Text(summary) } },
+                    leadingContent = { Icon(row.icon, null) },
+                )
+            }
+        }
+    }
+    if (miuix) {
+        Card(modifier = Modifier.fillMaxWidth()) { rows.forEach { content(it) } }
+    } else {
+        val visibleCount = rows.count { it.visible }
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            rows.forEachIndexed { index, row ->
+                val visibleIndex = rows.take(index).count { it.visible }.coerceAtMost(visibleCount - 1)
+                SegmentedItem(visibleIndex, visibleCount) { content(row) }
+            }
+        }
+    }
+
     AppDialog(
-        show = confirm,
-        title = stringResource(R.string.campus_logout_title),
-        summary = stringResource(R.string.campus_logout_summary_optional),
-        onDismissRequest = { confirm = false },
+        show = confirmForget,
+        title = stringResource(if (signOutPrompt) R.string.settings_timetable_logout_title else R.string.settings_forget_timetable_login),
+        summary = forgetSummary,
+        onDismissRequest = { confirmForget = false },
     ) {
         AppDialogActions(
-            confirmText = stringResource(R.string.campus_logout_confirm),
+            confirmText = stringResource(R.string.confirm),
             onConfirm = {
-                confirm = false
+                confirmForget = false
+                forgetting = true
+                scope.launch {
+                    try {
+                        if (!services.forgetTimetableLogin()) {
+                            Toast.makeText(context, R.string.login_forget_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    } finally {
+                        forgetting = false
+                    }
+                }
+            },
+            dismissText = stringResource(R.string.dialog_cancel),
+            onDismiss = { confirmForget = false },
+        )
+    }
+    AppDialog(
+        show = confirmCampus,
+        title = stringResource(R.string.campus_logout_title),
+        summary = stringResource(R.string.campus_logout_summary_optional),
+        onDismissRequest = { confirmCampus = false },
+    ) {
+        AppDialogActions(
+            confirmText = stringResource(R.string.confirm),
+            onConfirm = {
+                confirmCampus = false
                 services.campusCard.logout()
             },
             dismissText = stringResource(R.string.dialog_cancel),
-            onDismiss = { confirm = false },
+            onDismiss = { confirmCampus = false },
         )
     }
-    return if (active) ({ confirm = true }) else null
 }

@@ -13,12 +13,15 @@ object ApkVerifier {
 
     /** Returns null when the APK is acceptable, otherwise a localized error identifier. */
     @StringRes
-    fun verify(context: Context, apkFile: File, requireNewer: Boolean = true): Int? {
+    fun verify(context: Context, apkFile: File, requireNewer: Boolean = true, expectedVersionCode: Int = 0): Int? {
         if (!apkFile.exists() || apkFile.length() == 0L) return R.string.update_package_missing
         val flags = PackageManager.GET_SIGNING_CERTIFICATES
         val archive = context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, flags)
             ?: return R.string.update_package_unreadable
         if (archive.packageName != context.packageName) return R.string.update_package_wrong_app
+        if (expectedVersionCode > 0 && archive.longVersionCode != expectedVersionCode.toLong()) {
+            return R.string.update_package_verification_failed
+        }
         val current = runCatching {
             context.packageManager.getPackageInfo(context.packageName, flags)
         }.getOrNull() ?: return R.string.update_package_verification_failed

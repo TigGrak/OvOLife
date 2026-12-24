@@ -38,7 +38,8 @@ internal class WalletBook(
 ) {
     private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]) + Dispatchers.IO)
     private val mutex = Mutex()
-    private val active = mutableMapOf<YearMonth, Deferred<Boolean>>()
+    private data class MonthRequest(val result: Deferred<Boolean>, var batch: Job?)
+    private val active = mutableMapOf<YearMonth, MonthRequest>()
     val months = MutableStateFlow<Map<YearMonth, WalletState>>(emptyMap())
     val range = MutableStateFlow(WalletRange(walletToday(), walletToday()))
     init {
@@ -106,12 +107,21 @@ internal class WalletBook(
     }
 
     @Synchronized
-    fun refresh(month: YearMonth, force: Boolean = false, changed: Boolean = false): Deferred<Boolean> {
-        active[month]?.takeUnless { it.isCompleted }?.let { return it }
-        return scope.async {
+    fun refresh(month: YearMonth, force: Boolean = false, changed: Boolean = false): Deferred<Boolean> =
+        refreshMonth(month, force, changed, batch = null)
+
+    @Synchronized
+    private fun refreshMonth(month: YearMonth, force: Boolean, changed: Boolean, batch: Job?): Deferred<Boolean> {
+        batch?.ensureActive()
+        active[month]?.takeUnless { it.result.isCompleted || it.result.isCancelled }?.let {
+            if (batch == null) it.batch = null
+            return it.result
+        }
+        val request = scope.async(start = CoroutineStart.LAZY) {
             var old = months.value[month]?.data ?: runCatching {
                 sessions.walletRead(owner, month.toString())?.let { Json.decodeFromString<WalletMonth>(it) }
             }.getOrNull()
+            val previous = old
             val now = System.currentTimeMillis()
             val ttl = if (month >= walletToday().minusMonths(1)) 30_000L else 86_400_000L
             if (!force && !changed && old != null && now - old.updated in 0 until ttl) {
@@ -124,7 +134,7 @@ internal class WalletBook(
                     val head = mutex.withLock {
                         val source = client()
                         require(month in source.shell.first..source.shell.last)
-                        source.page(month, 1)
+                        source.page(month, 1).also { ensureActive() }
                     }
                     val merged = if (force) null else mergeWalletHead(head, old, now)
                     if (merged != null) return@run merged
@@ -136,7 +146,10 @@ internal class WalletBook(
                     for (number in 2..head.pages) {
                         delay(180)
                         verify()
-                        val page = mutex.withLock { client().page(month, number) }
+                        val page = mutex.withLock {
+                            ensureActive()
+                            client().page(month, number).also { ensureActive() }
+                        }
                         require(page.pages == head.pages)
                         rows.addAll(page.rows)
                         if (old?.updated == 0L && number < head.pages) {
@@ -148,17 +161,30 @@ internal class WalletBook(
                     require(head.total < 0 || head.total == rows.size)
                     head.copy(rows = rows, updated = now, checked = now)
                 }
-                publish(month, WalletState(result, loading = false))
-                runCatching { sessions.walletWrite(owner, month.toString(), Json.encodeToString(result)) }
+                synchronized(this@WalletBook) {
+                    ensureActive()
+                    publish(month, WalletState(result, loading = false))
+                    runCatching { sessions.walletWrite(owner, month.toString(), Json.encodeToString(result)) }
+                }
                 true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                ensureActive()
                 mutex.withLock { api = null }
                 publish(month, WalletState(old, loading = false, failed = true, expired = e is SessionExpiredException))
                 false
+            } finally {
+                if (!isActive) synchronized(this@WalletBook) {
+                    if (active[month]?.result === coroutineContext.job && scope.isActive) {
+                        months.update { it + (month to WalletState(previous, loading = false)) }
+                    }
+                }
             }
-        }.also { active[month] = it }
+        }
+        active[month] = MonthRequest(request, batch)
+        request.start()
+        return request
     }
 
     suspend fun detail(row: WalletEntry) = withContext(Dispatchers.IO) {
@@ -172,6 +198,7 @@ internal class WalletBook(
         }
     }
 
+    @Synchronized
     fun syncAll() {
         if (bulk?.isActive == true) return
         bulk = scope.launch {
@@ -180,18 +207,28 @@ internal class WalletBook(
             try {
                 for (index in 0 until count) {
                     progress.value = index + 1 to count
-                    if (!refresh(bounds.last.minusMonths(index.toLong()), force = true).await()) {
+                    if (!refreshMonth(bounds.last.minusMonths(index.toLong()), force = true,
+                            changed = false, batch = coroutineContext.job).await()) {
                         syncResult.emit(false)
                         return@launch
                     }
                     delay(500)
                 }
                 syncResult.emit(true)
-            } finally { progress.value = null }
+            } finally {
+                synchronized(this@WalletBook) {
+                    if (bulk === coroutineContext.job) progress.value = null
+                }
+            }
         }
     }
 
-    fun stopSync() { bulk?.cancel() }
+    @Synchronized
+    fun stopSync() {
+        val batch = bulk ?: return
+        batch.cancel()
+        active.values.filter { it.batch === batch }.forEach { it.result.cancel() }
+    }
 }
 
 internal class WalletLedger(

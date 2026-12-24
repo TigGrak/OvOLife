@@ -39,14 +39,15 @@ internal object ReminderPlanner {
         zone: TimeZone = TimeZone.currentSystemDefault(),
         occurrences: ((LocalDate) -> List<Pair<Course, Int>>)? = null,
         startFor: (Course, LocalDate) -> Int? = { course, _ ->
-            WeekMath.period(course.startPeriod)?.start?.let(::parseScheduleMinute)
+            course.examStartMinute?.takeIf { course.exam }
+                ?: WeekMath.period(course.startPeriod)?.start?.let(::parseScheduleMinute)
         },
     ): List<PlannedReminder> = planResolved(fromDate, nowMillis, horizonDays) { date ->
         val weekday = date.dayOfWeek.ordinal + 1
         val week = firstMonday?.let { WeekMath.weekNumber(it, date) }
-        if (week != null && week <= 0) return@planResolved emptyList()
         val starts = occurrences?.invoke(date) ?: courses.asSequence()
-            .filter { it.weekday == weekday && (week == null || it.activeIn(week)) }
+            .filter { course -> ScheduleResolver.examDate(course)?.let { it == date }
+                ?: (course.weekday == weekday && (week == null || course.activeIn(week))) }
             .mapNotNull { course -> startFor(course, date)?.let { course to it } }
             .toList()
         starts.mapNotNull { (course, start) ->

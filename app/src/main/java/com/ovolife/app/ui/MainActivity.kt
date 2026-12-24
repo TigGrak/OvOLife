@@ -350,15 +350,18 @@ fun MainScreen(
     // Keep just the user-approved asset across permission dialogs and activity recreation.
     var pendingUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingSha by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingBuild by rememberSaveable { mutableStateOf(0) }
     fun clearPending() {
         pendingUrl = null
         pendingSha = null
+        pendingBuild = 0
     }
     fun startPending() {
         val url = pendingUrl ?: return
         val digest = pendingSha
+        val build = pendingBuild
         clearPending()
-        UpdateDownloader.start(context, url, digest)
+        UpdateDownloader.start(context, url, digest, build)
     }
     val sourcesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (context.packageManager.canRequestPackageInstalls()) startPending() else clearPending()
@@ -427,7 +430,7 @@ fun MainScreen(
                 if (result.isSuccess) {
                     featureServices.updateCheckDone = true
                     val info = result.getOrNull()
-                    if (info != null && isNewerVersion(info.versionName, BuildConfig.VERSION_NAME)) {
+                    if (info != null && isNewerVersion(info, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) {
                         updateInfo = info
                         updateDialogVisible = true
                     } else if (!silent) {
@@ -452,79 +455,8 @@ fun MainScreen(
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
     val useNavigationRail = useNavigationRail(enableFloatingBottomBar)
-    pendingTimetableChanges?.let { changes ->
-        val separator = stringResource(R.string.changes_list_separator)
-        val addedTemplate = stringResource(R.string.timetable_changes_added)
-        val removedTemplate = stringResource(R.string.timetable_changes_removed)
-        val roomTemplate = stringResource(R.string.timetable_changes_room)
-        val timeTemplate = stringResource(R.string.timetable_changes_time)
-        val weeksTemplate = stringResource(R.string.timetable_changes_weeks)
-        val teacherTemplate = stringResource(R.string.timetable_changes_teacher)
-        val examsAddedTemplate = stringResource(R.string.timetable_changes_exams_added)
-        val examsRemovedTemplate = stringResource(R.string.timetable_changes_exams_removed)
-        val summaryText = buildString {
-            if (changes.added.isNotEmpty()) {
-                appendLine(addedTemplate.format(changes.added.joinToString(separator)))
-            }
-            if (changes.removed.isNotEmpty()) {
-                appendLine(removedTemplate.format(changes.removed.joinToString(separator)))
-            }
-            if (changes.roomChanged.isNotEmpty()) {
-                appendLine(roomTemplate.format(changes.roomChanged.joinToString(separator)))
-            }
-            if (changes.timeChanged.isNotEmpty()) {
-                appendLine(timeTemplate.format(changes.timeChanged.joinToString(separator)))
-            }
-            if (changes.weekChanged.isNotEmpty()) {
-                appendLine(weeksTemplate.format(changes.weekChanged.joinToString(separator)))
-            }
-            if (changes.teacherChanged.isNotEmpty()) {
-                appendLine(teacherTemplate.format(changes.teacherChanged.joinToString(separator)))
-            }
-            if (changes.examAdded.isNotEmpty()) {
-                appendLine(examsAddedTemplate.format(changes.examAdded.joinToString(separator)))
-            }
-            if (changes.examRemoved.isNotEmpty()) {
-                appendLine(examsRemovedTemplate.format(changes.examRemoved.joinToString(separator)))
-            }
-        }.trim()
-        AppDialog(
-            show = true,
-            title = stringResource(R.string.notification_changes_title),
-            summary = null,
-            onDismissRequest = { featureServices.pendingTimetableChanges.value = null },
-        ) {
-            val pageColors = com.sztu.life.ui.rememberPageColors()
-            androidx.compose.foundation.layout.Box(
-                modifier = androidx.compose.ui.Modifier
-                    .fillMaxWidth()
-                    .heightIn(
-                        max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.45f)
-                            .dp.coerceAtMost(320.dp),
-                    )
-                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-            ) {
-                if (com.ovolife.app.ui.LocalUiMode.current == com.ovolife.app.ui.UiMode.Miuix) {
-                    Text(
-                        text = summaryText,
-                        style = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.body2,
-                        color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackground,
-                    )
-                } else {
-                    Text(
-                        text = summaryText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            AppDialogActions(
-                confirmText = stringResource(R.string.dialog_got_it),
-                onConfirm = { featureServices.pendingTimetableChanges.value = null },
-                dismissText = stringResource(R.string.dialog_close),
-                onDismiss = { featureServices.pendingTimetableChanges.value = null },
-            )
-        }
+    TimetableChangesDialog(pendingTimetableChanges) { displayed ->
+        featureServices.pendingTimetableChanges.compareAndSet(displayed, null)
     }
     val update = updateInfo
     AppDialog(
@@ -553,6 +485,7 @@ fun MainScreen(
                     updateDialogVisible = false
                     pendingUrl = update.downloadUrl
                     pendingSha = update.sha256
+                    pendingBuild = update.versionCode
                     val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         androidx.core.content.ContextCompat.checkSelfPermission(
                             context,

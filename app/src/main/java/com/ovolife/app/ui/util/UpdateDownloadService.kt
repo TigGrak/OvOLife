@@ -49,15 +49,16 @@ class UpdateDownloadService : Service() {
         if (downloading) return START_NOT_STICKY
         downloading = true
         val expectedSha = intent.getStringExtra(EXTRA_SHA256)
+        val expectedVersionCode = intent.getIntExtra(EXTRA_VERSION_CODE, 0)
         val manager = getSystemService(NotificationManager::class.java)
         manager?.cancel(DONE_ID)
         manager?.cancel(FAILED_ID)
         startForeground(NOTIFICATION_ID, buildNotification(null, getString(R.string.update_download_preparing)))
-        job = scope.launch { download(url, expectedSha) }
+        job = scope.launch { download(url, expectedSha, expectedVersionCode) }
         return START_NOT_STICKY
     }
 
-    private suspend fun download(url: String, expectedSha: String?) {
+    private suspend fun download(url: String, expectedSha: String?, expectedVersionCode: Int) {
         val target = UpdateDownloader.file(this)
         val temp = File(target.parentFile, target.name + ".part")
         try {
@@ -97,7 +98,8 @@ class UpdateDownloadService : Service() {
                 UpdateDownloadValidation.validateSha256(expectedSha, actual)?.let {
                     throw DownloadFailure(R.string.update_package_verification_failed)
                 }
-                ApkVerifier.verify(this, temp, requireNewer = true)?.let { throw DownloadFailure(it) }
+                ApkVerifier.verify(this, temp, requireNewer = true, expectedVersionCode = expectedVersionCode)
+                    ?.let { throw DownloadFailure(it) }
                 if (target.exists()) target.delete()
                 if (!temp.renameTo(target)) {
                     temp.copyTo(target, overwrite = true)
@@ -206,11 +208,13 @@ class UpdateDownloadService : Service() {
         private const val REQUEST_INSTALL = 4200
         private const val EXTRA_URL = "url"
         private const val EXTRA_SHA256 = "sha256"
+        private const val EXTRA_VERSION_CODE = "version_code"
 
-        fun start(context: Context, url: String, sha256: String? = null) {
+        fun start(context: Context, url: String, sha256: String? = null, versionCode: Int = 0) {
             val intent = Intent(context, UpdateDownloadService::class.java)
                 .putExtra(EXTRA_URL, url)
                 .putExtra(EXTRA_SHA256, sha256)
+                .putExtra(EXTRA_VERSION_CODE, versionCode)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {

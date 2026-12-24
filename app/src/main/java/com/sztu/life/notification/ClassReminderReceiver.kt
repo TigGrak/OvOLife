@@ -3,13 +3,14 @@ package com.sztu.life.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.sztu.life.widget.refreshTimetableWidgetAndWait
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 internal val reminderScope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
 
-private fun BroadcastReceiver.finishOnWorker(block: () -> Unit) {
+private fun BroadcastReceiver.finishOnWorker(block: suspend () -> Unit) {
     val pending = goAsync()
     reminderScope.launch {
         try {
@@ -42,7 +43,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
                     ) apk.delete()
                 }
             }
-            com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(context)
+            refreshTimetableWidgetAndWait(context)
         }
     }
 }
@@ -52,7 +53,7 @@ class ExactAlarmPermissionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = finishOnWorker {
         if (ReminderAlarmPolicy.shouldRescheduleAfterPermissionChange(intent.action)) {
             ReminderScheduler.reschedule(context)
-            com.sztu.life.widget.TodayTimetableWidgetProvider.refreshAll(context)
+            refreshTimetableWidgetAndWait(context)
         }
     }
 }

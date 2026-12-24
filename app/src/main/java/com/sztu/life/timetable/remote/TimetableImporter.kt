@@ -7,6 +7,7 @@ import com.sztu.life.session.SessionKind
 import com.sztu.life.session.SessionPersistence
 import com.sztu.life.timetable.data.FeaturePreferencesStore
 import com.sztu.life.timetable.data.TimetableStore
+import com.sztu.life.timetable.data.TimetableChanges
 import com.sztu.life.timetable.model.Timetable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
@@ -15,7 +16,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 sealed interface TimetableRefreshResult {
-    data class Success(val timetable: Timetable) : TimetableRefreshResult
+    data class Success(val timetable: Timetable, val previous: Timetable, val changes: TimetableChanges) : TimetableRefreshResult
     data object Superseded : TimetableRefreshResult
     data object SessionExpired : TimetableRefreshResult
     data object Failure : TimetableRefreshResult
@@ -42,19 +43,16 @@ class TimetableImporter(
         val current = preferences.values.value
         val fallback = current.semesterStart.ifBlank { store.timetable.value.firstMonday }
         try {
-            val timetable = JwxtClient(client).fetch(firstMondayFallback = fallback).copy(
-                accountScope = source,
-            )
+            val fetched = JwxtClient(client).fetch(firstMondayFallback = fallback)
+            val timetable = fetched.timetable.copy(accountScope = source)
             ensureActive()
             val saved = synchronized(SessionKind.TIMETABLE) {
-                allowed() && sessions.has(SessionKind.TIMETABLE) && sessions.timetableScope() == source &&
-                    store.saveIfCurrent(timetable, generation)
-            }
-            if (!saved) {
-                return@withContext TimetableRefreshResult.Superseded
-            }
+                if (allowed() && sessions.has(SessionKind.TIMETABLE) && sessions.timetableScope() == source) {
+                    store.saveIfCurrent(timetable, generation, examsConfirmed = fetched.examsConfirmed)
+                } else null
+            } ?: return@withContext TimetableRefreshResult.Superseded
             if (allowed()) runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(preferences) }
-            TimetableRefreshResult.Success(store.timetable.value)
+            TimetableRefreshResult.Success(saved.saved, saved.before, saved.changes)
         } catch (e: CancellationException) {
             throw e
         } catch (e: SessionExpiredException) {

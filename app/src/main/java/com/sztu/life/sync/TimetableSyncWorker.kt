@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import com.ovolife.app.templateApp
 import com.sztu.life.session.SessionKind
-import com.sztu.life.timetable.data.TimetableDiff
 import com.sztu.life.timetable.remote.TimetableRefreshResult
 
 /**
@@ -39,7 +38,7 @@ internal object TimetableSyncWorker {
             is TimetableRefreshResult.Success -> {
                 Log.i(TAG, "Periodic refresh saved timetable")
                 services.setTimetableLoginRequired(false)
-                val changes = TimetableDiff.compute(current, result.timetable)
+                val changes = result.changes
                 if (preferences.notificationsEnabled && changes.hasAny) {
                     runCatching {
                         SyncChangeNotifier.notifyChanges(

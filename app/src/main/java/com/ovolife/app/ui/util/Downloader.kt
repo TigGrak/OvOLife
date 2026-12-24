@@ -32,7 +32,7 @@ fun checkNewVersionResult(channel: Int): Result<LatestVersionInfo?> {
                     val release = releases.optJSONObject(i) ?: continue
                     if (release.optBoolean("draft", false)) continue
                     val info = parseRelease(release) ?: continue
-                    if (best == null || VersionComparator.compare(info.versionName, best.versionName) > 0) {
+                    if (best == null || compareReleases(info, best) > 0) {
                         best = info
                     }
                 }
@@ -46,25 +46,48 @@ fun checkNewVersionResult(channel: Int): Result<LatestVersionInfo?> {
     }
 }
 
-fun isNewerVersion(candidate: String, current: String): Boolean =
-    VersionComparator.compare(candidate, current) > 0
+private fun compareReleases(a: LatestVersionInfo, b: LatestVersionInfo): Int =
+    VersionComparator.compare(a.versionName, b.versionName).takeIf { it != 0 }
+        ?: a.versionCode.compareTo(b.versionCode)
 
-private fun parseRelease(json: JSONObject): LatestVersionInfo? {
+internal fun isNewerVersion(candidate: LatestVersionInfo, current: String, currentCode: Int): Boolean {
+    if (candidate.versionCode > 0 && currentCode > 0 && candidate.versionCode <= currentCode) return false
+    val byName = VersionComparator.compare(candidate.versionName, current)
+    return byName > 0 || (byName == 0 && candidate.versionCode > currentCode)
+}
+
+private val releaseApk = Regex("""OvOLife_v(\d+(?:\.\d+)+)_(\d+)-release\.apk""")
+
+internal fun releaseAssetVersion(tag: String, name: String, prerelease: Boolean): Pair<String, Int> {
+    val version = VersionComparator.normalize(tag)
+    val match = releaseApk.matchEntire(name) ?: return version to 0
+    val (apkVersion, build) = match.destructured
+    return if (apkVersion == version || (prerelease && version.startsWith("$apkVersion-"))) {
+        apkVersion to (build.toIntOrNull()?.takeIf { it > 0 } ?: 0)
+    } else version to 0
+}
+
+internal fun parseRelease(json: JSONObject): LatestVersionInfo? {
     val version = VersionComparator.normalize(json.optString("tag_name"))
     if (version.isBlank()) return null
     val assets = json.optJSONArray("assets") ?: return null
+    var best: LatestVersionInfo? = null
     for (i in 0 until assets.length()) {
-        val asset = assets.getJSONObject(i)
+        val asset = assets.optJSONObject(i) ?: continue
         val name = asset.optString("name")
-        if (!name.endsWith(".apk")) continue
+        if (!name.endsWith(".apk") || name.endsWith("-unsigned.apk") || name.endsWith("-debug.apk")) continue
+        val url = asset.optString("browser_download_url")
+        if (url.isBlank()) continue
         val digest = asset.optString("digest").removePrefix("sha256:").takeIf { it.length == 64 }
-        return LatestVersionInfo(
-            versionCode = 0,
-            downloadUrl = asset.optString("browser_download_url"),
+        val (assetVersion, versionCode) = releaseAssetVersion(version, name, json.optBoolean("prerelease"))
+        val info = LatestVersionInfo(
+            versionCode = versionCode,
+            downloadUrl = url,
             changelog = json.optString("body"),
-            versionName = version,
+            versionName = assetVersion,
             sha256 = digest,
         )
+        if (best == null || info.versionCode > best.versionCode) best = info
     }
-    return null
+    return best
 }

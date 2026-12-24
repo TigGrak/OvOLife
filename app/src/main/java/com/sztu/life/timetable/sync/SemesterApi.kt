@@ -18,8 +18,9 @@ object SemesterApi {
 
     fun syncBaseline(preferences: FeaturePreferencesStore) {
         val prefs = templateApp.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-        val cached = prefs.getString(KEY_BODY, null)
-        val etag = prefs.getString(KEY_ETAG, null)
+        val snapshot = prefs.all
+        val cached = snapshot[KEY_BODY] as? String
+        val etag = snapshot[KEY_ETAG] as? String
         val request = Request.Builder()
             .url(SztuUrls.SEMESTERS_URL)
             .header("Accept", "application/json")
@@ -27,18 +28,16 @@ object SemesterApi {
             .build()
         runCatching {
             HttpClients.base().newCall(request).execute().use { response ->
-                val body = when {
-                    response.code == 304 -> cached
-                    response.isSuccessful -> response.body?.string()
-                    else -> null
-                } ?: return@use
-                if (response.isSuccessful) {
+                if (response.code != 304 && !response.isSuccessful) return@use
+                val responseBody = if (response.isSuccessful) response.body?.string() else null
+                val resolved = SemesterCalendar.resolveResponse(responseBody, cached, WeekMath.today())
+                if (resolved.cacheResponse && responseBody != null) {
                     prefs.edit()
-                        .putString(KEY_BODY, body)
+                        .putString(KEY_BODY, responseBody)
                         .putString(KEY_ETAG, response.header("ETag"))
                         .apply()
                 }
-                val semester = SemesterCalendar.current(body, WeekMath.today()) ?: return@use
+                val semester = resolved.current ?: return@use
                 preferences.update { it.copy(semesterStart = semester.firstMonday.toString()) }
             }
         }
