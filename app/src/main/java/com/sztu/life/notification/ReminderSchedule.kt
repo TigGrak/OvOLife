@@ -25,8 +25,10 @@ internal class ReminderSchedule(
     today: LocalDate,
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
 ) {
-    private val window = ScheduleWindow.of(timetable, preferences.semesterStart, local, today)
-    private val anchored = ScheduleWindow.hasOfficialAnchor(timetable, preferences.semesterStart) ||
+    private val semesterStart = preferences.semesterStartFor(timetable)
+    private val window = ScheduleWindow.of(timetable, semesterStart, local, today)
+    private val officialAnchor = ScheduleWindow.hasOfficialAnchor(timetable, semesterStart)
+    private val anchored = officialAnchor ||
         WeekMath.parseDate(local.standaloneFirstMonday) != null
     private val resolved by lazy { ScheduleResolver.schedule(timetable, local, window) }
     private val datedOutsideResolved by lazy {
@@ -41,12 +43,18 @@ internal class ReminderSchedule(
 
     // Preserve the legacy weekly behavior for imports with no semester date.
     private fun weeklySource(date: LocalDate): List<ScheduleItem> =
-        timetable.courses.filter { ScheduleResolver.examDate(it) == null &&
+        timetable.courses.filter { !it.exam &&
             it.weekday == date.dayOfWeek.ordinal + 1 && WeekMath.period(it.startPeriod) != null }
             .map { ScheduleItem(it.name, date, ScheduleResolver.originalTime(it), course = it) }
 
-    private fun plan(item: ScheduleItem) =
-        ReminderPlanner.forItem(item, identity(item, timetable), preferences.reminderMinutes, zone)
+    private fun plan(item: ScheduleItem): PlannedReminder? {
+        val course = item.course
+        if (course?.exam == true && ScheduleResolver.examDate(course) == null) {
+            val week = course.weeks.firstOrNull()?.start ?: return null
+            if (!officialAnchor || week < 1 || course.weeks.any { it.start != week || it.end != week }) return null
+        }
+        return ReminderPlanner.forItem(item, identity(item, timetable), preferences.reminderMinutes, zone)
+    }
 
     fun candidates(today: LocalDate): List<PlannedReminder> {
         val anchoredItems = resolved.values.flatten().filter { anchored || it.eventId != null }

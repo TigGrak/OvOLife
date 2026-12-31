@@ -87,6 +87,16 @@ class CampusCardController internal constructor(
         if (_state.value === CampusCardState.LoggedOut) requestLocked(force = false)
     }
 
+    // Consent can resume a login request while the startup restore is still in flight.
+    internal suspend fun needsLoginAfterConsent(): Boolean {
+        val pending = synchronized(this) {
+            restoreSession()
+            request
+        }
+        pending?.join()
+        return state.value === CampusCardState.LoggedOut
+    }
+
     @Synchronized fun onCardVisible() {
         activated = true
         requestLocked(force = false)

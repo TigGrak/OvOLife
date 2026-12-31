@@ -1,12 +1,18 @@
 package com.sztu.life.timetable.ui
 
 import com.ovolife.app.ui.component.dialog.MiuixDialogGroup
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeOut
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import com.sztu.life.timetable.domain.WeekMath
@@ -14,34 +20,41 @@ import com.sztu.life.timetable.domain.parseScheduleMinute
 import androidx.compose.ui.semantics.selected
 import java.util.UUID
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ovolife.app.R
 import com.ovolife.app.ui.LocalUiMode
 import com.ovolife.app.ui.component.material.SegmentedDropdownItem
+import com.ovolife.app.ui.component.material.SegmentedListItem
 import com.ovolife.app.ui.UiMode
 import com.sztu.life.timetable.domain.CourseGroup
 import com.sztu.life.timetable.domain.ScheduleTime
 import com.ovolife.app.ui.util.LocalPageBackdrop
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Next
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 import androidx.compose.foundation.rememberScrollState
 import com.sztu.life.timetable.domain.WeeklySlot
 import com.sztu.life.timetable.domain.formatMinute
@@ -249,32 +262,37 @@ private fun RuleHeading(label: String, detail: String, expanded: Boolean, enable
         stateDescription = description
     }
     if (LocalUiMode.current == UiMode.Miuix) {
-        val direction = LocalLayoutDirection.current
-        val angle by animateFloatAsState(
-            if (expanded) 90f else 0f,
-            animationSpec = tween(if (expanded) SCHEDULE_REVEAL_MILLIS else SCHEDULE_COLLAPSE_MILLIS),
-            label = "ScheduleRuleChevron",
-        )
-        val colors = MiuixTheme.colorScheme
-        // Use the native preference layout and its regular Next symbol, with
-        // only the trailing symbol rotating alongside this rule's reveal.
         BasicComponent(
             modifier = modifier, title = label, summary = detail, onClick = onClick, enabled = enabled,
             holdDownState = expanded,
-            endActions = {
-                Image(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Next, weight = SymbolWeights.Light),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(if (enabled) colors.onSurfaceVariantActions else colors.disabledOnSecondaryVariant),
-                    modifier = Modifier.size(width = 10.dp, height = 16.dp).align(Alignment.CenterVertically)
-                        .wrapContentSize(unbounded = true).size(width = 12.dp, height = 32.dp)
-                        .graphicsLayer { rotationZ = if (direction == LayoutDirection.Rtl) -angle else angle }
-                        .graphicsLayer { if (direction == LayoutDirection.Rtl) scaleX = -1f },
-                )
-            },
+            endActions = { ScheduleDropdownChevron(expanded, enabled) },
         )
+    } else ScheduleMaterialRow { colors ->
+        SegmentedListItem(
+            modifier = modifier, onClick = onClick, enabled = enabled, colors = colors,
+            headlineContent = { Text(label) }, supportingContent = { Text(detail) },
+            trailingContent = { ScheduleDropdownChevron(expanded, enabled) },
+        )
+    }
+}
+
+@Composable
+private fun ScheduleDropdownChevron(expanded: Boolean, enabled: Boolean) {
+    val angle by animateFloatAsState(
+        if (expanded) 180f else 0f,
+        animationSpec = tween(if (expanded) SCHEDULE_REVEAL_MILLIS else SCHEDULE_COLLAPSE_MILLIS),
+        label = "Schedule dropdown chevron",
+    )
+    if (LocalUiMode.current == UiMode.Miuix) {
+        val colors = MiuixTheme.colorScheme
+        MiuixIcon(MiuixIcons.Symbol.ChevronForward.toImageVector(), contentDescription = null,
+            tint = if (enabled) colors.onSurfaceVariantActions else colors.disabledOnSecondaryVariant,
+            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 90f + angle })
     } else {
-        Box(modifier) { EditorRow(label, detail, if (enabled) onClick else null) }
+        val colors = MaterialTheme.colorScheme
+        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null,
+            tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = .38f),
+            modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = angle })
     }
 }
 
@@ -299,11 +317,64 @@ private fun RuleLocation(location: String, inherited: String, enabled: Boolean, 
 @Composable
 internal fun ScheduleDayChoice(title: String, options: List<String>, index: Int, enabled: Boolean, update: (Int) -> Unit) {
     if (LocalUiMode.current == UiMode.Miuix) {
-        GlassDropdownPreference(title = title, backdrop = LocalPageBackdrop.current,
-            items = options, selectedIndex = index, enabled = enabled, onSelectedIndexChange = update)
+        ScheduleMiuixDropdown(title, options, index, enabled, update)
     } else ScheduleMaterialRow { colors ->
         SegmentedDropdownItem(title = title, items = options, selectedIndex = index, colors = colors,
-            enabled = enabled, onItemSelected = update)
+            enabled = enabled, expandedIndicator = { ScheduleDropdownChevron(it, enabled) }, onItemSelected = update)
+    }
+}
+
+@Composable
+private fun ScheduleMiuixDropdown(title: String, options: List<String>, index: Int, enabled: Boolean, update: (Int) -> Unit) {
+    val expansion = remember { mutableStateOf(false) }
+    var expanded by expansion
+    var anchorBounds by remember { mutableStateOf(Rect.Zero) }
+    val canOpen = enabled && options.isNotEmpty()
+    val show = expanded && canOpen
+    val state = stringResource(if (show) R.string.schedule_rule_expanded else R.string.schedule_rule_collapsed)
+    val backdrop = LocalPageBackdrop.current
+    val feedback = LocalHapticFeedback.current
+    LaunchedEffect(canOpen) { if (!canOpen) expanded = false }
+    BasicComponent(
+        title = title,
+        modifier = Modifier.semantics { stateDescription = state },
+        enabled = canOpen,
+        role = Role.DropdownList,
+        holdDownState = show,
+        onClick = {
+            if (!anchorBounds.isEmpty) {
+                expanded = !expanded
+                if (expanded) feedback.performHapticFeedback(HapticFeedbackType.ContextClick)
+            }
+        },
+        endActions = {
+            val colors = MiuixTheme.colorScheme
+            Row(
+                Modifier.onGloballyPositioned { anchorBounds = it.boundsInWindow() },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MiuixText(options.getOrNull(index).orEmpty(), Modifier.weight(1f, fill = false),
+                    style = MiuixTheme.textStyles.body2, textAlign = TextAlign.End,
+                    color = if (canOpen) colors.onSurfaceVariantActions else colors.disabledOnSecondaryVariant)
+                ScheduleDropdownChevron(show, canOpen)
+            }
+        },
+    )
+    PopupLayout(
+        visible = expansion, enableWindowDim = false, enableBackHandler = false,
+        enterTransition = EnterTransition.None, exitTransition = fadeOut(tween(SCHEDULE_COLLAPSE_MILLIS)),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            GlassDropdownPopup(show, onDismissRequest = { expanded = false }, anchorBounds = anchorBounds, backdrop = backdrop) {
+                options.forEachIndexed { option, label ->
+                    GlassPopupItem(text = label, selected = index == option, onClick = {
+                        expanded = false
+                        feedback.performHapticFeedback(HapticFeedbackType.Confirm)
+                        update(option)
+                    })
+                }
+            }
+        }
     }
 }
 

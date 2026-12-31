@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +25,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 @Composable
-internal fun SignInPrompt(
+internal fun PageStatusPrompt(
     colors: PageColors,
     icon: ImageVector,
     title: String,
@@ -32,6 +33,7 @@ internal fun SignInPrompt(
     action: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    failure: Boolean = false,
 ) {
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // Avoid attaching a competing scroll target to empty pager tabs. Keep the
@@ -45,21 +47,29 @@ internal fun SignInPrompt(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
-                Modifier.size(60.dp).background(colors.primaryContainer.copy(alpha = .5f), CircleShape),
+                Modifier.size(60.dp).background(
+                    if (failure) colors.error.copy(alpha = .10f) else colors.primaryContainer.copy(alpha = .5f),
+                    CircleShape,
+                ),
                 contentAlignment = Alignment.Center,
             ) {
-                PageIcon(icon, null, colors.primary, Modifier.size(28.dp))
+                PageIcon(icon, null, if (failure) colors.error else colors.primary, Modifier.size(28.dp))
             }
             Spacer(Modifier.height(14.dp))
-            PageText(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+            PageText(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground,
+                textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             PageText(subtitle, fontSize = 13.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             Spacer(Modifier.height(20.dp))
             when (LocalUiMode.current) {
-                UiMode.Miuix -> Card(Modifier.fillMaxWidth()) {
+                UiMode.Miuix -> if (failure) {
+                    PageAction(action, onClick = onClick)
+                } else Card(Modifier.fillMaxWidth()) {
                     ArrowPreference(title = action, onClick = onClick)
                 }
-                UiMode.Material -> SegmentedColumn(
+                UiMode.Material -> if (failure) {
+                    FilledTonalButton(onClick = onClick) { Text(action) }
+                } else SegmentedColumn(
                     modifier = Modifier.padding(horizontal = 4.dp),
                     content = listOf({
                         SegmentedListItem(

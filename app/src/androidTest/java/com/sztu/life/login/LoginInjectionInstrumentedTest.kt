@@ -136,6 +136,19 @@ class LoginInjectionInstrumentedTest {
     }
 
     @Test
+    fun verifiedLoginPageAcceptsSchoolAuthEngineOnlyAsSubmissionTarget() {
+        val html = verifiedFixture().replace("action='/idp/authcenter/ActionAuthChain'", "action='/idp/AuthnEngine'")
+        val view = loadPage(html, authFormUrl)
+        assertTrue(injectAndParse(view, SztuLoginPages.detectScript(SessionKind.TIMETABLE)).optBoolean("rememberedForm"))
+        val script = SztuLoginPages.injectScript(SessionKind.TIMETABLE, "fixture", "synthetic", "", true)
+        assertTrue(injectAndParse(view, script).optBoolean("ok"))
+        evaluate(view, "document.querySelector('form').action = '/idp/AuthnEngine/other'")
+        assertEquals("verified_form", injectAndParse(view, script).getString("reason"))
+        evaluate(view, "document.querySelector('form').action = 'https://untrusted.invalid/idp/AuthnEngine'")
+        assertEquals("verified_form", injectAndParse(view, script).getString("reason"))
+    }
+
+    @Test
     fun sameHostButDifferentPageOrNonPostFormCannotUseRememberedCredentials() {
         val view = loadPage(verifiedFixture(), "https://auth.sztu.edu.cn/idp/unrelated")
         val script = SztuLoginPages.injectScript(SessionKind.TIMETABLE, "fixture", "synthetic", "", requireVerifiedTimetableForm = true)

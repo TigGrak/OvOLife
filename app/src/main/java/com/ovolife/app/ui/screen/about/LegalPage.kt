@@ -55,27 +55,29 @@ internal fun PrepareLegalDocuments() {
 }
 
 @Composable
-internal fun ConsentHost() {
+internal fun ConsentHost(onTimetableConsent: () -> Unit) {
     val services = templateApp.services
     val gate = services.consent
     val state by gate.state.collectAsState()
     val nav = LocalNavigator.current
-    val home = nav.current() == Route.Main
+    val route = nav.current()
+    val eligible = route == Route.Main || state.pending == SessionKind.TIMETABLE &&
+        (route == Route.TrainingPlan || route == Route.StudyProgress)
     // Keep the outgoing card's text until its exit completes, including when opening a document.
     var panel by remember { mutableStateOf(state.step) }
-    LaunchedEffect(state, home, panel) {
-        if (!home || panel != null) return@LaunchedEffect
+    LaunchedEffect(state, eligible, panel) {
+        if (!eligible || panel != null) return@LaunchedEffect
         panel = state.step
         when (gate.consume()) {
-            SessionKind.TIMETABLE -> services.timetableLoginTrigger.value++
+            SessionKind.TIMETABLE -> onTimetableConsent()
             SessionKind.CAMPUS_CARD -> services.campusLoginTrigger.value++
             null -> Unit
         }
     }
     val step = panel ?: return
     PrepareLegalDocuments()
-    val visible = home && step == state.step
-    fun canAct() = visible && nav.current() == Route.Main && gate.state.value.step == step
+    val visible = eligible && step == state.step
+    fun canAct() = visible && nav.current() == route && gate.state.value.step == step
     fun openDocument(route: Route) {
         if (canAct()) nav.push(route)
     }

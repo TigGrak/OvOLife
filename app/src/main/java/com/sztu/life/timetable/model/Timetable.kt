@@ -12,6 +12,14 @@ data class WeekRange(
 }
 
 @Serializable
+data class CoursePlanDetails(
+    val code: String = "",
+    val department: String = "",
+    val credits: String = "",
+    val attribute: String = "",
+)
+
+@Serializable
 data class Course(
     val id: String,
     val name: String,
@@ -28,7 +36,14 @@ data class Course(
     val examStartMinute: Int? = null,
     val examEndMinute: Int? = null,
     val examDate: String? = null,
+    val planDetails: CoursePlanDetails? = null,
+    val selectionCourseCode: String = "",
+    val selectionCourseAttribute: String = "",
+    val selectionCourseCredits: String = "",
 ) {
+    fun compatiblePlanDetails(details: CoursePlanDetails? = planDetails): CoursePlanDetails? =
+        details?.takeIf { selectionCourseCode.isBlank() || selectionCourseCode.trim().equals(it.code.trim(), ignoreCase = true) }
+
     fun activeIn(week: Int): Boolean = weeks.any { it.contains(week) }
 
     fun weeksLabel(): String {

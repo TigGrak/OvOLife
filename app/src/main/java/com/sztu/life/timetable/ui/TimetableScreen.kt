@@ -57,7 +57,7 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.foundation.progressSemantics
-import com.sztu.life.ui.SignInPrompt
+import com.sztu.life.ui.PageStatusPrompt
 import com.sztu.life.ui.PageText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -180,8 +180,9 @@ fun TimetableContent(
     val timetableClock = rememberTimetableClock()
     val today = timetableClock.date
     val nowTime = timetableClock.time
-    val window = remember(timetable, preferences.semesterStart, local, today) {
-        ScheduleWindow.of(timetable, preferences.semesterStart, local, today)
+    val semesterStart = preferences.semesterStartFor(timetable)
+    val window = remember(timetable, semesterStart, local, today) {
+        ScheduleWindow.of(timetable, semesterStart, local, today)
     }
     val firstMonday = window.firstMonday
     val maxWeek = window.maxWeek
@@ -655,6 +656,8 @@ private fun WeekGrid(
                 val cards = cardsByDay[d].orEmpty()
                 cards.forEach { card ->
                     val item = card.item
+                    val estimatedTime = item.course?.let(ScheduleResolver::isExamTimeEstimated) == true
+                    val timeLabel = if (estimatedTime) stringResource(R.string.exam_estimated_time, item.time.label()) else item.time.label()
                     val color = nameColors[ScheduleColors.key(item.name)]?.let { Color(it) } ?: colors.primary
                     val cardHeight = hourHeight * ((card.end - card.start) / 60f)
                     val compact = cardHeight < 30.dp
@@ -677,7 +680,7 @@ private fun WeekGrid(
                             )
                             .semantics(mergeDescendants = true) {
                                 role = Role.Button
-                                if (compact) contentDescription = listOf(item.name, item.time.label(), item.room)
+                                if (compact) contentDescription = listOf(item.name, timeLabel, item.room)
                                     .filter { it.isNotBlank() }.joinToString(" · ")
                                 // A screen reader targets this card directly, without a coordinate.
                                 onClick { clickItems(listOf(item)); true }
@@ -691,7 +694,9 @@ private fun WeekGrid(
                             val lineHeightDp = 10.dp
                             val metaLineHeightDp = 7.dp
                             val gap = 1.dp
-                            val startTime = formatMinute(item.time.start)
+                            val startTime = formatMinute(item.time.start).let {
+                                if (estimatedTime) stringResource(R.string.exam_estimated_time, it) else it
+                            }
                             val available = (maxHeight - 2.dp).coerceAtLeast(lineHeightDp)
                             val nameLines = (
                                 (available - metaLineHeightDp * 2 - gap * 2) / lineHeightDp
@@ -818,7 +823,7 @@ internal fun TimeMarker(
 
 @Composable
 fun TimetableEmptyState(colors: PageColors, onImport: () -> Unit, modifier: Modifier = Modifier) {
-    SignInPrompt(
+    PageStatusPrompt(
         colors = colors,
         icon = Icons.Rounded.FileDownload,
         title = stringResource(R.string.timetable_empty_title),
@@ -881,8 +886,20 @@ private fun ScheduleDetailDialog(
             Modifier.weight(1f, fill = false).heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
         ) {
             if (course != null) DetailRow(stringResource(R.string.course_detail_teacher), course.teacher, colors)
+            course?.let {
+                DetailRow(stringResource(R.string.course_detail_code), it.selectionCourseCode, colors)
+                val plan = it.compatiblePlanDetails()
+                val credits = it.selectionCourseCredits.ifBlank { plan?.credits.orEmpty() }
+                val attribute = it.selectionCourseAttribute.ifBlank { plan?.attribute.orEmpty() }
+                DetailRow(stringResource(R.string.course_detail_credits), credits, colors)
+                DetailRow(stringResource(R.string.course_detail_attribute), attribute, colors)
+            }
             DetailRow(stringResource(R.string.schedule_date), "${item.date} · ${weekdays[item.date.dayOfWeek.ordinal]}", colors)
-            DetailRow(stringResource(R.string.course_detail_time), item.time.label(), colors)
+            val time = item.time.label()
+            val displayedTime = if (course != null && ScheduleResolver.isExamTimeEstimated(course)) {
+                stringResource(R.string.exam_estimated_time, time)
+            } else time
+            DetailRow(stringResource(R.string.course_detail_time), displayedTime, colors)
             if (course != null) {
                 if (item.time != ScheduleResolver.originalTime(course)) {
                     DetailRow(stringResource(R.string.schedule_source_time), ScheduleResolver.originalTime(course).label(), colors)
@@ -918,7 +935,7 @@ private fun weeksLabel(course: Course): String {
 }
 
 @Composable
-private fun DetailRow(label: String, value: String, colors: PageColors) {
+internal fun DetailRow(label: String, value: String, colors: PageColors) {
     if (value.isBlank()) return
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         if (LocalUiMode.current == UiMode.Miuix) {
@@ -1119,11 +1136,10 @@ private fun MaterialTimetableHeader(
 }
 
 @Composable
-internal fun RefreshProgress(visible: Boolean, modifier: Modifier = Modifier) {
-    // Keep quick refreshes invisible and leave the header and grid measurements unchanged.
+internal fun RefreshProgress(visible: Boolean, modifier: Modifier = Modifier, delayMillis: Long = 0L) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(visible) {
-        if (visible) kotlinx.coroutines.delay(160)
+        if (visible && delayMillis > 0) kotlinx.coroutines.delay(delayMillis)
         shown = visible
     }
     AnimatedVisibility(

@@ -88,7 +88,6 @@ internal class ManualTimetableForm(
         // Returning to the login form means the previous submission did not sign in.
         discard()
         if (supported && !injectAtStart) view.evaluateJavascript(script, null)
-        if (!store.remembered.value) return
         val token = document
         val revision = store.revision()
         scope.launch {

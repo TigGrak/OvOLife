@@ -40,15 +40,16 @@ class TimetableImporter(
         val source = sessions.timetableScope()
         val jar = SessionCookieJar(sessions, SessionKind.TIMETABLE)
         val client = baseClient.newBuilder().cookieJar(jar).build()
-        val current = preferences.values.value
-        val fallback = current.semesterStart.ifBlank { store.timetable.value.firstMonday }
         try {
-            val fetched = JwxtClient(client).fetch(firstMondayFallback = fallback)
+            val fetched = JwxtClient(client).fetch()
             val timetable = fetched.timetable.copy(accountScope = source)
             ensureActive()
             val saved = synchronized(SessionKind.TIMETABLE) {
                 if (allowed() && sessions.has(SessionKind.TIMETABLE) && sessions.timetableScope() == source) {
-                    store.saveIfCurrent(timetable, generation, examsConfirmed = fetched.examsConfirmed)
+                    store.saveIfCurrent(
+                        timetable, generation, examsConfirmed = fetched.examsConfirmed,
+                        planRead = fetched.planRead, selectionsRead = fetched.selectionsRead,
+                    )
                 } else null
             } ?: return@withContext TimetableRefreshResult.Superseded
             if (allowed()) runCatching { com.sztu.life.timetable.sync.SemesterApi.syncBaseline(preferences) }
@@ -61,5 +62,42 @@ class TimetableImporter(
             android.util.Log.w("TimetableRefresh", "Refresh failed: ${e.javaClass.simpleName}")
             TimetableRefreshResult.Failure
         }
+    }
+
+    internal suspend fun enrichManualImport(timetable: Timetable, capturedCookie: String): JwxtClient.EnrichedCourses? =
+        withContext(Dispatchers.IO) {
+            if (!allowed()) return@withContext null
+            val temporarySession = object : SessionPersistence {
+                private var cookie: String? = capturedCookie
+                override fun load(kind: SessionKind) = cookie.takeIf { kind == SessionKind.TIMETABLE }
+                override fun save(kind: SessionKind, cookieHeader: String) {
+                    if (kind == SessionKind.TIMETABLE) cookie = cookieHeader
+                }
+                override fun clear(kind: SessionKind) {
+                    if (kind == SessionKind.TIMETABLE) cookie = null
+                }
+            }
+            val client = baseClient.newBuilder().cookieJar(SessionCookieJar(temporarySession, SessionKind.TIMETABLE)).build()
+            JwxtClient(client).enrichCourses(timetable)
+        }
+
+    internal suspend fun loadTrainingPlan(): com.sztu.life.timetable.importer.TrainingPlanParser.Plan? =
+        readAcademicPage { it.fetchTrainingPlan() }
+
+    internal suspend fun loadStudyProgress() = readAcademicPage(JwxtClient::fetchStudyProgress)
+
+    internal suspend fun verifyAcademicSession() = readAcademicPage(JwxtClient::verifyAcademicSession)
+
+    private suspend fun <T> readAcademicPage(fetch: suspend (JwxtClient) -> T): T = withContext(Dispatchers.IO) {
+        if (!allowed() || !sessions.has(SessionKind.TIMETABLE)) throw SessionExpiredException()
+        val account = sessions.timetableScope()
+        val client = baseClient.newBuilder()
+            .cookieJar(SessionCookieJar(sessions, SessionKind.TIMETABLE)).build()
+        val result = fetch(JwxtClient(client))
+        ensureActive()
+        if (!allowed() || !sessions.has(SessionKind.TIMETABLE) || sessions.timetableScope() != account) {
+            throw SessionExpiredException()
+        }
+        result
     }
 }

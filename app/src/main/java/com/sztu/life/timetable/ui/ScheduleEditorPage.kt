@@ -52,7 +52,7 @@ fun ScheduleEditorPage(services: SztuServices, route: Route.ScheduleEditor, pred
     val source = remember(route) { services.timetableStore.timetable.value }
     val local = remember(route) { store.state.value }
     val window = remember(route) {
-        ScheduleWindow.of(source, services.featurePreferences.values.value.semesterStart, local, WeekMath.today())
+        ScheduleWindow.of(source, services.featurePreferences.values.value.semesterStartFor(source), local, WeekMath.today())
     }
     val openedFromCourse = route.courseId.isNotEmpty()
     val draft = local.draft?.takeIf { !openedFromCourse && (route.eventId.isEmpty() || it.eventId == route.eventId) }
@@ -157,7 +157,7 @@ fun ScheduleEditorPage(services: SztuServices, route: Route.ScheduleEditor, pred
             next = next.saveOccurrenceNote(source, window, current, form.note)
         }
         if (draft != null || value.draft?.eventId in eventIds) next = next.copy(draft = null)
-        return if (!remove && !ScheduleWindow.hasOfficialAnchor(source, services.featurePreferences.values.value.semesterStart)) {
+        return if (!remove && !ScheduleWindow.hasOfficialAnchor(source, services.featurePreferences.values.value.semesterStartFor(source))) {
             next.copy(standaloneFirstMonday = window.firstMonday.toString())
         } else next
     }
@@ -189,7 +189,7 @@ fun ScheduleEditorPage(services: SztuServices, route: Route.ScheduleEditor, pred
                     return@update value.copy(draft = form.takeIf { keepDraft })
                 }
                 val latest = services.timetableStore.timetable.value
-                val semester = services.featurePreferences.values.value.semesterStart
+                val semester = services.featurePreferences.values.value.semesterStartFor(latest)
                 val currentWindow = ScheduleWindow.of(latest, semester, value, WeekMath.today())
                 check(window == currentWindow && latest.canManagePersonalSchedule())
                 check(source == latest && value == expected)
@@ -421,7 +421,7 @@ internal fun ScheduleOccurrencesPage(services: SztuServices, route: Route.Schedu
     val local by store.state.collectAsState()
     val liveSource by services.timetableStore.timetable.collectAsState()
     val window = remember(route) {
-        ScheduleWindow.of(source, services.featurePreferences.values.value.semesterStart, local, WeekMath.today())
+        ScheduleWindow.of(source, services.featurePreferences.values.value.semesterStartFor(source), local, WeekMath.today())
     }
     val family = remember(route, local.events, local.coursePlans) {
         scheduleFamily(source, local, window, route.editor, local.events.find { it.id == route.editor.eventId })

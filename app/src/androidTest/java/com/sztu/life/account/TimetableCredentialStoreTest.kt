@@ -76,6 +76,22 @@ class TimetableCredentialStoreTest {
     }
 
     @Test
+    fun temporaryReadFailureKeepsPreviouslySavedCredentials() {
+        val first = store()
+        assertEquals(TimetableCredentialSave.Stored, first.saveIfCurrent(credential, first.revision()))
+        val temporaryFailure = object : TimetableCredentialKeys by keys {
+            override fun forRead(): SecretKey? = throw java.security.KeyStoreException("temporary fixture failure")
+        }
+        val unavailable = store(temporaryFailure)
+        assertNull(unavailable.load())
+        assertTrue(unavailable.remembered.value)
+        assertTrue(file.exists())
+        val recovered = requireNotNull(store().load())
+        assertEquals(credential.username, recovered.username)
+        assertEquals(credential.password, recovered.password)
+    }
+
+    @Test
     fun corruptedAuthenticatedCiphertextIsDiscardedWithoutReusingThePassword() {
         val first = store()
         assertEquals(TimetableCredentialSave.Stored, first.saveIfCurrent(credential, first.revision()))

@@ -38,7 +38,9 @@ object SemesterApi {
                         .apply()
                 }
                 val semester = resolved.current ?: return@use
-                preferences.update { it.copy(semesterStart = semester.firstMonday.toString()) }
+                preferences.update {
+                    it.copy(calendarSemesterId = semester.id, calendarSemesterStart = semester.firstMonday.toString())
+                }
             }
         }
     }

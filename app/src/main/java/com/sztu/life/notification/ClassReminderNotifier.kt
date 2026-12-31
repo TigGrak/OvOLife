@@ -77,7 +77,11 @@ object ClassReminderNotifier {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val title = if (live) item.name else context.getString(R.string.notification_class_title, reminder.label, item.name)
+        fun displayTime(time: String) = if (reminder.timeEstimated) {
+            context.getString(R.string.exam_estimated_time, time)
+        } else time
+        val title = if (live) item.name else
+            context.getString(R.string.notification_class_title, displayTime(reminder.label), item.name)
         val icon = if (live) R.drawable.egg_24 else android.R.drawable.ic_dialog_info
         val text = when {
             item.room.isNotBlank() -> context.getString(R.string.notification_class_room, item.room)
@@ -127,7 +131,9 @@ object ClassReminderNotifier {
                     val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
                         Configuration.UI_MODE_NIGHT_YES
                     val timeColor = if (dark) Color.rgb(176, 176, 176) else Color.rgb(89, 89, 89)
-                    val details = SpannableStringBuilder(item.time.label())
+                    val details = SpannableStringBuilder(displayTime(item.time.label()))
+                    val room = item.room.trim()
+                    if (room.isNotEmpty()) details.append("\n").append(room)
                     if (note.isNotEmpty()) details.append("\n").append(note)
                     details.setSpan(ForegroundColorSpan(timeColor), 0, details.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(item.name).bigText(details))

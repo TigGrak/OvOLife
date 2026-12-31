@@ -59,7 +59,8 @@ class TemplateApplication : Application(), ViewModelStoreOwner {
     private var widgetNight = 0
     private val widgetSettings = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == "color_mode" || key == "key_color" ||
-            key == "semester_start" || key == "show_weekends"
+            key == "semester_start" || key == "manual_semester_start" ||
+            key == "calendar_semester_id" || key == "calendar_semester_start" || key == "show_weekends"
         ) requestTimetableWidgetRefresh(this)
     }
 

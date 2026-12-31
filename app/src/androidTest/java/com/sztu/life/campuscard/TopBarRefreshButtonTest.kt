@@ -19,20 +19,23 @@ class TopBarRefreshButtonTest {
     @Test fun miuix() = verify(UiMode.Miuix)
     @Test fun material() = verify(UiMode.Material)
 
-    private fun verify(mode: UiMode) {
+    @Test fun timetableMiuixShowsImmediately() = verify(UiMode.Miuix, delayMillis = 0)
+    @Test fun timetableMaterialShowsImmediately() = verify(UiMode.Material, delayMillis = 0)
+
+    private fun verify(mode: UiMode, delayMillis: Long = 160) {
         val refreshing = mutableStateOf(false)
         compose.mainClock.autoAdvance = false
         compose.setContent {
             CompositionLocalProvider(LocalUiMode provides mode) {
-                if (mode == UiMode.Miuix) MiuixTheme { RefreshProgress(refreshing.value) }
-                else MaterialTheme { RefreshProgress(refreshing.value) }
+                if (mode == UiMode.Miuix) MiuixTheme { RefreshProgress(refreshing.value, delayMillis = delayMillis) }
+                else MaterialTheme { RefreshProgress(refreshing.value, delayMillis = delayMillis) }
             }
         }
         val progress = hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)
         compose.onAllNodes(progress).assertCountEquals(0)
         refreshing.value = true
         compose.mainClock.advanceTimeBy(96)
-        compose.onAllNodes(progress).assertCountEquals(0)
+        compose.onAllNodes(progress).assertCountEquals(if (delayMillis == 0L) 1 else 0)
         compose.mainClock.advanceTimeBy(800)
         compose.onAllNodes(progress).onFirst().assertIsDisplayed()
         refreshing.value = false

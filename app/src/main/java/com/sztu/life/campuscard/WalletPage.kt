@@ -311,9 +311,12 @@ internal fun WalletDetail(
             SelectionContainer {
                 Column(Modifier.fillMaxWidth().animateContentSize().padding(top = 6.dp)) {
                     (extra?.takeIf { it.isNotEmpty() } ?: fallback).forEach { (name, value) ->
+                        val currency = walletCurrencySuffix.find(name)?.value
+                        val label = if (currency == null) name else name.removeSuffix(currency) + "\u2060" + currency.trim()
+                        val labelWeight = if (currency == null) .4f else .58f
                         Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PageText(name, Modifier.weight(.4f), color = colors.onSurfaceVariant, fontSize = 14.sp)
-                            PageText(value, Modifier.weight(.6f), color = colors.onBackground, fontSize = 14.sp, textAlign = TextAlign.End)
+                            PageText(label, Modifier.weight(labelWeight), color = colors.onSurfaceVariant, fontSize = 14.sp)
+                            PageText(value, Modifier.weight(1f - labelWeight), color = colors.onBackground, fontSize = 14.sp, textAlign = TextAlign.End)
                         }
                     }
                 }
@@ -330,6 +333,8 @@ internal fun WalletDetail(
         )
     }
 }
+
+private val walletCurrencySuffix = Regex("""\s*(?:（元）|\(元\)|\(CNY\))$""")
 
 @Composable
 private fun WalletButton(label: String, onClick: () -> Unit) {

@@ -18,7 +18,7 @@ https://github.com/chenaizhang/KernelSU-Style-UI-Kit
 
 ## KernelSU
 
-许可为 GPL-3.0。配色页面、悬浮导航栏和部分模糊与玻璃效果参考或改编自 KernelSU，并结合本项目的界面框架进行了调整。
+许可为 GPL-3.0。执行计划搜索栏及转场移植自 KernelSU Manager（a3958a6a）。配色页面、悬浮导航栏和部分模糊与玻璃效果参考或改编自 KernelSU，并结合本项目的界面框架进行了调整。
 
 https://github.com/tiann/KernelSU
 

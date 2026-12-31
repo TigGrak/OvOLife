@@ -193,11 +193,10 @@ class WebImportActivity : ComponentActivity() {
             lifecycleScope.launch {
                 try {
                     val services = templateApp.services
-                    val semesterStart = services.featurePreferences.values.value.semesterStart
                     val page = withContext(Dispatchers.Default) {
                         val html = runCatching { (JSONTokener(raw).nextValue() as? String).orEmpty() }.getOrDefault("")
                         if (html.isBlank()) null else {
-                            val academic = JwxtHtml.parseTimetable(html, firstMondayFallback = semesterStart)
+                            val academic = JwxtHtml.parseTimetable(html)
                             val parsed = academic ?: TimetableHtmlParser.parse(html, term = JwxtHtml.extractTerm(html)).getOrNull()
                             (academic != null) to parsed
                         }
@@ -213,6 +212,8 @@ class WebImportActivity : ComponentActivity() {
                         return@launch
                     }
                     val cookie = CookieManager.getInstance().getCookie(SztuUrls.JWXT_TIMETABLE)?.takeIf { it.isNotBlank() }
+                    val enriched = if (cookie != null) services.timetableImporter.enrichManualImport(parsed, cookie) else null
+                    if (!isCurrent()) return@launch
                     val submission = academicForm?.take()?.takeIf {
                         cookie != null && academic && SztuUrls.isJwxtReadyUrl(origin)
                     }
@@ -223,7 +224,11 @@ class WebImportActivity : ComponentActivity() {
                                 services.sessions.saveAuthenticated(SessionKind.TIMETABLE, cookie, submission?.credential?.username)
                                 services.setTimetableLoginRequired(false)
                             }
-                            services.timetableStore.save(parsed.copy(accountScope = services.sessions.timetableScope()))
+                            services.timetableStore.save(
+                                (enriched?.timetable ?: parsed).copy(accountScope = services.sessions.timetableScope()),
+                                planRead = enriched?.planRead == true,
+                                selectionsRead = enriched?.selectionsRead == true,
+                            )
                             submission?.let {
                                 services.saveTimetableCredential(it.credential, it.revision) {
                                     Toast.makeText(applicationContext, R.string.login_remember_failed, Toast.LENGTH_SHORT).show()

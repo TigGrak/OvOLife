@@ -259,7 +259,13 @@ private fun CampusCardBody(
         webLauncher.launch(WebLoginActivity.campusViewIntent(context))
     }
     LaunchedEffect(loginTrigger) {
-        if (loginTrigger != 0 && com.ovolife.app.templateApp.services.campusLoginTrigger.compareAndSet(loginTrigger, 0)) {
+        if (loginTrigger == 0) return@LaunchedEffect
+        val services = com.ovolife.app.templateApp.services
+        val kind = com.sztu.life.session.SessionKind.CAMPUS_CARD
+        val allowed = services.consent.allows(kind)
+        val needsLogin = !allowed || controller.needsLoginAfterConsent()
+        if (services.campusLoginTrigger.compareAndSet(loginTrigger, 0) && needsLogin &&
+            (!allowed || services.consent.allows(kind))) {
             openLogin()
         }
     }
@@ -286,7 +292,7 @@ private fun CampusCardBody(
             if (ready != null && !awaitingArtwork) firstReveal = false
         }
         when (state) {
-            CampusCardState.LoggedOut -> com.sztu.life.ui.SignInPrompt(
+            CampusCardState.LoggedOut -> com.sztu.life.ui.PageStatusPrompt(
                 colors = colors,
                 icon = Icons.Rounded.CreditCard,
                 title = stringResource(R.string.campus_logged_out_title),
@@ -344,6 +350,7 @@ private fun CampusCardBody(
         com.sztu.life.timetable.ui.RefreshProgress(
             loginBusy || state == CampusCardState.Loading || awaitingArtwork,
             Modifier.padding(top = contentTopPadding),
+            delayMillis = 160L,
         )
     }
 }

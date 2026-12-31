@@ -40,6 +40,20 @@ class CampusCardFreshnessTest {
         fun open() { controller.onCardVisible(); scope.runCurrent() }
     }
 
+    @Test fun consentWaitsForExistingRestoreAndOnlyPromptsWhenLoggedOut() = runTest {
+        val valid = Fixture(this)
+        valid.controller.restoreSession()
+        assertFalse(valid.controller.needsLoginAfterConsent())
+        assertEquals(1, valid.calls)
+        assertFalse(valid.controller.needsLoginAfterConsent())
+        assertEquals(1, valid.calls)
+        val offline = Fixture(this).apply { failure = IOException() }
+        assertFalse(offline.controller.needsLoginAfterConsent())
+        val expired = Fixture(this).apply { failure = SessionExpiredException() }
+        assertTrue(expired.controller.needsLoginAfterConsent())
+        assertTrue(Fixture(this).apply { session = false }.controller.needsLoginAfterConsent())
+    }
+
     @Test fun stoppedUiSkipsIdleFetchesAndResumesOnceAtExpiry() = runTest {
         val f = Fixture(this)
         f.open()

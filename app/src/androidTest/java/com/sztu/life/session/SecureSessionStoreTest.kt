@@ -17,6 +17,22 @@ class SecureSessionStoreTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun academicRecoveryRequiresTheSameKnownAccount() {
+        val store = SecureSessionStore(context)
+        val kind = SessionKind.TIMETABLE
+        try {
+            store.saveAuthenticated(kind, "session=synthetic", "Student123")
+            store.save(kind, "session=rotated")
+            assertEquals(true, store.matchesLogin("student123"))
+            assertEquals(false, store.matchesLogin("student456"))
+            store.saveAuthenticated(kind, "session=anonymous")
+            assertEquals(false, store.matchesLogin("student123"))
+        } finally {
+            store.clear(kind)
+        }
+    }
+
+    @Test
     fun walletCacheSurvivesCookieRotationButNotLogoutOrAccountSwitch() {
         val store = SecureSessionStore(context)
         val kind = SessionKind.CAMPUS_CARD

@@ -50,7 +50,7 @@ object SztuLoginPages {
           try { action = new URL(rawAction, location.href); } catch (_) { return false; }
           return target.toLowerCase() === '_self' && method.toLowerCase() === 'post' &&
               action.origin === ${jsString(REMEMBERED_ORIGIN)} && !action.username && !action.password &&
-              action.pathname === ${jsString(REMEMBERED_PATH)};
+              (action.pathname === ${jsString(REMEMBERED_PATH)} || action.pathname === '/idp/AuthnEngine');
         }
     """.trimIndent()
 

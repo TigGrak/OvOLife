@@ -251,6 +251,49 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val navDisplay = @Composable {
+                        val services = templateApp.services
+                        val access by services.consent.state.collectAsState()
+                        var pendingAcademicSignIn by rememberSaveable { mutableStateOf(false) }
+                        var importAfterSignIn by rememberSaveable { mutableStateOf(false) }
+                        var academicLoginBusy by remember { mutableStateOf(false) }
+                        var academicLoginRevision by remember { mutableIntStateOf(0) }
+                        val academicSignInScope = rememberCoroutineScope()
+                        var restoringAcademicLogin by remember { mutableStateOf(false) }
+                        val launchAcademicSignIn = com.sztu.life.login.LoginEntry(
+                            kind = com.sztu.life.session.SessionKind.TIMETABLE,
+                            onBusyChange = { academicLoginBusy = it },
+                        ) {
+                            academicLoginRevision++
+                            if (importAfterSignIn) services.refreshTimetableAfterSignIn()
+                        }
+                        fun tryAcademicSignIn() {
+                            if (restoringAcademicLogin || academicLoginBusy) return
+                            val destination = navigator.current()
+                            restoringAcademicLogin = true
+                            academicSignInScope.launch {
+                                try {
+                                    val signedIn = services.signInWithSavedTimetableLogin(this@MainActivity)
+                                    if (navigator.current() != destination) return@launch
+                                    if (signedIn) {
+                                        academicLoginRevision++
+                                        if (importAfterSignIn) services.refreshTimetableAfterSignIn()
+                                    } else if (services.consent.allows(com.sztu.life.session.SessionKind.TIMETABLE)) {
+                                        launchAcademicSignIn()
+                                    }
+                                } finally {
+                                    restoringAcademicLogin = false
+                                }
+                            }
+                        }
+                        val openAcademicSignIn: () -> Unit = letSignIn@{
+                            if (restoringAcademicLogin || academicLoginBusy) return@letSignIn
+                            importAfterSignIn = navigator.current() == Route.Main
+                            if (services.consent.request(com.sztu.life.session.SessionKind.TIMETABLE)) tryAcademicSignIn()
+                            else pendingAcademicSignIn = true
+                        }
+                        LaunchedEffect(access) {
+                            if (!access.accepted && access.pending == null) pendingAcademicSignIn = false
+                        }
                         val scheduleSwipe = if (navigator.currentDismissalBlocked()) NavSwipeDirection.None else swipeDismiss
                         NavDisplay(
                             backStack = navigator.backStack,
@@ -259,9 +302,23 @@ class MainActivity : ComponentActivity() {
                                 navigator.pop()
                             },
                         ) {
-                            entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
+                            entry<Route.Main>(swipeDismiss = swipeDismiss) {
+                                CompositionLocalProvider(com.sztu.life.login.LocalAcademicSignIn provides openAcademicSignIn) {
+                                    mainScreenEntry()
+                                }
+                            }
                             entry<Route.Wallet>(swipeDismiss = scheduleSwipe) {
                                 com.sztu.life.campuscard.WalletPage(templateApp.services.wallet)
+                            }
+                            entry<Route.TrainingPlan>(swipeDismiss = scheduleSwipe) {
+                                androidx.compose.runtime.key(academicLoginRevision) {
+                                    com.sztu.life.timetable.ui.TrainingPlanPage(academicLoginBusy || restoringAcademicLogin, openAcademicSignIn)
+                                }
+                            }
+                            entry<Route.StudyProgress>(swipeDismiss = swipeDismiss) {
+                                androidx.compose.runtime.key(academicLoginRevision) {
+                                    com.sztu.life.timetable.ui.StudyProgressPage(academicLoginBusy || restoringAcademicLogin, openAcademicSignIn)
+                                }
                             }
                             entry<Route.Terms>(swipeDismiss = swipeDismiss) {
                                 com.ovolife.app.ui.screen.about.LegalPage(terms = true)
@@ -282,7 +339,14 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         ScheduleReviewOverlay(scheduleReviews)
-                        com.ovolife.app.ui.screen.about.ConsentHost()
+                        com.ovolife.app.ui.screen.about.ConsentHost(onTimetableConsent = {
+                            if (pendingAcademicSignIn) {
+                                pendingAcademicSignIn = false
+                                tryAcademicSignIn()
+                            } else {
+                                services.timetableLoginTrigger.value++
+                            }
+                        })
                     }
 
                     // Page top bars already apply their own status-bar insets. Keep the outer
@@ -344,6 +408,7 @@ fun MainScreen(
     val updateCheckDisabledText = stringResource(R.string.update_check_disabled)
     val updateUpToDateText = stringResource(R.string.update_up_to_date)
     val updateCheckFailedText = stringResource(R.string.update_check_failed)
+    val updateReleaseUnavailableText = stringResource(R.string.update_release_apk_unavailable)
     var updateInfo by remember { mutableStateOf<LatestVersionInfo?>(null) }
     var updateDialogVisible by remember { mutableStateOf(false) }
     val checkScope = rememberCoroutineScope()
@@ -424,7 +489,7 @@ fun MainScreen(
                     }
                     return@withLock
                 }
-                val result = withContext(Dispatchers.IO) { checkNewVersionResult(channel) }
+                val result = withContext(Dispatchers.IO) { checkNewVersionResult(channel, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE) }
                 val latestChannel = SettingsRepositoryImpl().updateChannel
                 if (latestChannel != channel) return@withLock
                 if (result.isSuccess) {
@@ -437,7 +502,10 @@ fun MainScreen(
                         android.widget.Toast.makeText(context, updateUpToDateText, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 } else if (!silent) {
-                    android.widget.Toast.makeText(context, updateCheckFailedText, android.widget.Toast.LENGTH_SHORT).show()
+                    val message = if (result.exceptionOrNull() is com.ovolife.app.ui.util.UnavailableReleaseApkException) {
+                        updateReleaseUnavailableText
+                    } else updateCheckFailedText
+                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -506,6 +574,14 @@ fun MainScreen(
     val startPage = if (pending in 0 until MainPagerConfig.PAGE_COUNT) pending else initialPage
     val pagerState = rememberPagerState(initialPage = startPage, pageCount = { MainPagerConfig.PAGE_COUNT })
     val mainPagerState = rememberMainPagerState(pagerState, animatePageChanges = !useNavigationRail)
+    com.ovolife.app.ui.screen.about.StarPromptHost(
+        eligible = navController.current() == Route.Main && pending == -1 &&
+            pagerState.settledPage == TIMETABLE_TAB && pagerState.targetPage == TIMETABLE_TAB &&
+            !pagerState.isScrollInProgress && access.accepted && access.step == null && access.pending == null &&
+            pendingTimetableChanges == null && pendingUpdate == null && updateInfo == null && pendingUrl == null &&
+            campusLoginTrigger == 0 && timetableLoginTrigger == 0,
+        checkingUpdate = { featureServices.updateCheckMutex.isLocked },
+    )
     val lifecycleOwner = LocalLifecycleOwner.current
     val pagerScope = rememberCoroutineScope()
     DisposableEffect(lifecycleOwner, pagerState) {

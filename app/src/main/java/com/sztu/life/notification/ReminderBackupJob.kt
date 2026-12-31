@@ -43,13 +43,17 @@ class ReminderBackupJob : JobService() {
     companion object {
         private const val FIRST_ID = 0x4F564F01
         private const val SECOND_ID = FIRST_ID + 1
+        private var registered: Pair<Int, Long>? = null
 
-        internal fun schedule(context: Context, at: Long?) {
+        internal fun schedule(context: Context, at: Long?, force: Boolean = false) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             val service = ComponentName(context, ReminderBackupJob::class.java)
             val existing = listOfNotNull(scheduler.getPendingJob(FIRST_ID), scheduler.getPendingJob(SECOND_ID))
                 .filter { it.service == service }
             val now = System.currentTimeMillis()
+            if (!force && at != null && at > now && existing.size == 1 &&
+                registered == (existing.single().id to at)
+            ) return
             val keep = if (at == null) null else {
                 // Alternate IDs so scheduling the successor does not replace the running job.
                 val previous = existing.firstOrNull()
@@ -60,8 +64,10 @@ class ReminderBackupJob : JobService() {
                     .setOverrideDeadline(delay + 1_000L)
                     .build()
                 check(scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS)
+                registered = id to at
                 id
             }
+            if (keep == null) registered = null
             existing.filter { it.id != keep }.forEach { scheduler.cancel(it.id) }
         }
     }

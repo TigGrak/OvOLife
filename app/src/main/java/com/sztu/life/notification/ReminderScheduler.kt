@@ -27,6 +27,8 @@ object ReminderScheduler {
     internal const val ACTION_DISMISS = "com.sztu.life.action.DISMISS_REMINDER"
     private val tickHandler by lazy { Handler(Looper.getMainLooper()) }
     private var pendingTick: Runnable? = null
+    // Only records armed successfully by this process are eligible for reuse.
+    private val armedWakeModes = mutableMapOf<String, Boolean>()
 
     private fun store(context: Context) = context.getSharedPreferences("sztu_reminders", Context.MODE_PRIVATE)
 
@@ -65,13 +67,15 @@ object ReminderScheduler {
     }
 
     @Synchronized
-    fun reschedule(context: Context): Boolean {
+    fun reschedule(context: Context, forceRearm: Boolean = false): Boolean {
         val now = System.currentTimeMillis()
         val today = WeekMath.today()
         val schedule = ReminderSchedule.read(context, today)
         val enabled = schedule.preferences.notificationsEnabled
         val prefs = store(context)
-        if (enabled && !prefs.getBoolean("dirty", false)) {
+        val recovering = prefs.getBoolean("dirty", false)
+        val rearm = forceRearm || recovering
+        if (enabled && !recovering) {
             arm(context, RECOVER, now + 30_000)
             if (!prefs.edit().putBoolean("dirty", true).commit()) return false
         }
@@ -97,14 +101,14 @@ object ReminderScheduler {
         ).minOrNull()
         // Register each alarm independently. A failed re-arm must not suppress a due notification.
         val alertScheduled = runCatching {
-            replaceWake(context, ALERT_WAKE, PENDING_ALERT, nextAlert, alerting = true)
+            replaceWake(context, ALERT_WAKE, PENDING_ALERT, nextAlert, alerting = true, rearm = rearm)
         }.getOrDefault(false)
         // Some OEMs proxy both AlarmManager intents together while the app is frozen.
         // JobScheduler has a separate dispatch queue. Both paths reconcile under this lock.
-        runCatching { ReminderBackupJob.schedule(context, nextAlert) }
+        runCatching { ReminderBackupJob.schedule(context, nextAlert, force = rearm) }
             .onFailure { android.util.Log.w("ScheduleReminders", "Backup job registration failed", it) }
         val maintenanceScheduled = runCatching {
-            replaceWake(context, MAINTENANCE_WAKE, PENDING_MAINTENANCE, nextMaintenance, alerting = false)
+            replaceWake(context, MAINTENANCE_WAKE, PENDING_MAINTENANCE, nextMaintenance, alerting = false, rearm = rearm)
         }.getOrDefault(false)
         val scheduled = alertScheduled && maintenanceScheduled
         armInProcessTick(context, nextMaintenance)
@@ -179,16 +183,24 @@ object ReminderScheduler {
 
     private fun replaceWake(
         context: Context, key: String, pendingKey: String, at: Long?, alerting: Boolean,
+        rearm: Boolean,
     ): Boolean {
         val prefs = store(context)
         val old = readWake(context, key)
         val interrupted = readWake(context, pendingKey)
+        if (at == null && old == null && interrupted == null) return true
+        val exactAllowed = ReminderAlarmPolicy.canScheduleExact(context)
+        if (!rearm && interrupted == null && old != null && at == old.at && old.at > System.currentTimeMillis() &&
+            armedWakeModes[old.ticket] == exactAllowed &&
+            pendingAlarm(context, old.ticket, 0) != null && pendingAlarm(context, old.ticket, 1) != null
+        ) return true
         val next = at?.let { ReminderWake(UUID.randomUUID().toString(), it) }
         if (next != null) {
             if (!prefs.edit().putString(pendingKey, Json.encodeToString(next)).commit()) return false
             if (!arm(context, next.ticket, next.at, alerting)) return false
         }
         if (!prefs.edit().putString(key, next?.let { Json.encodeToString(it) }).remove(pendingKey).commit()) return false
+        if (next != null) armedWakeModes[next.ticket] = exactAllowed
         old?.let { cancel(context, it.ticket) }
         interrupted?.let { cancel(context, it.ticket) }
         return true
@@ -228,17 +240,21 @@ object ReminderScheduler {
     }.isSuccess
 
     private fun cancel(context: Context, ticket: String) {
+        armedWakeModes.remove(ticket)
         cancel(context, ticket, 0)
         cancel(context, ticket, 1)
     }
 
     private fun cancel(context: Context, ticket: String, code: Int) {
-        val pending = PendingIntent.getBroadcast(
-            context, code, alarmIntent(context, ticket), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-        ) ?: return
+        val pending = pendingAlarm(context, ticket, code) ?: return
         context.getSystemService(AlarmManager::class.java).cancel(pending)
         pending.cancel()
     }
+
+    private fun pendingAlarm(context: Context, ticket: String, code: Int): PendingIntent? =
+        PendingIntent.getBroadcast(
+            context, code, alarmIntent(context, ticket), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     private fun delivery(context: Context, id: String): Delivery? = decode(store(context).getString("delivery:$id", null))
 

@@ -291,13 +291,14 @@ internal fun ScheduleRowDivider() {
 }
 
 @Composable
-internal fun ScheduleMaterialRow(content: @Composable (ListItemColors) -> Unit) {
+internal fun ScheduleMaterialRow(grouped: Boolean = true, content: @Composable (ListItemColors) -> Unit) {
     val colors = ListItemDefaults.segmentedColors().copy(
         containerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
         supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (LocalListItemShapes.current === scheduleRowShapes) content(colors)
-    else ScheduleRowGroup { content(colors) }
+    else if (grouped) ScheduleRowGroup { content(colors) }
+    else CompositionLocalProvider(LocalListItemShapes provides scheduleRowShapes) { content(colors) }
 }
 
 @Composable

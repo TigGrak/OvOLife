@@ -132,14 +132,21 @@ class SecureSessionStore(context: Context) : SessionPersistence {
             val salt = prefs.getString(KEY_SCOPE_SALT, null) ?: UUID.randomUUID().toString().also {
                 prefs.edit().putString(KEY_SCOPE_SALT, it).apply()
             }
-            "u:" + MessageDigest.getInstance("SHA-256")
-                .digest("$salt|$login".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+            loginScope(salt, login)
         } else if (current != null && cookieHeader == load(kind)) {
             current
         } else {
             "s:" + UUID.randomUUID().toString()
         }
         prefs.edit().putString(kind.key, encrypt(cookieHeader)).putString(KEY_SCOPE, fingerprint).apply()
+    }
+
+    private fun loginScope(salt: String, login: String) = "u:" + MessageDigest.getInstance("SHA-256")
+        .digest("$salt|$login".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    internal fun matchesLogin(username: String): Boolean = synchronized(SessionKind.TIMETABLE) {
+        val salt = prefs.getString(KEY_SCOPE_SALT, null) ?: return@synchronized false
+        timetableScope() == loginScope(salt, username.trim().lowercase(Locale.ROOT))
     }
 
     override fun timetableScope(): String = synchronized(SessionKind.TIMETABLE) {

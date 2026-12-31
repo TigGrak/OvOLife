@@ -1,6 +1,10 @@
+// Adapted from tiann/KernelSU a3958a6a (GPL-3.0), material/SearchBar.kt. OvOLife integration.
 package com.ovolife.app.ui.component.material
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.res.stringResource
+import com.ovolife.app.R
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,12 +23,13 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
@@ -32,11 +37,9 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
-import top.yukonga.miuix.kmp.nav.gesture.WindowNavigationEventBridge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -52,12 +55,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.ovolife.app.R
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.nav.gesture.WindowNavigationEventBridge
 
 @Composable
 fun SearchAppBar(
@@ -67,7 +69,7 @@ fun SearchAppBar(
     onClearClick: () -> Unit,
     snackbarHostState: SnackbarHostState,
     navigationIcon: @Composable (() -> Unit)? = null,
-    actions: @Composable (() -> Unit)? = null,
+    onSearchVisible: (Boolean) -> Unit,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     defaultContent: @Composable BoxScope.(bottomPadding: Dp, closeSearch: () -> Unit) -> Unit = { _, _ -> },
     searchContent: @Composable BoxScope.(bottomPadding: Dp, closeSearch: () -> Unit) -> Unit = { _, _ -> }
@@ -83,6 +85,7 @@ fun SearchAppBar(
     val currentQuery = textFieldState.text.toString()
     val latestSearchText by rememberUpdatedState(searchText)
     val isSearchExpanded = searchBarState.currentValue != SearchBarValue.Collapsed || searchBarState.targetValue != SearchBarValue.Collapsed
+    SideEffect { onSearchVisible(isSearchExpanded) }
     var previousSearchBarValue by remember { mutableStateOf(searchBarState.currentValue) }
     var shouldClearOnCollapse by remember { mutableStateOf(true) }
     val clearSearchText: () -> Unit = {
@@ -156,11 +159,17 @@ fun SearchAppBar(
                 leadingIcon = {
                     if (isSearchExpanded) {
                         IconButton(
+                            modifier = Modifier.padding(end = 8.dp),
                             onClick = { collapseAndClear() },
-                            content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
-                        )
+                            colors = IconButtonDefaults.iconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.training_plan_close_search))
+                        }
                     } else {
-                        Icon(Icons.Filled.Search, stringResource(R.string.search))
+                        Icon(Icons.Filled.Search, null)
                     }
                 },
                 trailingIcon = {
@@ -176,18 +185,14 @@ fun SearchAppBar(
         }
     }
 
-    Surface {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
             modifier = Modifier.fillMaxWidth()
         ) {
             LargeFlexibleTopAppBar(
                 title = title,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                ),
+                colors = expressiveTopAppBarColors(),
                 navigationIcon = { if (navigationIcon != null) navigationIcon() },
-                actions = { if (actions != null) actions() },
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 scrollBehavior = scrollBehavior
             )
@@ -197,9 +202,11 @@ fun SearchAppBar(
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 8.dp),
+                    .padding(bottom = 13.dp),
+
                 state = searchBarState,
                 inputField = inputField,
+                colors = SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
             )
         }
     }
@@ -208,33 +215,25 @@ fun SearchAppBar(
         state = searchBarState,
         inputField = inputField,
         windowInsets = { SearchBarDefaults.fullScreenWindowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) },
-        colors = SearchBarDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            inputFieldColors = SearchBarDefaults.inputFieldColors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            )
-        ),
         content = {
-            val bottomPadding = SearchBarDefaults.fullScreenWindowInsets.asPaddingValues().calculateBottomPadding()
             WindowNavigationEventBridge()
+            val bottomPadding = SearchBarDefaults.fullScreenWindowInsets.asPaddingValues().calculateBottomPadding()
             Box(modifier = Modifier.fillMaxSize()) {
-                if (currentQuery.isNotEmpty()) {
+                if (currentQuery.isNotBlank()) {
                     searchContent(bottomPadding, collapseAndClear)
                 } else {
                     defaultContent(bottomPadding, collapseAndClear)
                 }
-                SnackBarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier
+                Box(
+                    Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
                         .imePadding()
                         .padding(bottom = 16.dp)
-                )
+                ) {
+                    SnackBarHost(hostState = snackbarHostState)
+                }
             }
         }
     )
 }
-

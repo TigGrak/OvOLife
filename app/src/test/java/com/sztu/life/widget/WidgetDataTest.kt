@@ -45,7 +45,7 @@ class WidgetDataTest {
         )
         val day = WidgetData.snapshot(source, FeaturePreferences(), false, now, local)
         assertEquals(listOf("A", "B"), day.entries.map { it.name })
-        assertEquals(listOf("10:00", "10:30"), day.entries.map { it.start })
+        assertEquals(listOf("10:00–10:30", "10:30–10:45"), day.entries.map { it.timeRange })
         assertEquals(now.withHour(10).withMinute(30).withSecond(0).toInstant().toEpochMilli(), day.nextRefresh)
     }
 

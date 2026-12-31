@@ -7,6 +7,37 @@ import kotlinx.serialization.json.Json
 
 /** Shared timetable merge/revision helpers so every import path behaves the same. */
 object TimetableMerge {
+    internal fun retainSelectionCodes(existing: Timetable, incoming: Timetable): Timetable {
+        if (existing.accountScope.isBlank() || existing.accountScope != incoming.accountScope ||
+            existing.term != incoming.term) return incoming
+        val previous = existing.courses.associateBy(Course::id)
+        return incoming.copy(courses = incoming.courses.map { course ->
+            val old = previous[course.id]
+            if (course.exam || old?.name != course.name || old.teacher != course.teacher) return@map course
+            val code = course.selectionCourseCode.ifBlank { old.selectionCourseCode }
+            fun detail(value: String, previousValue: String): String = value.ifBlank {
+                previousValue.takeIf { code == old.selectionCourseCode }.orEmpty()
+            }
+            course.copy(
+                selectionCourseCode = code,
+                selectionCourseAttribute = detail(course.selectionCourseAttribute, old.selectionCourseAttribute),
+                selectionCourseCredits = detail(course.selectionCourseCredits, old.selectionCourseCredits),
+            )
+        })
+    }
+
+    internal fun retainPlanDetails(existing: Timetable, incoming: Timetable): Timetable {
+        if (existing.accountScope.isBlank() || existing.accountScope != incoming.accountScope ||
+            existing.term != incoming.term) return incoming
+        val byId = existing.courses.associateBy { it.id }
+        return incoming.copy(courses = incoming.courses.map { course ->
+            val old = byId[course.id]?.takeIf { it.name == course.name }
+            val retained = course.compatiblePlanDetails(old?.planDetails)
+            if (!course.exam && course.planDetails == null && retained != null) {
+                course.copy(planDetails = retained)
+            } else course
+        })
+    }
 
     fun isExam(course: Course): Boolean = course.exam
 

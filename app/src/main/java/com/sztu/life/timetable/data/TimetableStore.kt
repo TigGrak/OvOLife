@@ -45,31 +45,38 @@ class TimetableStore(context: Context) {
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
 
-    fun save(value: Timetable) {
-        synchronized(writeLock) { saveLocked(value) }
+    fun save(value: Timetable, planRead: Boolean = false, selectionsRead: Boolean = false) {
+        synchronized(writeLock) { saveLocked(value, planRead = planRead, selectionsRead = selectionsRead) }
         requestTimetableWidgetRefresh(appContext)
     }
 
     // A clear or a newer import invalidates every outstanding network result, across stores.
     fun generation(): Long = synchronized(writeLock) { generation }
 
-    internal fun saveIfCurrent(value: Timetable, expected: Long, examsConfirmed: Boolean = false): TimetableSave? {
+    internal fun saveIfCurrent(
+        value: Timetable, expected: Long, examsConfirmed: Boolean = false, planRead: Boolean = false,
+        selectionsRead: Boolean = false,
+    ): TimetableSave? {
         val saved = synchronized(writeLock) {
             if (generation != expected) return null
-            saveLocked(value, examsConfirmed)
+            saveLocked(value, examsConfirmed, planRead, selectionsRead)
         }
         requestTimetableWidgetRefresh(appContext)
         return saved
     }
 
-    private fun saveLocked(value: Timetable, examsConfirmed: Boolean = false): TimetableSave {
+    private fun saveLocked(
+        value: Timetable, examsConfirmed: Boolean = false, planRead: Boolean = false, selectionsRead: Boolean = false,
+    ): TimetableSave {
         val previousRaw = prefs.getString(KEY_TIMETABLE, null)
         val previous = previousRaw?.let(::decodeMain)
         val before = previous ?: readBackup()
         generation++
         val incoming = normalizeTerm(value)
         val merged = TimetableMerge.mergeExams(before, TimetableMerge.retainCourseIds(before, incoming), examsConfirmed)
-        val stamped = merged.copy(
+        val withDetails = if (planRead) merged else TimetableMerge.retainPlanDetails(before, merged)
+        val withSelections = if (selectionsRead) withDetails else TimetableMerge.retainSelectionCodes(before, withDetails)
+        val stamped = withSelections.copy(
             revision = TimetableCodec.nextRevision(before.revision, value.revision),
             updatedAt = System.currentTimeMillis(),
         )

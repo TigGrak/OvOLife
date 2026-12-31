@@ -4,6 +4,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -268,6 +269,7 @@ fun SegmentedDropdownItem(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     selectedIndex: Int,
+    expandedIndicator: (@Composable (Boolean) -> Unit)? = null,
     onItemSelected: (Int) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -295,12 +297,15 @@ fun SegmentedDropdownItem(
         supportingContent = summary?.let { { Text(it) } },
         trailingContent = {
             Box(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
-                Text(
-                    text = if (hasItems && safeIndex >= 0) items[safeIndex] else "",
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.fillMaxWidth(0.3f),
-                    color = if (enabled) colorScheme.primary else colorScheme.onSurfaceVariant
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = if (hasItems && safeIndex >= 0) items[safeIndex] else "",
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth(0.3f),
+                        color = if (enabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+                    )
+                    expandedIndicator?.invoke(expanded)
+                }
                 DropdownMenuPopup(
                     expanded = expanded,
                     onDismissRequest = { expanded = false }

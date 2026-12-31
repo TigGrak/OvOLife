@@ -58,9 +58,13 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
             val row = RemoteViews(context.packageName, R.layout.widget_course_item)
             val done = day.completed[index]
             row.setTextViewText(R.id.course_name, entry.name)
-            row.setTextViewText(R.id.course_time, listOf(entry.start, entry.room).filter { it.isNotBlank() }.joinToString(" · "))
+            val time = if (entry.estimatedTime) context.getString(R.string.exam_estimated_time, entry.timeRange) else entry.timeRange
+            row.setTextViewText(R.id.course_time, time)
+            row.setTextViewText(R.id.course_room, entry.room)
+            row.setViewVisibility(R.id.course_room, if (entry.room.isBlank()) View.GONE else View.VISIBLE)
             appearance.text(row, R.id.course_name, primary = true)
             appearance.text(row, R.id.course_time)
+            appearance.text(row, R.id.course_room)
             appearance.text(row, R.id.course_badge)
             row.setInt(R.id.course_bar, "setBackgroundColor", if (done) Color.GRAY else entry.color)
             row.setViewVisibility(R.id.course_badge, if (done) View.VISIBLE else View.GONE)

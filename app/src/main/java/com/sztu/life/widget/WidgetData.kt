@@ -7,7 +7,6 @@ import com.sztu.life.timetable.domain.ScheduleItem
 import com.sztu.life.timetable.domain.ScheduleResolver
 import com.sztu.life.timetable.domain.ScheduleWindow
 import com.sztu.life.timetable.domain.WeekMath
-import com.sztu.life.timetable.domain.formatMinute
 import com.sztu.life.timetable.model.Timetable
 import java.time.ZonedDateTime
 import kotlinx.datetime.LocalDate
@@ -20,7 +19,10 @@ internal data class WidgetDay(
     val remaining get() = completed.count { !it }
 }
 
-internal data class WidgetEntry(val name: String, val room: String, val start: String, val color: Int)
+internal data class WidgetEntry(
+    val name: String, val room: String, val timeRange: String, val color: Int,
+    val estimatedTime: Boolean = false,
+)
 
 internal object WidgetData {
     fun snapshot(
@@ -34,8 +36,9 @@ internal object WidgetData {
         val day = LocalDate.parse(date.toString())
         val today = LocalDate.parse(now.toLocalDate().toString())
         val weekday = date.dayOfWeek.value
-        val window = ScheduleWindow.of(timetable, prefs.semesterStart, local, today)
-        val hasBaseline = ScheduleWindow.hasOfficialAnchor(timetable, prefs.semesterStart) ||
+        val semesterStart = prefs.semesterStartFor(timetable)
+        val window = ScheduleWindow.of(timetable, semesterStart, local, today)
+        val hasBaseline = ScheduleWindow.hasOfficialAnchor(timetable, semesterStart) ||
             WeekMath.parseDate(local.standaloneFirstMonday) != null
         val items = (if (hasBaseline && window.includes(day)) {
             ScheduleResolver.week(timetable, local, window, window.weekOf(day)).filter { it.date == day }
@@ -59,7 +62,10 @@ internal object WidgetData {
             finish <= now
         }
         val entries = visible.map { item ->
-            WidgetEntry(item.name, item.room, formatMinute(item.time.start), colors.getValue(ScheduleColors.key(item.name)))
+            WidgetEntry(
+                item.name, item.room, item.time.label(), colors.getValue(ScheduleColors.key(item.name)),
+                estimatedTime = item.course?.let(ScheduleResolver::isExamTimeEstimated) == true,
+            )
         }
         return WidgetDay(entries, completed, next.toInstant().toEpochMilli())
     }

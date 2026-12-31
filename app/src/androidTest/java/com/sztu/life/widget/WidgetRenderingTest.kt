@@ -20,7 +20,7 @@ class WidgetRenderingTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val provider = TodayTimetableWidgetProvider()
-    private val entry = WidgetEntry("A", "", "08:30", Color.BLUE)
+    private val entry = WidgetEntry("A", "Room 101", "08:30–10:05", Color.BLUE)
 
     @Test
     fun hostCanReapplyCachedViewsInEitherThemeAndReplaceCoursesAndFooterTogether() {
@@ -54,6 +54,8 @@ class WidgetRenderingTest {
                         val footer = view.findViewById<TextView>(R.id.widget_footer)
                         assertEquals(1, list.adapter.count)
                         val row = list.adapter.getView(0, null, list)
+                        assertEquals("08:30–10:05", row.findViewById<TextView>(R.id.course_time).text.toString())
+                        assertEquals("Room 101", row.findViewById<TextView>(R.id.course_room).text.toString())
                         assertEquals(expectedDark, Color.red(footer.currentTextColor) > 128)
                         assertEquals(expectedDark, Color.red(row.findViewById<TextView>(R.id.course_name).currentTextColor) > 128)
                         assertEquals(context.getString(R.string.widget_footer_remaining, 1), footer.text.toString())

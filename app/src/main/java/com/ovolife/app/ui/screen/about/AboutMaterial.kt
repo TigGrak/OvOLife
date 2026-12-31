@@ -20,6 +20,9 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -38,6 +41,8 @@ import com.ovolife.app.ui.component.material.SegmentedColumn
 import com.ovolife.app.ui.component.material.SegmentedListItem
 import com.ovolife.app.ui.component.material.TopBarBackButton
 import com.ovolife.app.ui.component.material.expressiveTopAppBarColors
+import com.ovolife.app.ui.component.material.LocalListItemShapes
+import androidx.compose.foundation.background
 
 @Composable
 fun AboutScreenMaterial(
@@ -101,7 +106,22 @@ fun AboutScreenMaterial(
             item {
                 SegmentedColumn(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    content = state.links.map { linkInfo ->
+                    content = listOf<@Composable () -> Unit>({
+                        val accent = MaterialTheme.colorScheme.primary
+                        SegmentedListItem(
+                            onClick = actions.onStar,
+                            modifier = Modifier
+                                .clip(requireNotNull(LocalListItemShapes.current).shape)
+                                .background(MaterialTheme.colorScheme.surfaceBright)
+                                .starBackground(accent),
+                            colors = ListItemDefaults.segmentedColors(containerColor = Color.Transparent),
+                            leadingContent = { Icon(Icons.Filled.Star, null, tint = accent) },
+                            headlineContent = { Text(state.starLabel, color = accent, fontWeight = FontWeight.SemiBold) },
+                            trailingContent = state.starCount?.let { count ->
+                                { Text(count.toString(), color = accent, fontWeight = FontWeight.SemiBold) }
+                            },
+                        )
+                    }) + state.links.map<AboutEntry, @Composable () -> Unit> { linkInfo ->
                         {
                             SegmentedListItem(
                                 onClick = linkInfo.open,

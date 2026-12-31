@@ -27,7 +27,7 @@ internal data class ConsentState(
     }
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         fun declined() = ConsentState(-VERSION)
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -46,6 +47,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ovolife.app.R
 import com.ovolife.app.templateApp
+import com.ovolife.app.ui.LocalUiMode
+import com.ovolife.app.ui.UiMode
+import com.ovolife.app.ui.navigation3.LocalNavigator
+import com.ovolife.app.ui.navigation3.Route
 import com.ovolife.app.ui.util.LocalPageBackdrop
 import com.sztu.life.SztuServices
 import com.ovolife.app.ui.component.material.SegmentedColumn
@@ -67,7 +72,7 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 private val REFRESH_DAYS = listOf(1, 3, 7, 14, 30)
-private val REMINDER_MINUTES = listOf(5, 10, 15, 30)
+private val REMINDER_MINUTES = listOf(5, 10, 15, 20, 25, 30)
 
 private data class ExactAlarmPermissionUiState(
     val needsPermission: Boolean,
@@ -140,6 +145,8 @@ fun FeatureSettingsCardMiuix() {
     val services = templateApp.services
     val mainPagerState = com.ovolife.app.ui.LocalMainPagerState.current
     val features by services.featurePreferences.values.collectAsState()
+    val timetable by services.timetableStore.timetable.collectAsState()
+    val semesterStart = features.semesterStartFor(timetable)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var clearConfirm by remember { mutableStateOf(false) }
@@ -154,7 +161,7 @@ fun FeatureSettingsCardMiuix() {
     Card(modifier = Modifier.fillMaxWidth()) {
         ArrowPreference(
             title = stringResource(R.string.settings_semester_start),
-            summary = features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
+            summary = semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
                 "\n" + stringResource(R.string.settings_semester_start_hint),
             onClick = { showSemesterDialog = true },
         )
@@ -229,13 +236,15 @@ fun FeatureSettingsCardMiuix() {
 
     Spacer(Modifier.height(12.dp))
     AccountSettingsRows(services, { clearConfirm = true })
+    Spacer(Modifier.height(12.dp))
+    AcademicSettingsCard()
 
     SemesterStartDialog(
         show = showSemesterDialog,
-        current = features.semesterStart,
+        current = semesterStart,
         onDismiss = { showSemesterDialog = false },
         onSave = { value ->
-            services.featurePreferences.update { it.copy(semesterStart = value) }
+            services.featurePreferences.update { it.copy(semesterStart = value, legacySemesterStart = "") }
             showSemesterDialog = false
         },
     )
@@ -257,6 +266,8 @@ fun FeatureSettingsColumnMaterial() {
     val services = templateApp.services
     val mainPagerState = com.ovolife.app.ui.LocalMainPagerState.current
     val features by services.featurePreferences.values.collectAsState()
+    val timetable by services.timetableStore.timetable.collectAsState()
+    val semesterStart = features.semesterStartFor(timetable)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var clearConfirm by remember { mutableStateOf(false) }
@@ -276,7 +287,7 @@ fun FeatureSettingsColumnMaterial() {
                     headlineContent = { Text(stringResource(R.string.settings_semester_start)) },
                     supportingContent = {
                         Text(
-                            features.semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
+                            semesterStart.ifBlank { stringResource(R.string.settings_semester_start_unset) } +
                                 "\n" + stringResource(R.string.settings_semester_start_hint),
                         )
                     },
@@ -373,13 +384,14 @@ fun FeatureSettingsColumnMaterial() {
     )
 
     AccountSettingsRows(services, { clearConfirm = true })
+    AcademicSettingsCard()
 
     SemesterStartDialog(
         show = showSemesterDialog,
-        current = features.semesterStart,
+        current = semesterStart,
         onDismiss = { showSemesterDialog = false },
         onSave = { value ->
-            services.featurePreferences.update { it.copy(semesterStart = value) }
+            services.featurePreferences.update { it.copy(semesterStart = value, legacySemesterStart = "") }
             showSemesterDialog = false
         },
     )
@@ -419,6 +431,31 @@ private fun ConfirmDialog(
     }
 }
 
+@Composable
+private fun AcademicSettingsCard() {
+    val nav = LocalNavigator.current
+    val entries = listOf(R.string.training_plan_title to Route.TrainingPlan, R.string.study_progress_title to Route.StudyProgress)
+    if (LocalUiMode.current == UiMode.Miuix) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            entries.forEach { (label, route) ->
+                ArrowPreference(title = stringResource(label), onClick = { nav.push(route) })
+            }
+        }
+    } else {
+        SegmentedColumn(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), content = entries.map { (label, route) ->
+            @Composable {
+                SegmentedListItem(
+                    onClick = { nav.push(route) },
+                    headlineContent = { Text(stringResource(label)) },
+                    leadingContent = {
+                        Icon(if (route == Route.TrainingPlan) Icons.Rounded.CalendarMonth else Icons.Rounded.Dashboard, null)
+                    },
+                )
+            }
+        })
+    }
+}
+
 private data class AccountSettingsRow(
     val title: Int,
     val summary: String?,
@@ -434,6 +471,7 @@ private fun AccountSettingsRows(services: SztuServices, onClearTimetable: () -> 
     val context = LocalContext.current
     val features by services.featurePreferences.values.collectAsState()
     val loginRequired by services.timetableLoginRequired.collectAsState()
+    val openAcademicSignIn = com.sztu.life.login.LocalAcademicSignIn.current
     val timetablePresent by remember(services) {
         services.sessions.observePresence(SessionKind.TIMETABLE)
     }.collectAsState(initial = null)
@@ -462,10 +500,7 @@ private fun AccountSettingsRows(services: SztuServices, onClearTimetable: () -> 
         ?: stringResource(R.string.account_campus_card_summary)
     val rows = listOf(
         AccountSettingsRow(R.string.account_timetable_label, timetableSummary, Icons.Rounded.School,
-            (timetablePresent == false || loginRequired) && !forgetting) {
-            services.timetableLoginTrigger.value++
-            scope.launch { pager.animateToPage(0) }
-        },
+            (timetablePresent == false || loginRequired) && !forgetting, openAcademicSignIn),
         AccountSettingsRow(R.string.settings_forget_timetable_login, forgetSummary, Icons.Rounded.Logout,
             rememberedTimetable || timetablePresent == true) {
             if (!forgetting) {

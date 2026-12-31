@@ -31,7 +31,7 @@ class SettingsRepositoryImpl : SettingsRepository {
         }
 
     override var checkPrerelease: Boolean
-        get() = updateChannel == 2
+        get() = updateChannel in 2..3
         set(value) { updateChannel = if (value) 2 else 1 }
 
     override var themeMode: Int

@@ -47,7 +47,6 @@ import com.ovolife.app.ui.navigation3.Route
 import com.ovolife.app.ui.UiMode
 import com.ovolife.app.ui.util.BlurredBar
 import com.sztu.life.SztuServices
-import com.sztu.life.account.TimetableCredential
 import com.sztu.life.login.LoginEntry
 import com.sztu.life.session.SessionKind
 import com.sztu.life.timetable.importer.WebImportActivity
@@ -83,6 +82,7 @@ private fun TimetableHost(
     active: Boolean,
 ) {
     val context = LocalContext.current
+    val activity = androidx.activity.compose.LocalActivity.current
     val timetable by services.timetableStore.timetable.collectAsState()
     val local by services.personalScheduleStore.state.collectAsState()
     val navigator = LocalNavigator.current
@@ -94,14 +94,10 @@ private fun TimetableHost(
     var refreshTick by remember { mutableIntStateOf(0) }
     var fallbackDialogVisible by remember { mutableStateOf(false) }
     var loginBusy by remember { mutableStateOf(false) }
-    var rememberCandidate by remember { mutableStateOf<Triple<TimetableCredential, Long, String>?>(null) }
 
     val startLogin = LoginEntry(
         kind = SessionKind.TIMETABLE,
         onBusyChange = { loginBusy = it },
-        onRememberCandidate = { value, revision ->
-            rememberCandidate = Triple(value, revision, services.sessions.timetableScope())
-        },
     ) {
         refreshing = true
         refreshTick++
@@ -115,7 +111,7 @@ private fun TimetableHost(
     }
     fun startRefresh() {
         if (loginBusy) return
-        if (!services.consent.state.value.accepted || !services.sessions.has(SessionKind.TIMETABLE)) {
+        if (!services.consent.state.value.accepted) {
             startLogin()
         } else if (!refreshing) {
             refreshTick++
@@ -129,18 +125,10 @@ private fun TimetableHost(
     LaunchedEffect(refreshTick) {
         if (refreshTick == 0) return@LaunchedEffect
         refreshing = true
-        val candidate = rememberCandidate
-        rememberCandidate = null
-        when (val result = services.timetableImporter.refresh()) {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        when (val result = services.refreshTimetableWithSavedLogin(activity)) {
             is TimetableRefreshResult.Success -> {
                 services.setTimetableLoginRequired(false)
-                // A cookie name or a redirect alone does not prove the password worked. Only
-                // persist after the authenticated timetable can actually be read.
-                candidate?.takeIf { it.third == result.timetable.accountScope }?.let { (value, revision) ->
-                    services.saveTimetableCredential(value, revision) {
-                        Toast.makeText(context, R.string.login_remember_failed, Toast.LENGTH_SHORT).show()
-                    }
-                }
                 val before = result.previous.courses.map { it.name }.toSet()
                 val after = result.timetable.courses.map { it.name }.toSet()
                 val added = after - before
@@ -164,6 +152,8 @@ private fun TimetableHost(
                 fallbackDialogVisible = true
             }
         }
+        // Keep fast manual refreshes visible through the entrance animation.
+        kotlinx.coroutines.delay(550L - (android.os.SystemClock.elapsedRealtime() - startedAt))
         refreshing = false
     }
 
@@ -176,7 +166,7 @@ private fun TimetableHost(
 
     LaunchedEffect(loginTrigger) {
         if (loginTrigger != 0 && services.timetableLoginTrigger.compareAndSet(loginTrigger, 0)) {
-            startLogin()
+            startRefresh()
         }
     }
 
@@ -185,7 +175,7 @@ private fun TimetableHost(
         EmptyTimetablePage(
             refreshing = refreshing || loginBusy,
             colors = colors,
-            onImport = { startLogin() },
+            onImport = ::startRefresh,
             contentBottomPadding = contentBottomPadding,
         )
     } else {
@@ -193,7 +183,7 @@ private fun TimetableHost(
             timetable = timetable,
             preferences = preferences,
             colors = colors,
-            onImport = { startLogin() },
+            onImport = ::startRefresh,
             refreshing = refreshing || loginBusy,
             contentBottomPadding = contentBottomPadding,
             local = if (customEnabled) local else PersonalSchedule(),

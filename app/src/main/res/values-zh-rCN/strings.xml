@@ -6,6 +6,11 @@
     <string name="settings_theme_pure_black">纯黑背景</string>
     <string name="settings_theme_pure_black_summary">深色模式下使用纯黑背景</string>
     <string name="about_source_link">在%1$s 上查看源码</string>
+    <string name="about_star">Star on GitHub</string>
+    <string name="star_prompt_title">喜欢 OvOLife 吗？</string>
+    <string name="star_prompt_message">你已经使用 OvOLife 一段时间了。如果它让你的校园生活方便了一点，愿意去 GitHub 给项目点个 Star 吗？</string>
+    <string name="star_prompt_never">不再提示</string>
+    <string name="star_prompt_open">收到，暴力啦！</string>
     <string name="about_user_guide">使用指南</string>
     <string name="home">主页</string>
     <string name="settings">设置</string>
@@ -110,6 +115,7 @@
     <string name="update_channel_never">不更新</string>
     <string name="update_channel_stable">仅正式版</string>
     <string name="update_channel_prerelease">包括预览版</string>
+    <string name="update_channel_preview_only">仅预览版</string>
     <string name="update_no_download_url">未找到下载地址</string>
     <string name="update_allow_unknown_sources_continue">请允许安装未知应用，返回后自动继续下载</string>
     <string name="update_download_started">已开始下载，可在通知栏查看进度</string>
@@ -198,6 +204,10 @@
     <string name="timetable_week_picker_title">选择教学周</string>
     <string name="timetable_week_picker_summary">共 %1$d 周</string>
     <string name="course_detail_teacher">教师</string>
+    <string name="course_detail_code">课程编号</string>
+    <string name="course_detail_department">开课单位</string>
+    <string name="course_detail_credits">学分</string>
+    <string name="course_detail_attribute">课程属性</string>
     <string name="course_detail_time">时间</string>
     <string name="course_detail_location">地点</string>
     <string name="course_detail_weeks">周次</string>
@@ -401,7 +411,7 @@
     <string name="legal_terms">使用条款</string>
     <string name="legal_source">开源说明</string>
     <string name="legal_welcome">欢迎使用 OvOLife</string>
-    <string name="legal_summary">OvOLife 是免费开源的第三方校园工具，与深圳技术大学无隶属或官方授权关系。\n\n登录信息由设备直接提交至学校。教务登录卡片成功导入后，账号和密码会自动加密保存在本机。开发者不收集校园账号、课表或交易数据。\n\n本软件按现状提供。课程、考试和交易结果请以学校官方记录为准。</string>
+    <string name="legal_summary">OvOLife 是免费开源的第三方校园工具，与深圳技术大学无隶属或官方授权关系。\n\n登录信息由设备直接提交至学校。教务登录卡片成功导入后，账号和密码会自动加密保存在本机。打开执行计划或学习完成情况时，会在会话过期后使用已保存的凭据尝试重新登录。开发者不收集校园账号、课表或交易数据。\n\n本软件按现状提供。课程、考试和交易结果请以学校官方记录为准。</string>
     <string name="legal_choice">同意即接受使用条款与隐私声明。不同意仍可使用本地功能。</string>
     <string name="legal_accept">同意并继续</string>
     <string name="legal_decline">不同意</string>
@@ -414,6 +424,42 @@
     <string name="legal_withdraw_detail">退出两个校园账号，删除本机保存的登录凭据及交易缓存，停止校园在线同步。已导入的课表和个人日程保留。</string>
     <string name="legal_license">项目许可证</string>
     <string name="legal_license_read">离线阅读许可证全文</string>
+    <string name="training_plan_title">执行计划</string>
+    <string name="study_progress_title">学习完成情况</string>
+    <string name="study_progress_failed">无法读取学习完成情况</string>
+    <string name="study_progress_empty">教务系统暂无学习完成情况</string>
+    <string name="study_progress_overview">学分总览</string>
+    <string name="study_progress_requirements">培养要求</string>
+    <string name="study_progress_earned_label">已修学分</string>
+    <string name="study_progress_required_label">要求学分</string>
+    <string name="study_progress_in_progress_label">正修读</string>
+    <string name="study_progress_remaining_label">还需学分</string>
+    <string name="study_progress_pending_courses">查看未完成课程（%1$d）</string>
+    <string name="study_progress_credit_pair">已修 %1$s / 要求 %2$s 学分</string>
+    <string name="study_progress_earned">已修 %1$s 学分</string>
+    <string name="study_progress_required">要求 %1$s 学分</string>
+    <string name="study_progress_missing_credits">暂无学分统计</string>
+    <string name="study_progress_coverage">已完成 %1$d / 要求 %2$d 类</string>
+    <string name="study_progress_in_progress">正修读 %1$s 学分</string>
+    <string name="study_progress_remaining">还需 %1$s 学分</string>
+    <string name="training_plan_failed">无法加载执行计划</string>
+    <string name="academic_sign_in_required">尚未登录</string>
+    <string name="academic_sign_in_to_view">登录后即可查看%1$s</string>
+    <string name="training_plan_retry">重试</string>
+    <string name="training_plan_empty">教务系统没有返回执行计划课程</string>
+    <string name="training_plan_no_match">没有符合筛选条件的课程</string>
+    <string name="training_plan_term">学期</string>
+    <string name="training_plan_all_terms">全部学期</string>
+    <string name="training_plan_all_types">全部类型</string>
+    <string name="training_plan_required">必修</string>
+    <string name="training_plan_elective">选修</string>
+    <string name="training_plan_credit_value">%1$s 学分</string>
+    <string name="academic_load_error_hint">请检查网络连接，或稍后重试</string>
+    <string name="training_plan_search_hint">搜索课程名称或编号</string>
+    <string name="training_plan_close_search">关闭课程搜索</string>
+    <string name="training_plan_incomplete">部分课程未能读取，当前列表可能不完整。</string>
+    <string name="exam_estimated_time">%1$s（估算）</string>
+    <string name="update_release_apk_unavailable">有新版本，但安装包暂不可用。</string>
 </resources>
 
 

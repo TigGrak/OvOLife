@@ -25,7 +25,9 @@ internal data class PlannedReminder(
     val label: String get() = formatMinute(item.time.start)
 
     val notificationTag: String get() = "schedule:$identity"
-    val presentation: String get() = reminderDigest(token, item.name, item.room, item.note, endsAtMillis.toString())
+    val timeEstimated: Boolean get() = item.course?.let(ScheduleResolver::isExamTimeEstimated) == true
+    val presentation: String get() = reminderDigest(token, item.name, item.room, item.note,
+        endsAtMillis.toString() + if (timeEstimated) ":estimated" else "")
 }
 
 internal object ReminderPlanner {

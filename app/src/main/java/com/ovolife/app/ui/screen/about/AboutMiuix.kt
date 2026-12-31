@@ -80,6 +80,8 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.icon.symbol.Starred
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
@@ -389,8 +391,7 @@ private fun AboutContent(
                             val size = coordinates.size
                             logoAreaY = y + size.height
                         },
-                    contentAlignment = Alignment.TopCenter,
-                    content = { },
+                    content = {},
                 )
             }
 
@@ -419,6 +420,18 @@ private fun AboutContent(
                             Color.Transparent,
                         ),
                     ) {
+                        ArrowPreference(
+                            title = state.starLabel,
+                            modifier = Modifier.starBackground(colorScheme.primary),
+                            titleColor = BasicComponentDefaults.titleColor(colorScheme.primary),
+                            startAction = {
+                                Icon(MiuixIcons.Symbol.Starred.toImageVector(), null, Modifier.size(24.dp), tint = colorScheme.primary)
+                            },
+                            endActions = {
+                                state.starCount?.let { Text(it.toString(), color = colorScheme.primary, fontWeight = FontWeight.SemiBold) }
+                            },
+                            onClick = actions.onStar,
+                        )
                         state.links.forEach {
                             ArrowPreference(
                                 title = it.fullText,

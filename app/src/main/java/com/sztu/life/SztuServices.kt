@@ -16,8 +16,12 @@ import com.sztu.life.timetable.data.FeaturePreferencesStore
 import com.sztu.life.timetable.data.PersonalScheduleStore
 import com.sztu.life.timetable.data.TimetableStore
 import com.sztu.life.timetable.remote.TimetableImporter
+import com.sztu.life.timetable.remote.TimetableRefreshResult
+import com.sztu.life.net.SessionExpiredException
 import com.sztu.life.widget.requestTimetableWidgetRefresh
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,6 +101,117 @@ class SztuServices(
         }
     }
 
+    internal fun rememberVerifiedTimetableLogin(credential: TimetableCredential, revision: Long): Job {
+        val account = sessions.timetableScope()
+        return scope.launch(Dispatchers.IO) {
+            try {
+                timetableImporter.verifyAcademicSession()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return@launch
+            }
+            val result = synchronized(SessionKind.TIMETABLE) {
+                if (!consent.allows(SessionKind.TIMETABLE) || account != sessions.timetableScope()) return@launch
+                val saved = timetableCredential.saveIfCurrent(credential, revision)
+                setTimetableLoginRequired(false)
+                saved
+            }
+            if (result == TimetableCredentialSave.Failed) withContext(Dispatchers.Main) {
+                Toast.makeText(appContext, R.string.login_remember_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private val academicRecoveryMutex = kotlinx.coroutines.sync.Mutex()
+    @Volatile private var academicRestoration = Any()
+    private var restoredAccount = ""
+    private var lastFailedRevision: Long? = null
+    private var retryAfter = 0L
+
+    internal suspend fun <T> readAcademicPage(
+        activity: android.app.Activity?,
+        explicit: Boolean = false,
+        read: suspend () -> T,
+    ): T {
+        val kind = SessionKind.TIMETABLE
+        val revision = timetableCredential.revision()
+        val restoration = academicRestoration
+        var account = sessions.timetableScope()
+        fun isCurrent() = consent.allows(kind) && timetableCredential.revision() == revision &&
+            sessions.timetableScope() == account
+
+        val result = readWithSessionRecovery({
+            if (!isCurrent()) throw SessionExpiredException()
+            read().also { if (!isCurrent()) throw SessionExpiredException() }
+        }) {
+            academicRecoveryMutex.withLock {
+                if (!consent.allows(kind) || timetableCredential.revision() != revision) return@withLock false
+                if (academicRestoration !== restoration) {
+                    val currentAccount = sessions.timetableScope()
+                    if (currentAccount != restoredAccount || (account.isNotEmpty() && currentAccount != account) ||
+                        !sessions.has(kind)) return@withLock false
+                    account = currentAccount
+                    return@withLock true
+                }
+                if (activity == null || !isCurrent() ||
+                    (!explicit && lastFailedRevision == revision && android.os.SystemClock.elapsedRealtime() < retryAfter)
+                ) return@withLock false
+                val saved = withContext(Dispatchers.IO) { timetableCredential.load() } ?: return@withLock false
+                val stillCurrent = { isCurrent() && (account.isEmpty() || sessions.matchesLogin(saved.username)) }
+                if (!stillCurrent()) return@withLock false
+                val restored = com.sztu.life.login.restoreAcademicLogin(activity, saved, stillCurrent)
+                if (restored && sessions.matchesLogin(saved.username)) {
+                    account = sessions.timetableScope()
+                    restoredAccount = account
+                    academicRestoration = Any()
+                    lastFailedRevision = null
+                    true
+                } else {
+                    lastFailedRevision = revision
+                    retryAfter = android.os.SystemClock.elapsedRealtime() + 60_000
+                    false
+                }
+            }
+        }
+        if (result != null && result != TimetableRefreshResult.Failure && result != TimetableRefreshResult.Superseded &&
+            isCurrent()) {
+            setTimetableLoginRequired(false)
+        }
+        return result
+    }
+
+    internal suspend fun signInWithSavedTimetableLogin(activity: android.app.Activity): Boolean =
+        try {
+            readAcademicPage(activity, explicit = true) { timetableImporter.verifyAcademicSession() }
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+
+    internal suspend fun refreshTimetableWithSavedLogin(activity: android.app.Activity?): TimetableRefreshResult =
+        try {
+            readAcademicPage(activity, explicit = true) {
+                val result = timetableImporter.refresh()
+                if (result == TimetableRefreshResult.SessionExpired) throw SessionExpiredException()
+                result
+            }
+        } catch (_: SessionExpiredException) {
+            TimetableRefreshResult.SessionExpired
+        }
+
+    internal fun refreshTimetableAfterSignIn() {
+        scope.launch {
+            when (timetableImporter.refresh()) {
+                is TimetableRefreshResult.Success -> setTimetableLoginRequired(false)
+                TimetableRefreshResult.SessionExpired -> setTimetableLoginRequired(true)
+                TimetableRefreshResult.Failure, TimetableRefreshResult.Superseded -> Unit
+            }
+        }
+    }
+
     // These read persisted schedules, commit alarm revisions and contact system services.
     // Keep them off the first frame and independent of the lifetime of the Activity.
     internal fun refreshOnResume() {
@@ -153,3 +268,11 @@ class SztuServices(
         }
     }
 }
+
+internal suspend fun <T> readWithSessionRecovery(read: suspend () -> T, restore: suspend () -> Boolean): T =
+    try {
+        read()
+    } catch (expired: SessionExpiredException) {
+        if (!restore()) throw expired
+        read()
+    }

@@ -33,7 +33,7 @@ class ClassReminderReceiver : BroadcastReceiver() {
 class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = finishOnWorker {
         if (ReminderAlarmPolicy.shouldRescheduleAfterSystemChange(intent.action)) {
-            ReminderScheduler.reschedule(context)
+            ReminderScheduler.reschedule(context, forceRearm = true)
             if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
                 // Keep any newer pending download. Only remove the installer's obsolete cache.
                 runCatching {
@@ -52,7 +52,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
 class ExactAlarmPermissionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = finishOnWorker {
         if (ReminderAlarmPolicy.shouldRescheduleAfterPermissionChange(intent.action)) {
-            ReminderScheduler.reschedule(context)
+            ReminderScheduler.reschedule(context, forceRearm = true)
             refreshTimetableWidgetAndWait(context)
         }
     }

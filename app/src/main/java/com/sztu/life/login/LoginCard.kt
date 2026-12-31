@@ -45,24 +45,30 @@ import com.sztu.life.net.WebCookieCleaner
 import com.sztu.life.session.SessionKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONTokener
 
 internal val LocalLoginConsent = androidx.compose.runtime.staticCompositionLocalOf { com.ovolife.app.templateApp.services.consent }
+internal val LocalAcademicSignIn = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> {
+    error("Academic sign-in host is missing")
+}
 
 @Composable
 internal fun LoginEntry(
     kind: SessionKind,
     onBusyChange: (Boolean) -> Unit = {},
-    onRememberCandidate: (TimetableCredential, Long) -> Unit = { _, _ -> },
     onSuccess: () -> Unit,
 ): () -> Unit {
     val consent = LocalLoginConsent.current
     val access by consent.state.collectAsState()
     var request by rememberSaveable { mutableStateOf<Long?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val latestSuccess by rememberUpdatedState(onSuccess)
+    var credentialSave by remember { mutableStateOf<Job?>(null) }
     // An interrupted exit may still report its result after the next click.
     request?.takeIf { access.allows(kind) }?.let { id ->
         androidx.compose.runtime.key(id) {
@@ -71,19 +77,38 @@ internal fun LoginEntry(
                 onBusyChange = {
                     if (request == id) {
                         busy = it
-                        onBusyChange(it)
+                        onBusyChange(it || credentialSave != null)
                     }
                 },
-                onRememberCandidate = onRememberCandidate,
+                onRememberCandidate = { credential, revision ->
+                    if (kind == SessionKind.TIMETABLE && request == id) {
+                        credentialSave = templateApp.services.rememberVerifiedTimetableLogin(credential, revision)
+                        onBusyChange(true)
+                    }
+                },
             ) { success ->
                 if (request == id) {
                     request = null
-                    if (success) onSuccess()
+                    val saving = credentialSave
+                    if (success && saving != null) {
+                        scope.launch {
+                            saving.join()
+                            credentialSave = null
+                            latestSuccess()
+                            onBusyChange(false)
+                        }
+                    } else if (success) {
+                        latestSuccess()
+                    }
                 }
             }
         }
     }
-    return { if (!busy && consent.request(kind)) request = android.os.SystemClock.elapsedRealtimeNanos() }
+    return {
+        if (!busy && credentialSave == null && consent.request(kind)) {
+            request = android.os.SystemClock.elapsedRealtimeNanos()
+        }
+    }
 }
 
 @Composable
@@ -132,6 +157,24 @@ internal fun LoginCard(
     session.Card()
 }
 
+/** Only used while an academic detail page is waiting for its expired session. */
+internal suspend fun restoreAcademicLogin(
+    activity: Activity,
+    saved: TimetableCredential,
+    current: () -> Boolean,
+): Boolean = withContext(Dispatchers.Main) {
+    val result = kotlinx.coroutines.CompletableDeferred<Boolean>()
+    val session = LoginSession(activity, SessionKind.TIMETABLE, this, { result.complete(it) }, {}, { _, _ -> },
+        recovery = saved, stillCurrent = current, launchManual = {})
+    try {
+        if (!current() || activity.isFinishing || activity.isDestroyed) return@withContext false
+        session.start()
+        kotlinx.coroutines.withTimeoutOrNull(18_000) { result.await() } ?: false
+    } finally {
+        session.dispose()
+    }
+}
+
 private class LoginSession(
     private val activity: Activity,
     private val kind: SessionKind,
@@ -139,6 +182,8 @@ private class LoginSession(
     private val onResult: (Boolean) -> Unit,
     private val onBusyChange: (Boolean) -> Unit,
     private val onRememberCandidate: (TimetableCredential, Long) -> Unit,
+    private val recovery: TimetableCredential? = null,
+    private val stillCurrent: () -> Boolean = { true },
     private val launchManual: (Intent) -> Unit,
 ) {
     private fun getString(id: Int) = activity.getString(id)
@@ -148,7 +193,6 @@ private class LoginSession(
     private var username by mutableStateOf("")
     private var password by mutableStateOf("")
     private var autoFilled = false
-    private var prefillTried = false
     private var pendingRemember: Pair<TimetableCredential, Long>? = null
     private var academicForm: ManualTimetableForm? = null
     private val credentialStore get() = templateApp.services.timetableCredential
@@ -190,6 +234,7 @@ private class LoginSession(
         val view = try {
             WebView(activity)
         } catch (error: Throwable) {
+            if (recovery != null) return onResult(false)
             ui = ui.copy(loading = false, error = getString(R.string.web_login_create_failed))
             return
         }
@@ -245,6 +290,7 @@ private class LoginSession(
                 if (destroyed || isFinishing || webView !== view || view.url != url) return
                 // WebView also finishes the local error page at the requested campus URL.
                 if (mainFrameFailed) return
+                if (webShown && SztuLoginPages.canUseRememberedTimetableLogin(url)) pendingRemember = null
                 academicForm?.pageReady(url)
                 if (maybeLoggedIn(view, url)) return
                 if (submitted) return
@@ -273,6 +319,7 @@ private class LoginSession(
                 super.onReceivedError(view, request, error)
                 if (request.isForMainFrame) {
                     mainFrameFailed = true
+                    if (recovery != null) return onResult(false)
                     academicForm?.discard()
                 }
                 if (request.isForMainFrame && !submitted && !ui.pageReady) {
@@ -375,7 +422,16 @@ private class LoginSession(
                             error = null,
                         )
                         loadTimeoutRunnable?.let { handler.removeCallbacks(it) }
-                        if (rememberedForm) prefillTimetableOnce(token, view)
+                        if (recovery != null) {
+                            if (!rememberedForm || ui.captchaRequired || !stillCurrent()) {
+                                onResult(false)
+                            } else {
+                                username = recovery.username
+                                password = recovery.password
+                                autoFilled = true
+                                submit()
+                            }
+                        } else if (rememberedForm) prefillTimetableOnce(token, view)
                     }
                 }
                 result.optBoolean("requiresManual", false) -> {
@@ -402,19 +458,19 @@ private class LoginSession(
     }
 
     private fun prefillTimetableOnce(token: Int, view: WebView) {
-        if (prefillTried || !credentialStore.remembered.value || username.isNotEmpty() || password.isNotEmpty()) return
-        prefillTried = true
+        if (username.isNotEmpty() || password.isNotEmpty()) return
+        val revision = credentialStore.revision()
         scope.launch {
             val saved = withContext(Dispatchers.IO) { credentialStore.load() } ?: return@launch
             if (destroyed || isFinishing || submitted || webShown || !visible || token != pageToken ||
-                view !== webView || !ui.rememberedForm || !credentialStore.remembered.value ||
+                view !== webView || !ui.rememberedForm || credentialStore.revision() != revision ||
                 !SztuLoginPages.canUseRememberedTimetableLogin(view.url) ||
                 username.isNotEmpty() || password.isNotEmpty()
             ) return@launch
             username = saved.username
             password = saved.password
             autoFilled = true
-            // Never send a saved password or select "Sign in" for the user.
+            // Interactive sign-in always waits for a tap.
         }
     }
 
@@ -462,6 +518,7 @@ private class LoginSession(
                 }
                 handler.postDelayed(postSubmitRunnable!!, 12_000)
             } else {
+                if (recovery != null) return@evaluateJavascript onResult(false)
                 submitted = false
                 pendingRemember = null
                 if (protected) discardPreFill()
@@ -476,8 +533,16 @@ private class LoginSession(
     private fun finishWithSession() {
         stopPageWork()
         if (destroyed || closing || isFinishing || manualPending) return
+        recovery?.let { saved ->
+            val restored = synchronized(kind) {
+                submitted && stillCurrent() && runCatching {
+                    LoginSessionCapture.captureAndSave(activity, kind, saved.username)
+                }.getOrDefault(false)
+            }
+            return onResult(restored)
+        }
         val manualSubmission = academicForm?.take()
-        val verifiedLogin = manualSubmission?.credential?.username
+        val verifiedLogin = manualSubmission?.credential?.username ?: pendingRemember?.first?.username
             ?: username.takeIf { kind == SessionKind.TIMETABLE && submitted && !webShown }
         if (!LoginSessionCapture.captureAndSave(activity, kind, verifiedLogin)) {
             submitted = false
@@ -547,8 +612,7 @@ private class LoginSession(
     }
 
     private fun showWebView() {
-        // A form completed after fallback may have different credentials; do not save a previous attempt.
-        pendingRemember = null
+        if (recovery != null) return onResult(false)
         discardPreFill()
         val view = webView ?: run {
             ui = ui.copy(error = getString(R.string.login_form_page_unavailable))
@@ -568,6 +632,7 @@ private class LoginSession(
         view.requestLayout()
         view.requestFocus()
         webShown = true
+        if (SztuLoginPages.canUseRememberedTimetableLogin(view.url)) pendingRemember = null
         view.url?.let { academicForm?.pageReady(it) }
         Toast.makeText(activity, getString(R.string.login_form_web_verification), Toast.LENGTH_LONG).show()
     }
@@ -592,6 +657,7 @@ private class LoginSession(
         clearCredentials()
         stopPageWork()
         destroyWebView()
+        if (recovery != null) return onResult(false)
         Toast.makeText(activity, R.string.web_login_render_process_gone, Toast.LENGTH_LONG).show()
         complete(false)
     }

@@ -143,8 +143,9 @@ fun SettingPagerMiuix(
                                 stringResource(R.string.update_channel_never),
                                 stringResource(R.string.update_channel_stable),
                                 stringResource(R.string.update_channel_prerelease),
+                                stringResource(R.string.update_channel_preview_only),
                             ),
-                            selectedIndex = uiState.updateChannel.coerceIn(0, 2),
+                            selectedIndex = uiState.updateChannel.coerceIn(0, 3),
                             onSelectedIndexChange = actions.onSetUpdateChannel,
                         )
                         val about = stringResource(id = R.string.about)

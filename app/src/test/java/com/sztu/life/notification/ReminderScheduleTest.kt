@@ -39,6 +39,24 @@ class ReminderScheduleTest {
         "Moved room", note = "Only this occurrence")
     private fun schedule(local: PersonalSchedule) = ReminderSchedule(imported, prefs, local, friday, TimeZone.UTC)
 
+    @Test fun legacyExamNeedsAnOfficialDateAnchorAndOneWeek() {
+        val exam = a.copy(exam = true, weekday = 1, weeks = listOf(WeekRange(1, 1)))
+        val raw = Timetable(courses = listOf(exam))
+        fun reminders(source: Timetable, local: PersonalSchedule = PersonalSchedule()) =
+            ReminderSchedule(source, prefs, local, monday, TimeZone.UTC)
+
+        assertTrue(reminders(raw).on(monday).isEmpty())
+        assertTrue(reminders(raw).on(nextMonday).isEmpty())
+        assertTrue(reminders(raw, PersonalSchedule(standaloneFirstMonday = monday.toString())).candidates(monday).isEmpty())
+        val anchored = raw.copy(firstMonday = monday.toString())
+        assertTrue(reminders(anchored).on(monday).single().timeEstimated)
+        assertTrue(reminders(anchored).on(nextMonday).isEmpty())
+        val ambiguous = anchored.copy(courses = listOf(exam.copy(weeks = listOf(WeekRange(1, 2)))))
+        assertTrue(reminders(ambiguous).candidates(monday).isEmpty())
+        val dated = raw.copy(courses = listOf(exam.copy(examDate = monday.toString(), examStartMinute = 540, examEndMinute = 600)))
+        assertFalse(reminders(dated).on(monday).single().timeEstimated)
+    }
+
     @Test
     fun movedOccurrenceUsesItsOwnTimeRoomAndNoteAndDropsOldAlarm() {
         val old = schedule(PersonalSchedule()).on(friday)
@@ -232,7 +250,7 @@ class ReminderScheduleTest {
         val local = PersonalSchedule(events = listOf(custom), occurrenceEdits = listOf(edit))
         val day = WidgetData.snapshot(imported, prefs, false, ZonedDateTime.parse("2026-12-20T09:30:00Z"), local)
         assertEquals("Moved room", day.entries.single().room)
-        assertEquals("10:00", day.entries.single().start)
+        assertEquals("10:00–10:50", day.entries.single().timeRange)
         assertEquals(java.time.Instant.parse("2026-12-20T10:50:00Z").toEpochMilli(), day.nextRefresh)
         val tomorrow = WidgetData.snapshot(imported, prefs, true, ZonedDateTime.parse("2026-12-20T23:30:00Z"), local)
         assertEquals(listOf("C"), tomorrow.entries.map { it.room })

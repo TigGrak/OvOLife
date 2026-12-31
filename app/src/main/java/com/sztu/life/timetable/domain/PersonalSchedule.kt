@@ -216,10 +216,17 @@ object ScheduleResolver {
             firstPeriod = course.startPeriod, lastPeriod = course.endPeriod)),
     )
 
+    private fun exactExamTime(course: Course): ScheduleTime? {
+        if (!course.exam) return null
+        val start = course.examStartMinute ?: return null
+        val end = course.examEndMinute ?: return null
+        return ScheduleTime(start, end).takeIf { it.isValid }
+    }
+
+    internal fun isExamTimeEstimated(course: Course): Boolean = course.exam && exactExamTime(course) == null
+
     fun originalTime(course: Course): ScheduleTime {
-        if (course.exam && course.examStartMinute != null && course.examEndMinute != null) {
-            ScheduleTime(course.examStartMinute, course.examEndMinute).takeIf { it.isValid }?.let { return it }
-        }
+        exactExamTime(course)?.let { return it }
         val start = WeekMath.period(course.startPeriod)?.start?.let(::parseScheduleMinute) ?: 0
         val end = WeekMath.period(course.endPeriod)?.end?.let(::parseScheduleMinute)
         return ScheduleTime(start, end?.takeIf { it > start } ?: (start + 45).coerceAtMost(MINUTES_PER_DAY))

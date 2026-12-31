@@ -35,6 +35,68 @@ class ReminderDeliveryTest {
     }
 
     @Test
+    fun expandedLiveUpdateShowsRoomWithoutExposingItInThePublicVersion() {
+        requireFixture()
+        val now = System.currentTimeMillis()
+        val item = com.sztu.life.timetable.domain.ScheduleItem(
+            "Live fixture", WeekMath.today(), ScheduleTime(540, 600), note = "Bring notes", room = "Room A101",
+        )
+        val reminder = PlannedReminder(item, now, now + 600_000, "test", "live-room-fixture", now + 3_600_000)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        ClassReminderNotifier.ensureChannel(context)
+        try {
+            assertTrue(ClassReminderNotifier.notify(context, reminder, live = true, silent = true, "test", now))
+            val posted = requireNotNull((1..20).firstNotNullOfOrNull {
+                manager.activeNotifications.firstOrNull { it.tag == reminder.notificationTag }?.notification
+                    ?: run { SystemClock.sleep(50); null }
+            })
+            assertEquals("09:00–10:00\nRoom A101\nBring notes", posted.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
+            assertNull(requireNotNull(posted.publicVersion).extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
+            assertNull(posted.extras.getCharSequence(Notification.EXTRA_TEXT))
+        } finally {
+            ClassReminderNotifier.cancel(context, reminder.notificationTag)
+        }
+    }
+
+    @Test
+    fun ordinaryAndLiveNotificationsLabelEstimatedExamTime() {
+        requireFixture()
+        val now = System.currentTimeMillis()
+        val course = com.sztu.life.timetable.model.Course("estimate", "Exam fixture", "", "", 1, 1, 2, emptyList(), 0, exam = true)
+        val item = com.sztu.life.timetable.domain.ScheduleItem(
+            course.name, WeekMath.today(), ScheduleTime(540, 600), course = course,
+        )
+        val manager = context.getSystemService(NotificationManager::class.java)
+        ClassReminderNotifier.ensureChannel(context)
+        for (live in listOf(false, true)) {
+            val reminder = PlannedReminder(item, now, now + 600_000, "test", "estimate-fixture-$live", now + 3_600_000)
+            try {
+                assertTrue(ClassReminderNotifier.notify(context, reminder, live, silent = true, "test", now))
+                val posted = requireNotNull((1..20).firstNotNullOfOrNull {
+                    manager.activeNotifications.firstOrNull { it.tag == reminder.notificationTag }?.notification
+                        ?: run { SystemClock.sleep(50); null }
+                })
+                val expected = context.getString(com.ovolife.app.R.string.exam_estimated_time, if (live) "09:00–10:00" else "09:00")
+                val key = if (live) Notification.EXTRA_BIG_TEXT else Notification.EXTRA_TITLE
+                assertTrue(posted.extras.getCharSequence(key).toString().contains(expected))
+            } finally {
+                ClassReminderNotifier.cancel(context, reminder.notificationTag)
+            }
+        }
+    }
+
+    @Test
+    fun unchangedWakeKeepsItsTicketAndForcedRearmReplacesIt() {
+        seedFutureReminder()
+        val prefs = context.getSharedPreferences("sztu_reminders", 0)
+        val first = requireNotNull(prefs.getString("wake", null))
+        assertTrue(ReminderScheduler.reschedule(context))
+        assertEquals(first, prefs.getString("wake", null))
+        assertTrue(ReminderScheduler.reschedule(context, forceRearm = true))
+        org.junit.Assert.assertNotEquals(first, prefs.getString("wake", null))
+    }
+
+    @Test
     fun seedFutureReminder() = runBlocking {
         requireFixture()
         assertEquals(0, ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS))
